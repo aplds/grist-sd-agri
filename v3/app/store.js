@@ -2,11 +2,13 @@
 // (Grist les renvoie en secondes epoch) et indexe par identifiant.
 // La lecture est centralisée ici : les vues ne connaissent jamais l'API.
 
+import { isoLocale } from "./ui.js";
+
 const TABLES = [
   "Etablissement", "Sections", "Secretaires", "Membres", "Personnes",
   "Affaires", "Actes", "Pieces", "Seances", "Participations",
   "Decisions", "Documents", "Catalogues", "Etapes", "Documents_actes",
-  "Trames", "Formats", "Destinataires",
+  "Trames", "Formats", "Destinataires", "Messages",
 ];
 
 const COLONNES_DATE = new Set([
@@ -35,11 +37,20 @@ export class Store {
     for (const table of Object.keys(this.donnees)) {
       for (const rec of this.donnees[table]) {
         for (const [k, v] of Object.entries(rec.fields)) {
+          // Les messages portent un horodatage complet : leur Date échappe
+          // à la normalisation en date simple (traitée juste après).
+          if (table === "Messages" && k === "Date") continue;
           if (COLONNES_DATE.has(k) && typeof v === "number" && v > 0) {
             rec.fields[k] = isoDate(v);
           }
         }
       }
+    }
+    // Les messages portent un horodatage complet : date et heure, à
+    // l'heure locale du lecteur (Grist stocke des instants absolus).
+    for (const rec of this.donnees.Messages || []) {
+      const v = rec.fields.Date;
+      if (typeof v === "number" && v > 0) rec.fields.Date = isoLocale(new Date(v * 1000));
     }
     this.initialise = this.donnees.Affaires.length > 0 || this.donnees.Sections.length > 0;
     this.chargeLe = new Date();
@@ -97,6 +108,12 @@ export class Store {
     return Array.isArray(v) ? v.filter((x) => typeof x === "number") : [];
   }
   documents(affaireId) { return this.table("Documents").filter((d) => d.fields.Affaire === affaireId); }
+  // Discussion du dossier : messages dans l'ordre chronologique.
+  messages(affaireId) {
+    return this.table("Messages")
+      .filter((m) => m.fields.Affaire === affaireId)
+      .sort((a, b) => String(a.fields.Date || "").localeCompare(String(b.fields.Date || "")) || a.id - b.id);
+  }
   personne(id) { return this.parId("Personnes", id); }
   nomPersonne(id) {
     const p = this.personne(id);

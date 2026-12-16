@@ -20,6 +20,8 @@ séances, décisions, documents et pièces, dans un document Grist.
   aperçu en direct, champs libres, export Word, brouillons figés.
 - **Pièces jointes** : dépôt de fichiers dans le document, téléchargement,
   corbeille avec restauration, vidage définitif volontaire.
+- **Discussion du dossier** : messagerie interne au fil de chaque affaire,
+  entre le secrétariat et la présidence de section.
 - **Archives** par année, **rôles** : secrétaire, directeur, agent,
   président.
 

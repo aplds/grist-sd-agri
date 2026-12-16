@@ -58,6 +58,19 @@ export function fmtDate(iso) {
   return m ? m[3] + "/" + m[2] + "/" + m[1] : (iso ? String(iso) : "—");
 }
 
+// Date et heure « JJ/MM/AAAA à HH:MM » (messages du dossier).
+export function fmtDateHeure(iso) {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  return m ? m[3] + "/" + m[2] + "/" + m[1] + " à " + m[4] + ":" + m[5] : fmtDate(iso);
+}
+
+// Horodatage local « AAAA-MM-JJTHH:MM » : Grist stocke des instants
+// absolus (epoch) ; les discussions s'affichent à l'heure du lecteur.
+export function isoLocale(d) {
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+
 export function aujourdhui() {
   const d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");

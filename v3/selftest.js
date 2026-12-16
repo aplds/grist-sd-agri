@@ -288,6 +288,20 @@ export async function selfTest(api) {
       String(champSaisineD.Documents_attendus || "").includes("Lettre de saisine (enseignants-chercheurs, établissement agricole)"),
       "Lettre de saisine (enseignants-chercheurs, établissement agricole)", champSaisineD.Documents_attendus);
 
+    // ---------- messagerie interne (P6) ----------
+    // L'auteur est inscrit par le document à l'écriture (formule
+    // déclenchée user.Name) : en accès anonyme il reste vide — l'essentiel
+    // est que la ligne vive, se classe et porte son horodatage.
+    const msgId = await post("Messages", {
+      Affaire: affaireA, Texte: "Message de test (selftest)", Date: new Date().toISOString(),
+    });
+    const fmsg = await getRecord("Messages", msgId);
+    check("Message — créé et relu", fmsg.Texte === "Message de test (selftest)", "Message de test (selftest)", fmsg.Texte);
+    check("Message — rattaché à l'affaire", Number(fmsg.Affaire) === affaireA, affaireA, fmsg.Affaire);
+    check("Message — horodatage DateTime (epoch)", typeof fmsg.Date === "number", "number", typeof fmsg.Date);
+    check("Message — auteur par le compte (vide en accès anonyme)",
+      fmsg.Auteur === null || typeof fmsg.Auteur === "string", "null ou texte", JSON.stringify(fmsg.Auteur));
+
     // Configuration déclarative : les trois voies et l'inventaire complet.
     const etapes = (await api.get("/tables/Etapes/records")).records;
     check("Configuration — étapes des trois voies (11 + 8 + 11)", etapes.length === 30, 30, etapes.length);
@@ -319,7 +333,7 @@ export async function selfTest(api) {
   // créés à chaque exécution, cela ne les fausse pas. Point ouvert phase 2 :
   // vérifier si la version cible expose les routes DELETE.
   let cleaned = true;
-  const ordre = ["Decisions", "Participations", "Actes", "Seances", "Affaires", "Personnes", "Membres", "Sections", "Secretaires"];
+  const ordre = ["Messages", "Decisions", "Participations", "Actes", "Seances", "Affaires", "Personnes", "Membres", "Sections", "Secretaires"];
   for (const table of ordre) {
     try {
       await api.del("/tables/" + table + "/data");

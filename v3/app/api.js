@@ -5,6 +5,9 @@
 // Le mode démo n'écrit que dans la mémoire de la page : rien ne touche
 // un document Grist, et les colonnes dérivées y sont précalculées.
 
+import { roleActif } from "./roles.js";
+import { isoLocale } from "./ui.js";
+
 export class ApiGrist {
   constructor() {
     this.pret = false;
@@ -48,6 +51,33 @@ export class ApiGrist {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ records: [{ id, fields }] }),
+    }));
+  }
+
+  // Transport brut du bootstrap (get/post/patch/del) : l'initialisation
+  // depuis l'interface utilise les mêmes routes que la page dédiée
+  // widget-init.html (le bouton « Initialiser l'établissement » passe
+  // l'instance entière au bootstrap, qui parle en chemins d'API).
+  async get(p) { return this._json(await fetch(this._url(p))); }
+  async post(p, body) {
+    return this._json(await fetch(this._url(p), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }));
+  }
+  async patch(p, body) {
+    return this._json(await fetch(this._url(p), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }));
+  }
+  async del(p, body) {
+    return this._json(await fetch(this._url(p), {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
     }));
   }
 
@@ -126,6 +156,15 @@ export class ApiDemo {
     const t = this._table(table);
     const max = t.reduce((m, r) => Math.max(m, r.id), 0);
     const id = max + 1;
+    // Démo : pas de document Grist, l'auteur d'un message est le rôle
+    // actif et l'horodatage est ramené à l'heure locale (en production,
+    // c'est le document qui inscrit le compte réel à l'écriture, via la
+    // formule déclenchée de la colonne Auteur).
+    if (table === "Messages") {
+      fields = { ...fields };
+      if (!fields.Auteur) fields.Auteur = roleActif().libelle;
+      if (typeof fields.Date === "string") fields.Date = isoLocale(new Date(fields.Date));
+    }
     t.push({ id, fields: { ...fields } });
     return id;
   }

@@ -2,7 +2,7 @@
 // attendus, décisions et pièces — selon le rôle (l'agent ne voit que
 // l'état ; le président ne voit que les documents finalisés).
 
-import { h, badgeEtat, badgeEcheance, fmtDate, familleEtat, modal, alerte, aujourdhui } from "../ui.js";
+import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, aujourdhui } from "../ui.js";
 import { roleActif } from "../roles.js";
 import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE } from "../../schema.js";
 import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge } from "../generation.js";
@@ -40,6 +40,8 @@ export function renderAffaire(cont, ctx) {
         h("td", {}, fmtDate(d.fields.Date_notification)),
         h("td", {}, fmtDate(d.fields.Fin_delai_appel)))))));
   }
+
+  if (role.messages) colonneGauche.append(discussion(affaire, ctx));
 
   if (role.documents === true) {
     colonneDroite.append(h("h3", { class: "titre-bloc" }, "Pièces du dossier"));
@@ -118,6 +120,53 @@ function entete(affaire, ctx) {
     h("p", {},
       h("span", { class: "muted" }, "Prochaine action : "),
       h("strong", {}, f.Prochaine_action && f.Prochaine_action !== "—" ? f.Prochaine_action : "voie parcourue — affaire à clôturer")));
+}
+
+// ---- Discussion du dossier (messagerie interne) ----
+
+// Fil de discussion réservé au secrétariat et à la présidence de section
+// (rôles), dans le périmètre du dossier. L'auteur est inscrit par le
+// document Grist à l'écriture (compte réel via formule déclenchée) ;
+// en accès anonyme il reste vide et l'interface affiche « — ».
+function discussion(affaire, ctx) {
+  const bloc = h("div", {});
+  bloc.append(h("h3", { class: "titre-bloc" }, "Discussion du dossier"));
+  const messages = ctx.store.messages(affaire.id);
+  if (!messages.length) {
+    bloc.append(h("p", { class: "vide" }, "Aucun message pour l'instant."));
+  } else {
+    for (const m of messages) {
+      bloc.append(h("div", { class: "message" },
+        h("div", { class: "message-tete" },
+          h("strong", {}, m.fields.Auteur || "—"),
+          h("span", { class: "muted petit" }, fmtDateHeure(m.fields.Date))),
+        h("div", { class: "message-texte" }, m.fields.Texte || "")));
+    }
+  }
+  const zone = h("textarea", {
+    rows: 2,
+    placeholder: "Écrire au dossier…",
+    style: "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.6rem;resize:vertical",
+  });
+  const envoi = h("button", {
+    class: "btn btn-petit", style: "margin-top:0.4rem",
+    onclick: async () => {
+      const texte = zone.value.trim();
+      if (!texte) return;
+      envoi.disabled = true;
+      try {
+        await ctx.api.create("Messages", { Affaire: affaire.id, Texte: texte, Date: new Date().toISOString() });
+        await ctx.recharge();
+      } catch (e) {
+        envoi.disabled = false;
+        alerte(document.body, String(e));
+      }
+    },
+  }, "Envoyer");
+  bloc.append(zone, envoi,
+    h("p", { class: "muted petit", style: "margin:0.5rem 0 0" },
+      "Discussion visible par le secrétariat et la présidence de la section, dans le périmètre du dossier."));
+  return bloc;
 }
 
 function rangeeActe(a, ctx) {

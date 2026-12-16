@@ -4,16 +4,19 @@
 //    le DIRECTEUR voit l'avancement et les documents, l'AGENT ne voit que
 //    l'état (ni documents attendus, ni documents générés, ni pièces) ;
 //  - le PRÉSIDENT voit toutes les affaires de sa section, sa composition
-//    et les documents finalisés (statut Signé).
+//    et les documents finalisés (statut Signé) ;
+//  - la DISCUSSION du dossier (messagerie interne) est réservée au
+//    secrétariat et à la présidence de section, en lecture et en
+//    écriture : l'administration (directeur, agent) n'y a pas accès.
 //
 // Le rôle actif et le périmètre sont mémorisés localement (localStorage) :
 // le branchement sur les comptes Grist viendra avec la stabilisation.
 
 export const ROLES = {
-  secretaire: { libelle: "Secrétaire", ecriture: true, documents: true, perimetre: "tout" },
-  directeur: { libelle: "Administration — directeur", ecriture: false, documents: true, perimetre: "sections" },
-  agent: { libelle: "Administration — agent", ecriture: false, documents: false, perimetre: "sections" },
-  president: { libelle: "Président", ecriture: false, documents: "finalises", perimetre: "sections" },
+  secretaire: { libelle: "Secrétaire", ecriture: true, documents: true, perimetre: "tout", messages: true },
+  directeur: { libelle: "Administration — directeur", ecriture: false, documents: true, perimetre: "sections", messages: false },
+  agent: { libelle: "Administration — agent", ecriture: false, documents: false, perimetre: "sections", messages: false },
+  president: { libelle: "Président", ecriture: false, documents: "finalises", perimetre: "sections", messages: true },
 };
 
 const CLE_ROLE = "sd-role";

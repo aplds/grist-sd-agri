@@ -755,6 +755,36 @@ export const TABLES = [
       col("Ordre", "Ordre", { type: "Int" }),
     ],
   },
+
+  // 19. Messages : discussion interne du dossier, réservée au secrétariat
+  // et à la présidence de section (rôles de l'interface) ; le périmètre
+  // suit la section, comme le reste du dossier. L'auteur est inscrit par
+  // le document lui-même : la formule se déclenche à l'écriture
+  // (recalcWhen ; éprouvé sur Grist 1.7.22 le 16/12/2026 — déclenche à la
+  // création comme à la modification, et recalcDeps n'est pas assignable
+  // par l'API REST, qui n'accepte que des valeurs simples) et lit le
+  // compte Grist de l'auteur du geste. En accès anonyme, user.* lève :
+  // la formule reste défensive et l'auteur paraît vide.
+  {
+    id: "Messages",
+    columns: [
+      ref("Affaire", "Affaire", "Affaires", "Numero"),
+      col("Texte", "Message", { type: "Text" }),
+      {
+        id: "Auteur", label: "Auteur (compte)",
+        fields: {
+          type: "Text", isFormula: true, recalcWhen: 1,
+          formula: dedent(`
+            try:
+              return user.Name or user.Email or None
+            except Exception:
+              return None
+          `),
+        },
+      },
+      col("Date", "Date", { type: "DateTime" }),
+    ],
+  },
 ];
 
 // Graphe de création : les références ne peuvent viser une table absente,

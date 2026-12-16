@@ -7,10 +7,18 @@
 // Les dates sont relatives au jour d'ouverture : la démonstration est
 // toujours vivante (échéances proches, délais d'appel en cours).
 
+import { isoLocale } from "../ui.js";
+
 const jour = (n) => {
   const d = new Date();
   d.setDate(d.getDate() + n);
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+};
+const jourHeure = (n, he, mi) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  d.setHours(he, mi, 0, 0);
+  return isoLocale(d);
 };
 const mois = (n) => {
   const d = new Date();
@@ -119,6 +127,10 @@ export function demo() {
       { id: 1, fields: { Affaire: 1, Numero_bordereau: 1, Designation: "PV de fraude", Nature: "PV" } },
       { id: 2, fields: { Affaire: 1, Numero_bordereau: 2, Designation: "Copie du mémoire", Nature: "Pièce du dirigeant" } },
       { id: 3, fields: { Affaire: 1, Numero_bordereau: 3, Designation: "Rapport retiré du dossier", Nature: "Rapport", En_corbeille: true, Date_corbeille: jour(-3) } },
+    ],
+    Messages: [
+      { id: 1, fields: { Affaire: 1, Texte: "Le dossier est complet, la convocation de la commission part demain.", Auteur: "Secrétaire", Date: jourHeure(-2, 10, 15) } },
+      { id: 2, fields: { Affaire: 1, Texte: "Bien reçu. Je confirme ma disponibilité pour la séance d'examen.", Auteur: "Président", Date: jourHeure(-1, 18, 42) } },
     ],
   };
 }
