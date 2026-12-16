@@ -128,6 +128,14 @@ const PARAMETRES = [
     "Conversion utilisée pour calculer le terme d'une exclusion temporaire exprimée en mois. Valeur en jours."],
   ["Quorum minimal", "quorum_minimal", "Juridique", "3",
     "Nombre minimal de membres présents exigé par le quorum, en sus de la moitié des membres appelés (R. 812-24-21, R. 811-32)."],
+  ["Effectif de la commission de discipline (usagers)", "effectif_commission_usagers", "Juridique", "10",
+    "Nombre de membres de la commission de discipline désignés selon le rôle établi par le président de la section (R. 812-24-6)."],
+  ["Formation de jugement : professeur ou directeur de recherche", "effectif_formation_professeur", "Juridique", "6",
+    "Nombre de membres de la formation de jugement lorsqu'un professeur ou un directeur de recherche est poursuivi (R. 812-24-12)."],
+  ["Formation de jugement : maître de conférences ou chargé de recherche", "effectif_formation_mcf", "Juridique", "8",
+    "Nombre de membres de la formation de jugement lorsqu'un maître de conférences ou un chargé de recherche est poursuivi (R. 812-24-13)."],
+  ["Formation de jugement : autre enseignant", "effectif_formation_autre_enseignant", "Juridique", "4",
+    "Nombre de membres de la formation de jugement lorsqu'un autre personnel exerçant des fonctions d'enseignement est poursuivi (R. 812-24-14)."],
 ];
 
 export function seedCatalogues() {

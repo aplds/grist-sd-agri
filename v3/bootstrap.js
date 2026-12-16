@@ -15,13 +15,18 @@
 import { TABLES, passes } from "./schema.js";
 import { seedCatalogues } from "./seed-catalogues.js";
 import { seedFormats, seedTrames } from "./seed-trames.js";
+import { seedEtapes, seedDocumentsActes } from "./seed-procedure.js";
 
 // Données de départ, en ordre de dépendance (Formats avant Trames).
+// Etapes et Documents_actes (phase 2) : la machine à états et l'inventaire
+// des courriers attendus sont des données, pas du code.
 export const SEEDS = [
   { table: "Etablissement", rows: [{}], key: null },
   { table: "Formats", rows: seedFormats(), key: "Nom" },
   { table: "Catalogues", rows: seedCatalogues(), key: "Libelle" },
   { table: "Trames", rows: seedTrames(), key: "Nom" },
+  { table: "Etapes", rows: seedEtapes(), key: null },
+  { table: "Documents_actes", rows: seedDocumentsActes(), key: null },
 ];
 
 export async function bootstrapDoc(api, log = () => {}) {

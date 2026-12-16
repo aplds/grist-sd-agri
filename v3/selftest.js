@@ -1,10 +1,12 @@
-// Recette automatisée du modèle v3 (phase 1).
+// Recette automatisée du modèle v3 (phases 1 et 2).
 //
-// Crée un jeu d'essai complet (section, membres, séance, trois affaires
-// dont deux examinées à la même séance, commissions par affaire, actes
-// internes d'installation, décisions), vérifie que les formules dérivées
-// tiennent leurs promesses — état dérivé des actes, échéances, quorum,
-// délai d'appel, effacement — puis tente de nettoyer.
+// Crée un jeu d'essai complet (sections usagers et enseignants-chercheurs,
+// membres, séance, quatre affaires dont deux examinées à la même séance,
+// commissions par affaire, actes internes d'installation, décisions),
+// vérifie que les formules dérivées tiennent leurs promesses — machine à
+// états, prochaine action, échéances lues dans Catalogues, quorum par
+// commission, effectifs légaux, documents attendus, délai d'appel,
+// effacement — puis tente de nettoyer.
 
 export async function selfTest(api) {
   const assertions = [];
@@ -88,16 +90,16 @@ export async function selfTest(api) {
       Section: section, Type: "Examen (usagers)", Date: day(-5), Heure: "09:00", Lieu: "Salle du conseil (test)",
     });
 
-    await post("Actes", { Affaire: affaireA, Type: "Saisine", Date: day(-30), Objet: "Saisine (test)" });
-    await post("Actes", { Affaire: affaireA, Type: "Convocation", Date: day(-10), Objet: "Convocation commission (test)" });
+    const acteSaisineA = await post("Actes", { Affaire: affaireA, Type: "Saisine", Date: day(-30), Objet: "Saisine (test)" });
+    const acteConvA = await post("Actes", { Affaire: affaireA, Type: "Convocation", Date: day(-10), Objet: "Convocation commission (test)" });
     await post("Actes", { Affaire: affaireB, Type: "Saisine", Date: day(-60), Objet: "Saisine (test)" });
-    await post("Actes", { Affaire: affaireB, Type: "Séance", Date: day(-5), Objet: "Examen au fond (test)", Seance: seance });
-    await post("Actes", { Affaire: affaireB, Type: "Décision", Date: day(-5), Objet: "Sanction prononcée (test)" });
+    const acteSeanceB = await post("Actes", { Affaire: affaireB, Type: "Séance", Date: day(-5), Objet: "Examen au fond (test)", Seance: seance });
+    const acteDecisionB = await post("Actes", { Affaire: affaireB, Type: "Décision", Date: day(-5), Objet: "Sanction prononcée (test)" });
     await post("Actes", { Affaire: affaireB, Type: "Notification", Date: day(-3), Objet: "Notification LRAR (test)" });
     // L'affaire C passe à LA MÊME séance que B : plusieurs affaires orales
     // à une seule séance, cas réel (au moins trois affaires en 2027).
     await post("Actes", { Affaire: affaireC, Type: "Saisine", Date: day(-20), Objet: "Saisine (test)" });
-    await post("Actes", { Affaire: affaireC, Type: "Séance", Date: day(-5), Objet: "Examen au fond (test)", Seance: seance });
+    const acteSeanceC = await post("Actes", { Affaire: affaireC, Type: "Séance", Date: day(-5), Objet: "Examen au fond (test)", Seance: seance });
 
     // Actes internes de la section, hors contentieux : séance
     // d'installation et élections du bureau (renouvellement 2027).
@@ -142,6 +144,29 @@ export async function selfTest(api) {
       Date_prononcement: day(-15),
     });
 
+    // ---------- voie enseignants-chercheurs (moteur, phase 2) ----------
+    const sectionEC = await post("Sections", {
+      Structure: "Section disciplinaire des enseignants-chercheurs (test)",
+      Type: "Enseignants-chercheurs", Portee: "Établissement", Acronyme: "TST-EC",
+      Active: true,
+    });
+    const poursuiviEC = await post("Personnes", {
+      Type: "Personnel", Civilite: "M.", Prenom: "Alain", NOM: "TESTEC",
+      Corps: "Professeur des universités",
+    });
+    const catManquement = await findBy(api, "Catalogues", "Libelle", "Manquement aux obligations de service");
+    const affaireD = await post("Affaires", {
+      Numero: "TST-2026-004", Section: sectionEC, Procedure: "Ordinaire",
+      Poursuivi: poursuiviEC, Auteur_poursuites: "Dirigeant",
+      Categorie_faits: catManquement, Resume_faits: "Manquement au service (test)",
+      Date_enregistrement: day(-15),
+    });
+    const seanceEC = await post("Seances", {
+      Section: sectionEC, Type: "Audience (enseignants-chercheurs)", Date: day(-2), Heure: "10:00", Lieu: "Salle du conseil (test)",
+    });
+    const acteSaisineD = await post("Actes", { Affaire: affaireD, Type: "Saisine", Date: day(-15), Objet: "Saisine (test)" });
+    const acteSeanceD = await post("Actes", { Affaire: affaireD, Type: "Séance", Date: day(-2), Objet: "Audience au fond (test)", Seance: seanceEC });
+
     // ---------- vérifications (les formules se calculent paresseusement) ----------
     const getRecord = async (table, id) => {
       for (let i = 0; i < 10; i++) {
@@ -154,13 +179,16 @@ export async function selfTest(api) {
     };
 
     const fa = await getRecord("Affaires", affaireA);
-    check("Affaire A — état dérivé (saisine, pas de séance)", fa.Etat === "Instruction", "Instruction", fa.Etat);
+    check("Affaire A — état dérivé (machine à états : saisine, communication non enregistrée)", fa.Etat === "Saisine", "Saisine", fa.Etat);
+    check("Affaire A — voie de procédure", fa.Voie_procedure === "Usagers — Ordinaire", "Usagers — Ordinaire", fa.Voie_procedure);
+    check("Affaire A — prochaine action (machine à états)", fa.Prochaine_action === "Enregistrer : Communication (Communication)", "Enregistrer : Communication (Communication)", fa.Prochaine_action);
     check("Affaire A — prochaine échéance (convocation J-10 + 15 j)", iso(fa.Prochaine_echeance) === day(5), day(5), iso(fa.Prochaine_echeance));
     check("Affaire A — nombre d'actes", fa.Nb_actes === 2, 2, fa.Nb_actes);
     check("Affaire A — année dérivée", fa.Annee === new Date().getFullYear(), new Date().getFullYear(), fa.Annee);
 
     const fb = await getRecord("Affaires", affaireB);
-    check("Affaire B — état dérivé (notifiée)", fb.Etat === "Terminée", "Terminée", fb.Etat);
+    check("Affaire B — état dérivé (notifiée)", fb.Etat === "Notifiée", "Notifiée", fb.Etat);
+    check("Affaire B — prochaine action (clôture après le délai d'appel)", fb.Prochaine_action === "Enregistrer : Clôture (Terminée)", "Enregistrer : Clôture (Terminée)", fb.Prochaine_action);
 
     const se = await getRecord("Seances", seance);
     check("Séance — membres appelés", se.Appelles === 5, 5, se.Appelles);
@@ -200,6 +228,62 @@ export async function selfTest(api) {
 
     const pers = await getRecord("Personnes", poursuivi);
     check("Personne — majeur (né en 2000)", pers.Mineur === false, false, pers.Mineur);
+
+    // ---------- moteur procédural (phase 2) ----------
+
+    // Quorum et composition par commission, affaire par affaire : la
+    // commission de l'affaire B (5 appelés, 4 présents, président présent)
+    // tient le quorum ; celle de l'affaire C (2 présents) ne le tient pas.
+    const champB = await getRecord("Actes", acteSeanceB);
+    check("Commission B — effectif appelé (affaire par affaire)", champB.Commission_effectif === 5, 5, champB.Commission_effectif);
+    check("Commission B — membres présents", champB.Commission_presents === 4, 4, champB.Commission_presents);
+    check("Commission B — quorum réuni (moitié ≥ 3, président présent)", champB.Quorum_commission === true, true, champB.Quorum_commission);
+    check("Commission B — effectif légal attendu (10, R. 812-24-6)", champB.Effectif_attendu === 10, 10, champB.Effectif_attendu);
+    check("Commission B — composition signalée non conforme (5 ≠ 10)", champB.Composition_conforme === false, false, champB.Composition_conforme);
+    const champC = await getRecord("Actes", acteSeanceC);
+    check("Commission C — quorum non réuni (2 présents < 3)", champC.Quorum_commission === false, false, champC.Quorum_commission);
+
+    // Documents attendus par acte (inventaire de la table Documents_actes).
+    const champSaisineA = await getRecord("Actes", acteSaisineA);
+    check("Acte de saisine (usagers) — documents attendus",
+      String(champSaisineA.Documents_attendus || "").includes("Lettre de saisine"),
+      "Lettre de saisine", champSaisineA.Documents_attendus);
+    const champDecisionB = await getRecord("Actes", acteDecisionB);
+    check("Acte de décision (usagers) — documents attendus",
+      String(champDecisionB.Documents_attendus || "").includes("Décision définitive"),
+      "Décision définitive", champDecisionB.Documents_attendus);
+
+    // Voie enseignants-chercheurs : états, formation de jugement, documents.
+    const fd = await getRecord("Affaires", affaireD);
+    check("Affaire D (EC) — voie de procédure", fd.Voie_procedure === "Enseignants-chercheurs — Ordinaire", "Enseignants-chercheurs — Ordinaire", fd.Voie_procedure);
+    check("Affaire D (EC) — état dérivé (audience)", fd.Etat === "Audience", "Audience", fd.Etat);
+    const champD = await getRecord("Actes", acteSeanceD);
+    check("Formation EC — effectif attendu (professeur : 6, R. 812-24-12)", champD.Effectif_attendu === 6, 6, champD.Effectif_attendu);
+    const champSaisineD = await getRecord("Actes", acteSaisineD);
+    check("Acte de saisine (EC) — documents attendus",
+      String(champSaisineD.Documents_attendus || "").includes("Lettre de saisine (enseignants-chercheurs, établissement agricole)"),
+      "Lettre de saisine (enseignants-chercheurs, établissement agricole)", champSaisineD.Documents_attendus);
+
+    // Configuration déclarative : les trois voies et l'inventaire complet.
+    const etapes = (await api.get("/tables/Etapes/records")).records;
+    check("Configuration — étapes des trois voies (11 + 8 + 11)", etapes.length === 30, 30, etapes.length);
+    const docsActes = (await api.get("/tables/Documents_actes/records")).records;
+    check("Configuration — inventaire des écrits (33 + 8 + 26)", docsActes.length === 67, 67, docsActes.length);
+
+    // Délais éditables : la valeur vit dans Catalogues, jamais dans le code.
+    // On passe le délai de convocation de 15 à 20 jours et on vérifie que
+    // l'échéance de l'acte de convocation de l'affaire A se recalcule.
+    const parametres = (await api.get("/tables/Catalogues/records")).records;
+    const paramConv = parametres.find((r) => r.fields && r.fields.Cle === "delai_convocation_jours");
+    await api.patch("/tables/Catalogues/records", { records: [{ id: paramConv.id, fields: { Valeur: "20" } }] });
+    let echModifiee = null;
+    for (let i = 0; i < 10; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      const f = await getRecord("Actes", acteConvA);
+      if (iso(f.Echeance) === day(10)) { echModifiee = day(10); break; }
+    }
+    check("Échéance — délai lu dans Catalogues (15 → 20 jours, recalcul)", echModifiee === day(10), day(10), echModifiee || "non recalculé");
+    await api.patch("/tables/Catalogues/records", { records: [{ id: paramConv.id, fields: { Valeur: "15" } }] });
   } catch (e) {
     assertions.push({ name: "exception", ok: false, expected: "", got: String(e) });
   }

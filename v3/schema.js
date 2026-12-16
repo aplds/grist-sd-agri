@@ -14,8 +14,11 @@
 // l'éducation (usagers, transposés), R. 712-11 et s. (enseignants-chercheurs,
 // transposés), L. 952-8 / L. 952-9 (sanctions EC).
 //
-// Les formules marquées « v0 » sont des squelettes fonctionnels : la phase 2
-// (moteur procédural) les remplace par la machine à états déclarative complète.
+// Phase 2 (moteur procédural) : les formules lisent la configuration
+// déclarative des tables Etapes (machine à états) et Documents_actes
+// (courriers attendus), et les délais vivent dans Catalogues (Paramètres).
+
+import { VOIES, CONDITIONS_DOC } from "./seed-procedure.js";
 
 // ---------- Choix structuraux (vocabulaire, pas du contenu éditable) ----------
 
@@ -288,27 +291,57 @@ export const TABLES = [
       fml("Annee", "Année", "Int", `
         return $Date_enregistrement.year if $Date_enregistrement else None
       `),
+      fml("Voie_procedure", "Voie de procédure", "Text", `
+        # Phase 2 : la voie combine le type de section et la procédure ;
+        # c'est la clé de la machine à états (table Etapes). La procédure
+        # simplifiée R. 811-40 ne concerne que les usagers.
+        if not $Section:
+          return None
+        if $Section.Type == "Enseignants-chercheurs":
+          return "Enseignants-chercheurs — Ordinaire"
+        return ($Section.Type or "Usagers") + " — " + ($Procedure or "Ordinaire")
+      `),
       {
         id: "Etat", label: "État (dérivé des actes)",
         fields: {
           type: "Choice", isFormula: true,
-          widgetOptions: choice(["Pré-saisine", "Enregistrée", "Instruction", "Examen", "Terminée"]),
+          widgetOptions: choice(["Pré-saisine", "Poursuite décidée", "Enregistrée", "Saisine", "Communication", "Instruction", "Examen", "Délibéré", "Décision rendue", "Homologation", "Notifiée", "Audience", "Rapport reçu", "Appel", "Terminée"]),
           formula: dedent(`
-        # v0 — squelette : la phase 2 remplace par la machine à états déclarative
-        # (une configuration par type de section et par procédure).
-        types = [a.Type for a in Actes.lookupRecords(Affaire=$id)]
-        if "Notification" in types:
-          return "Terminée"
-        if "Séance" in types or "Délibéré" in types:
-          return "Examen"
-        if "Saisine" in types:
-          return "Instruction"
-        if "Signalement" in types:
-          return "Pré-saisine"
-        return "Enregistrée"
+        # Machine à états déclarative (phase 2) : l'état est le libellé de la
+        # dernière étape atteinte, définie dans la table Etapes (éditable) ;
+        # à défaut d'acte, c'est l'état de la première étape de la voie.
+        voie = $Voie_procedure
+        if not voie:
+          return None
+        etapes = sorted(Etapes.lookupRecords(Voie=voie), key=lambda e: e.Ordre)
+        if not etapes:
+          return None
+        types = set(a.Type for a in Actes.lookupRecords(Affaire=$id))
+        atteintes = [e for e in etapes if e.Acte_declencheur in types]
+        return atteintes[-1].Libelle if atteintes else etapes[0].Libelle
         `),
         },
       },
+      fml("Prochaine_action", "Prochaine action", "Text", `
+        # Le geste suivant : enregistrer l'acte déclencheur de la prochaine
+        # étape non optionnelle. « — » quand la voie est parcourue.
+        voie = $Voie_procedure
+        if not voie:
+          return None
+        etapes = sorted(Etapes.lookupRecords(Voie=voie), key=lambda e: e.Ordre)
+        types = set(a.Type for a in Actes.lookupRecords(Affaire=$id))
+        derniere = None
+        for e in etapes:
+          if e.Acte_declencheur in types:
+            derniere = e
+        if derniere is None:
+          suivante = etapes[0] if etapes else None
+        else:
+          suivante = next((e for e in etapes if e.Ordre > derniere.Ordre and not e.Optionnelle), None)
+        if suivante is None:
+          return "—"
+        return "Enregistrer : " + (suivante.Acte_declencheur or "?") + " (" + suivante.Libelle + ")"
+      `),
       fml("Prochaine_echeance", "Prochaine échéance", "Date", `
         # v0 — la plus proche des échéances dérivées des actes, si elle est future.
         ech = [a.Echeance for a in Actes.lookupRecords(Affaire=$id) if a.Echeance]
@@ -334,21 +367,144 @@ export const TABLES = [
       ref("Pieces", "Pièces liées", "Pieces", "Designation", true),
       col("Commentaire", "Commentaire", { type: "Text" }),
       fml("Echeance", "Échéance dérivée", "Date", `
-        # v0 — délais du plan (section 2.6) en dur ; la phase 2 les déplace
-        # dans Catalogues (catégorie Paramètre) pour rester éditables.
-        delais = {
-          "Convocation": 15,
-          "Consultation du dossier": 10,
-          "Entretien simplifié": 8,
-          "Réponse à la proposition": 15,
-          "Renvoi de section": 60,
-          "Récusation": 8,
-          "Supplément d'instruction": 30,
-          "Notification": 60,
-          "Rapport d'instruction": 60,
+        # Phase 2 : les délais vivent dans Catalogues (catégorie Paramètre) ;
+        # la formule ne fait que lire la clé correspondant au type d'acte.
+        def _param(cle):
+          for r in Catalogues.lookupRecords(Categorie="Paramètre", Cle=cle):
+            try:
+              return float(r.Valeur)
+            except Exception:
+              pass
+          return None
+        def _plus_mois(d, n):
+          m = d.month + int(n)
+          y = d.year + (m - 1) // 12
+          m = (m - 1) % 12 + 1
+          fin = datetime.date(y, m, 1) + datetime.timedelta(days=31)
+          fin = datetime.date(fin.year, fin.month, 1) - datetime.timedelta(days=1)
+          return datetime.date(y, m, min(d.day, fin.day))
+        JOURS = {
+          "Convocation": "delai_convocation_jours",
+          "Consultation du dossier": "delai_consultation_dossier_jours",
+          "Entretien simplifié": "delai_entretien_r811_40_jours",
+          "Réponse à la proposition": "delai_reponse_proposition_jours",
+          "Récusation": "delai_recusation_jours",
+          "Clôture": "delai_cloture_instruction_jours",
         }
-        d = delais.get($Type)
-        return $Date + datetime.timedelta(days=d) if ($Date and d) else None
+        MOIS = {
+          "Renvoi de section": "delai_decision_renvoi_mois",
+          "Supplément d'instruction": "delai_supplement_mois",
+          "Notification": "delai_recours_mois",
+        }
+        if not $Date:
+          return None
+        voie = $Affaire.Voie_procedure if $Affaire else None
+        # Le délai de remise du rapport court depuis la désignation :
+        # rapporteurs désignés par le président de la commission (usagers,
+        # R. 812-24-6 / R. 811-29) ou commission d'instruction (EC, R. 712-33).
+        if $Type == "Désignation du rapporteur" and voie and voie.startswith("Usagers"):
+          cle, unite = "delai_rapport_usagers_mois", "mois"
+        elif $Type == "Commission d'instruction":
+          cle, unite = "delai_rapport_ec_mois", "mois"
+        elif $Type in JOURS:
+          cle, unite = JOURS[$Type], "jours"
+        elif $Type in MOIS:
+          cle, unite = MOIS[$Type], "mois"
+        else:
+          return None
+        v = _param(cle)
+        if v is None:
+          return None
+        if unite == "jours":
+          return $Date + datetime.timedelta(days=int(v))
+        return _plus_mois($Date, v)
+      `),
+      fml("Commission_effectif", "Commission : membres appelés", "Int", `
+        # Composition de la commission / formation pour CETTE affaire à CETTE
+        # séance (R. 812-24-6, R. 812-24-15) : les commissions se composent
+        # affaire par affaire, même quand plusieurs affaires passent à la
+        # même séance.
+        if $Type != "Séance" or not $Seance or not $Affaire:
+          return None
+        parts = Participations.lookupRecords(Seance=$Seance, Affaire=$Affaire)
+        return len(set(p.Membre for p in parts if p.Membre))
+      `),
+      fml("Commission_presents", "Commission : membres présents", "Int", `
+        if $Type != "Séance" or not $Seance or not $Affaire:
+          return None
+        parts = Participations.lookupRecords(Seance=$Seance, Affaire=$Affaire)
+        return len(set(p.Membre for p in parts if p.Present and p.Membre))
+      `),
+      fml("Quorum_commission", "Quorum de la commission", "Bool", `
+        # Quorum affaire par affaire (R. 812-24-21, R. 811-32) : moitié des
+        # membres appelés pour cette affaire, au moins trois, président
+        # présent. Seuil éditable dans Catalogues (quorum_minimal).
+        if $Type != "Séance" or not $Seance or not $Affaire:
+          return None
+        parts = Participations.lookupRecords(Seance=$Seance, Affaire=$Affaire)
+        appeles = set(p.Membre for p in parts if p.Membre)
+        presents = set(p.Membre for p in parts if p.Present and p.Membre)
+        president_present = any(p.Role == "Président" and p.Present for p in parts)
+        qmin = 3
+        for r in Catalogues.lookupRecords(Categorie="Paramètre", Cle="quorum_minimal"):
+          try:
+            qmin = int(float(r.Valeur))
+          except Exception:
+            pass
+        return bool(president_present) and len(presents) >= max(qmin, (len(appeles) + 1) // 2)
+      `),
+      fml("Effectif_attendu", "Effectif légal attendu", "Int", `
+        # Usagers : commission de discipline de dix membres (R. 812-24-6).
+        # EC : formation de jugement selon le corps poursuivi — six membres
+        # pour un professeur ou directeur de recherche (R. 812-24-12), huit
+        # pour un maître de conférences ou chargé de recherche (R. 812-24-13),
+        # quatre pour un autre enseignant (R. 812-24-14). Effectifs éditables
+        # dans Catalogues.
+        if $Type != "Séance" or not $Affaire:
+          return None
+        def _param(cle):
+          for r in Catalogues.lookupRecords(Categorie="Paramètre", Cle=cle):
+            try:
+              return int(float(r.Valeur))
+            except Exception:
+              pass
+          return None
+        voie = $Affaire.Voie_procedure or ""
+        if voie.startswith("Usagers"):
+          return _param("effectif_commission_usagers")
+        corps = ($Affaire.Poursuivi.Corps or "").lower() if $Affaire.Poursuivi else ""
+        if not corps:
+          return None
+        if "directeur de recherche" in corps or corps.startswith("professeur"):
+          return _param("effectif_formation_professeur")
+        if "maître de conférences" in corps or "maitre de conferences" in corps or "chargé de recherche" in corps or "charge de recherche" in corps:
+          return _param("effectif_formation_mcf")
+        return _param("effectif_formation_autre_enseignant")
+      `),
+      fml("Composition_conforme", "Composition conforme", "Bool", `
+        # Contrôle de composition : l'effectif de la commission pour cette
+        # affaire doit égaler l'effectif légal.
+        if $Type != "Séance" or not $Seance or not $Affaire or $Effectif_attendu is None:
+          return None
+        return $Commission_effectif == $Effectif_attendu
+      `),
+      fml("Documents_attendus", "Documents attendus", "Text", `
+        # Les écrits appelés par cet acte, selon la voie de procédure :
+        # inventaire exhaustif dans la table Documents_actes (éditable).
+        # Les écrits conditionnels portent leur condition entre parenthèses.
+        if not $Affaire:
+          return None
+        voie = $Affaire.Voie_procedure
+        if not voie:
+          return None
+        rows = sorted(Documents_actes.lookupRecords(Voie=voie, Acte=$Type), key=lambda d: d.Ordre or 0)
+        out = []
+        for d in rows:
+          label = d.Trame or d.Objet
+          if d.Condition and d.Condition != "Toujours":
+            label = label + " (" + d.Condition + ")"
+          out.append(label)
+        return " ; ".join(out) if out else None
       `),
     ],
   },
@@ -540,6 +696,46 @@ export const TABLES = [
       col("Adresse", "Adresse", { type: "Text" }),
       col("Formule_de_politesse", "Formule de politesse", { type: "Text" }),
       col("Signature", "Signature", { type: "Text" }),
+    ],
+  },
+
+  // 17. Etapes : la machine à états déclarative (phase 2). Une ligne par
+  // étape de chaque voie de procédure ; l'état d'une affaire est le libellé
+  // de la dernière étape dont l'acte déclencheur est enregistré. Éditable :
+  // un établissement adapte libellés, ordre ou déclencheurs sans toucher
+  // au code.
+  {
+    id: "Etapes",
+    columns: [
+      col("Voie", "Voie", { type: "Choice", widgetOptions: choice(VOIES) }),
+      col("Cle", "Clé", { type: "Text" }),
+      col("Libelle", "État affiché", { type: "Text" }),
+      col("Acte_declencheur", "Acte déclencheur", { type: "Choice", widgetOptions: choice(TYPES_ACTE) }),
+      col("Ordre", "Ordre", { type: "Int" }),
+      col("Optionnelle", "Étape optionnelle", { type: "Bool" }),
+      col("Description", "Description (fondement)", { type: "Text" }),
+    ],
+  },
+
+  // 18. Documents_actes : les documents attendus par acte et par voie
+  // (inventaire exhaustif des courriers et écrits de procédure, audit du
+  // 16 décembre 2026). Chaque ligne : l'écrit, son acteur, son destinataire,
+  // sa formalité, son délai, sa condition et son fondement. La phase 4
+  // branchera la génération documentaire sur la colonne Trame.
+  {
+    id: "Documents_actes",
+    columns: [
+      col("Voie", "Voie", { type: "Choice", widgetOptions: choice(VOIES) }),
+      col("Acte", "Acte", { type: "Choice", widgetOptions: choice(TYPES_ACTE) }),
+      col("Objet", "Écrit", { type: "Text" }),
+      col("Trame", "Trame (nom)", { type: "Text" }),
+      col("Acteur", "Acteur", { type: "Text" }),
+      col("Destinataire", "Destinataire", { type: "Text" }),
+      col("Formalite", "Formalité", { type: "Text" }),
+      col("Delai", "Délai", { type: "Text" }),
+      col("Condition", "Condition", { type: "Choice", widgetOptions: choice(CONDITIONS_DOC) }),
+      col("Fondement", "Fondement", { type: "Text" }),
+      col("Ordre", "Ordre", { type: "Int" }),
     ],
   },
 ];
