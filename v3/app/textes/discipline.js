@@ -310,7 +310,7 @@ export const PARTIES = [
             "ref": "R. 812-24-10",
             "texte": "Les membres de la section disciplinaire mentionnés au 1° de l'article R. 812-24-9 sont élus au sein du conseil d'administration par et parmi les professeurs de l'enseignement supérieur agricole et les directeurs de recherche d'un établissement public.\n\nLes membres de la section disciplinaire mentionnés au 2° de l'article R. 812-24-9 sont élus au sein du conseil d'administration par et parmi les maîtres de conférences de l'enseignement supérieur agricole et les chargés de recherche d'un établissement public.\n\nLes membres de la section disciplinaire mentionnés au 3° de l'article R. 812-24-9 sont élus au sein du conseil d'administration par et parmi les représentants des autres personnels exerçant des fonctions d'enseignement.\n\nNul ne peut être membre d'une section disciplinaire compétente à l'égard des enseignants-chercheurs et des personnels exerçant des fonctions d'enseignement s'il est membre du Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire statuant en matière disciplinaire.",
             "section": "Paragraphe 2 : Discipline des enseignants-chercheurs et des personnels exerçant des fonctions d'enseignement",
-            "note": "Élection des membres ; incompatibilité avec le CNERAAV disciplinaire."
+            "note": "Élection des membres ; incompatibilité avec le CNESERAAV disciplinaire."
           },
           {
             "code": "CRPM",
@@ -385,7 +385,7 @@ export const PARTIES = [
             "ref": "R. 712-27-1",
             "texte": "S'il existe une raison objective de mettre en doute l'impartialité de la section disciplinaire initialement saisie dans son ensemble, l'examen des poursuites peut être attribué à la section disciplinaire d'un autre établissement.\nLa demande de renvoi à une autre section disciplinaire peut être formée par la personne poursuivie, par le président de l'université, par le recteur de région académique ou par le médiateur académique dans le délai de quinze jours à compter de la date de réception par ceux-ci du document mentionné au premier alinéa de l'article R. 712-31. Elle est adressée par lettre recommandée, avec demande d'avis de réception, au Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire. Elle doit, à peine d'irrecevabilité, indiquer avec précision les motifs du renvoi et être accompagnée de tous les éléments utiles permettant de le justifier.\nLe Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire se prononce dans les conditions prévues à l'article R. 232-31-1.",
             "section": "Paragraphe 3 : Formations de jugement",
-            "note": "Renvoi de l'affaire à une autre section disciplinaire. Adaptations : ministre chargé de l'agriculture (ministre de l'enseignement supérieur, recteur ou médiateur académique) ; directeur général ou directeur (ministre de l'enseignement supérieur ou président de l'université) ; le CNERAAV remplace le CNESR."
+            "note": "Renvoi de l'affaire à une autre section disciplinaire. Adaptations : ministre chargé de l'agriculture (ministre de l'enseignement supérieur, recteur ou médiateur académique) ; directeur général ou directeur (ministre de l'enseignement supérieur ou président de l'université) ; le CNESERAAV remplace le CNESR."
           },
           {
             "code": "C. éduc.",
@@ -476,14 +476,14 @@ export const PARTIES = [
             "ref": "R. 712-43",
             "texte": "L'appel et l'appel incident peuvent être formés devant le Conseil national de l'enseignement supérieur et de la recherche, statuant en matière disciplinaire contre les décisions des sections disciplinaires des universités, par les personnes à l'encontre desquelles ces décisions ont été rendues, par le président de l'université, par le recteur de région académique ou par le ministre chargé de l'enseignement supérieur lorsque les poursuites concernent le président de l'université.\nL'appel est formé dans le délai de deux mois à compter de la notification de la décision.",
             "section": "Sous-paragraphe 3 : Voies de recours",
-            "note": "Appel devant le CNESR. Adaptations : ministre chargé de l'agriculture (recteur ou médiateur académique) ; directeur général ou directeur (président de l'université) ; le CNERAAV remplace le CNESR."
+            "note": "Appel devant le CNESR. Adaptations : ministre chargé de l'agriculture (recteur ou médiateur académique) ; directeur général ou directeur (président de l'université) ; le CNESERAAV remplace le CNESR."
           },
           {
             "code": "C. éduc.",
             "ref": "R. 712-44",
             "texte": "L'appel est adressé au président de la section disciplinaire. Celui-ci en informe par écrit les personnes mentionnées au troisième alinéa de l'article R. 712-41 et transmet immédiatement l'ensemble du dossier au greffe du Conseil national de l'enseignement supérieur et de la recherche.",
             "section": "Sous-paragraphe 3 : Voies de recours",
-            "note": "Adresse de l'appel et transmission du dossier. Adaptation : le CNERAAV remplace le CNESR."
+            "note": "Adresse de l'appel et transmission du dossier. Adaptation : le CNESERAAV remplace le CNESR."
           },
           {
             "code": "C. éduc.",
@@ -499,10 +499,10 @@ export const PARTIES = [
   {
     "id": "appel",
     "titre": "Appel et relèvement",
-    "chapeau": "Les décisions des sections disciplinaires peuvent être frappées d'appel devant le Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire (CNERAAV) statuant en matière disciplinaire. La composition et le fonctionnement de cette juridiction relèvent du CRPM ; la procédure est celle des articles R. 232-26 à R. 232-43 du code de l'éducation, rendus applicables par l'article R. 814-30-1, à l'exception des articles R. 232-28, R. 232-36, du dernier alinéa de R. 232-39 et de R. 232-42. Le relèvement des exclusions, déchéances et incapacités est organisé par les articles R. 814-30-24 à R. 814-30-28.",
+    "chapeau": "Les décisions des sections disciplinaires peuvent être frappées d'appel devant le Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire (CNESERAAV) statuant en matière disciplinaire. Le délai, l'adresse et le caractère suspensif de l'appel figurent dans la partie « Discipline des enseignants-chercheurs » (R. 712-43 à R. 712-45). La composition et le fonctionnement interne du CNESERAAV ne sont pas reproduits ici : ne figurent dans cette partie, parmi les dispositions rendues applicables par l'article R. 814-30-1, que celles qui concernent directement la section disciplinaire (substitution en l'absence de jugement dans les six mois, demande de renvoi, sursis à exécution, recours en cassation). Le relèvement des exclusions, déchéances et incapacités est organisé par les articles R. 814-30-24 à R. 814-30-28.",
     "groupes": [
       {
-        "titre": "Code rural et de la pêche maritime (CNERAAV disciplinaire)",
+        "titre": "Code rural et de la pêche maritime (appel et relèvement)",
         "articles": [
           {
             "code": "CRPM",
@@ -513,80 +513,10 @@ export const PARTIES = [
           },
           {
             "code": "CRPM",
-            "ref": "R. 814-30-2",
-            "texte": "Le Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire statuant en matière disciplinaire se compose, outre son président, de douze conseillers titulaires et douze conseillers suppléants répartis de la façon suivante :\n\n1° Six professeurs de l'enseignement supérieur agricole ou directeurs de recherche d'un établissement public et leurs suppléants ;\n\n2° Quatre maîtres de conférences de l'enseignement supérieur agricole ou chargés de recherche d'un établissement public et leurs suppléants ;\n\n3° Deux représentants des personnels exerçant des fonctions d'enseignement et leurs suppléants.",
-            "section": "Paragraphe 1 : Procédure disciplinaire",
-            "note": "Composition du CNERAAV statuant en matière disciplinaire."
-          },
-          {
-            "code": "CRPM",
-            "ref": "R. 814-30-3",
-            "texte": "Les membres du Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire statuant en matière disciplinaire sont élus par et parmi les représentants élus des enseignants-chercheurs et des personnels exerçant des fonctions d'enseignement, membres titulaires et suppléants du Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire, répartis selon leurs collèges électoraux respectifs.\n\nLes élections ont lieu au scrutin plurinominal majoritaire à deux tours ou, lorsqu'un seul siège est à pourvoir, au scrutin uninominal majoritaire à deux tours. Le vote est secret.\n\nChaque candidat aux fonctions de membre titulaire se présente aux suffrages avec un suppléant nommément désigné. Le suppléant ne siège que pour remplacer le titulaire empêché.\n\nLes membres titulaires sont appelés à siéger dans les formations de jugement dans un ordre déterminé par un tirage au sort effectué, pour chaque affaire, sous la responsabilité du président mentionné à l'article L. 814-4. Les membres suppléants siègent au même rang que les titulaires qu'ils remplacent.",
-            "section": "Paragraphe 1 : Procédure disciplinaire",
-            "note": "Élection des membres. Substitué à R. 232-24 pour l'application de R. 232-27."
-          },
-          {
-            "code": "CRPM",
-            "ref": "R. 814-30-4",
-            "texte": "Un vice-président du Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire statuant en matière disciplinaire est élu au scrutin uninominal majoritaire à deux tours parmi les professeurs de l'enseignement supérieur agricole conseillers titulaires, membres de ce même conseil statuant en matière disciplinaire, par l'ensemble des conseillers titulaires et suppléants mentionnés à l'article R. 814-30-2. Il est appelé à remplacer le président mentionné à l'article L. 814-4 en cas d'empêchement de ce dernier.",
-            "section": "Paragraphe 1 : Procédure disciplinaire",
-            "note": "Vice-président."
-          },
-          {
-            "code": "CRPM",
-            "ref": "R. 814-30-5",
-            "texte": "Le Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire statuant en matière disciplinaire est assisté d'un greffe, mis à sa disposition par le ministre chargé de l'agriculture, exerçant les fonctions prévues par les articles R. 232-23 et R. 232-41 du code de l'éducation.",
-            "section": "Paragraphe 1 : Procédure disciplinaire",
-            "note": "Greffe du conseil."
-          },
-          {
-            "code": "CRPM",
-            "ref": "R. 814-30-6",
-            "texte": "Lorsqu'elle statue à l'égard d'un professeur de l'enseignement supérieur, d'un directeur de recherche d'un établissement public ou d'un enseignant associé de même niveau, la formation de jugement est composée, outre le président mentionné à l'article L. 814-4, de cinq membres désignés parmi ceux mentionnés au 1° de l'article R. 814-30-2.",
-            "section": "Paragraphe 1 : Procédure disciplinaire",
-            "note": "Formation de jugement : professeurs, directeurs de recherche et enseignants associés de même niveau."
-          },
-          {
-            "code": "CRPM",
-            "ref": "R. 814-30-7",
-            "texte": "Lorsqu'elle statue à l'égard d'un maître de conférences de l'enseignement supérieur, d'un chargé de recherche d'un établissement public ou d'un enseignant associé de même niveau, la formation de jugement est composée de huit membres. Elle comprend le président mentionné à l'article L. 814-4, trois membres désignés parmi ceux mentionnés au 1° de l'article R. 814-30-2 et les quatre membres mentionnés au 2° de ce même article.",
-            "section": "Paragraphe 1 : Procédure disciplinaire",
-            "note": "Formation de jugement : maîtres de conférences, chargés de recherche et enseignants associés de même niveau."
-          },
-          {
-            "code": "CRPM",
-            "ref": "R. 814-30-8",
-            "texte": "Lorsqu'elle statue à l'égard d'un autre personnel exerçant des fonctions d'enseignement, la formation de jugement est composée de quatre membres. Elle comprend le président mentionné à l'article L. 814-4, un membre désigné par tirage au sort parmi ceux mentionnés au 1° et au 2° de l'article R. 814-30-2 et les deux membres mentionnés au 3° de ce même article.",
-            "section": "Paragraphe 1 : Procédure disciplinaire",
-            "note": "Formation de jugement : autres personnels exerçant des fonctions d'enseignement."
-          },
-          {
-            "code": "CRPM",
-            "ref": "R. 814-30-9",
-            "texte": "Les différentes formations de jugement ne peuvent valablement délibérer que si au moins la moitié des membres appelés à siéger sont présents. Le nombre de membres présents ne peut être inférieur à trois et le président doit figurer parmi eux.",
-            "section": "Paragraphe 1 : Procédure disciplinaire",
-            "note": "Quorum de délibération."
-          },
-          {
-            "code": "CRPM",
-            "ref": "R. 814-30-10",
-            "texte": "Le président du Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire statuant en matière disciplinaire met en place, pour chaque affaire, une commission d'instruction composée de deux membres, dont l'un en tant que rapporteur, désignés parmi les membres mentionnés aux 1°, 2° et 3° de l'article R. 814-30-2.\n\nSi les poursuites concernent un professeur de l'enseignement supérieur ou un directeur de recherche d'un établissement public ou un enseignant associé de même niveau, la commission d'instruction comprend exclusivement deux membres parmi ceux mentionnés au 1° de l'article R. 814-30-2.\n\nSi les poursuites concernent un maître de conférences de l'enseignement supérieur ou un chargé de recherche d'un établissement public ou un enseignant associé de même niveau, la commission d'instruction comprend exclusivement deux membres désignés parmi ceux mentionnés au 1° et au 2° de l'article R. 814-30-2.\n\nLe président peut également désigner un rapporteur extérieur à la juridiction disciplinaire du Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire, parmi les magistrats des tribunaux administratifs et cours administratives d'appel inscrits, pour une durée de trois ans renouvelable, sur une liste arrêtée par le vice-président du Conseil d'Etat, ou parmi les magistrats des juridictions financières inscrits, pour une durée de trois ans renouvelable, sur une liste arrêtée par le premier président de la Cour des comptes.\n\nLorsque le rapporteur est extérieur à la formation disciplinaire et que les poursuites concernent un professeur de l'enseignement supérieur agricole ou un directeur de recherche d'un établissement public ou un enseignant associé de même niveau, la commission d'instruction comprend, outre le rapporteur, deux membres désignés parmi ceux mentionnés au 1° de l'article R. 814-30-2.\n\nLorsque les poursuites concernent un maître de conférences de l'enseignement supérieur, un chargé de recherche d'un établissement public ou un enseignant associé de même niveau, la commission d'instruction comprend, outre le rapporteur extérieur, deux membres désignés parmi ceux mentionnés au 1° ou au 2° de l'article R. 814-30-2.\n\nDans les autres cas, la commission d'instruction comprend, outre le rapporteur extérieur, deux membres désignés parmi ceux mentionnés aux 1°, 2° ou 3° de l'article R. 814-30-2.\n\nLes membres de la commission d'instruction ne sont pas membres de la formation de jugement et ne participent pas au délibéré.\n\nLa désignation des membres de la commission d'instruction est notifiée aux parties.\n\nL'instruction n'est pas publique.",
-            "section": "Paragraphe 1 : Procédure disciplinaire",
-            "note": "Commission d'instruction ; possibilité d'un rapporteur extérieur (magistrat administratif ou financier)."
-          },
-          {
-            "code": "CRPM",
-            "ref": "R. 814-30-11",
-            "texte": "Les décisions du Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire statuant en matière disciplinaire sont publiées au Bulletin officiel du ministère chargé de l'agriculture sous forme anonyme.",
-            "section": "Paragraphe 1 : Procédure disciplinaire",
-            "note": "Publication anonyme des décisions au Bulletin officiel du ministère chargé de l'agriculture."
-          },
-          {
-            "code": "CRPM",
             "ref": "R. 814-30-24",
             "texte": "La demande en relèvement présentée en application de l'article L. 814-4 est adressée au ministre chargé de l'agriculture ou, le cas échéant, au ministre chargé de l'enseignement supérieur, qui la transmet au président du Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire statuant en matière disciplinaire.",
             "section": "Paragraphe 2 : Relèvement des exclusions, déchéances et incapacités",
-            "note": "Saisine pour relèvement : demande adressée au ministre, transmise au président du CNERAAV disciplinaire."
+            "note": "Saisine pour relèvement : demande adressée au ministre, transmise au président du CNESERAAV disciplinaire."
           },
           {
             "code": "CRPM",
@@ -600,7 +530,7 @@ export const PARTIES = [
             "ref": "R. 814-30-26",
             "texte": "La demande, accompagnée de l'avis motivé de la section disciplinaire et, le cas échéant, de l'échange de correspondances avec le demandeur, est transmise au président du Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire statuant en matière disciplinaire.\n\nElle est examinée par la formation du Conseil national de l'enseignement supérieur et de la recherche agricole, agroalimentaire et vétérinaire statuant en matière disciplinaire, dont la composition est prévue aux articles R. 814-30-6 à R. 814-30-8 et selon la procédure fixée aux articles R. 814-30-12 à R. 814-30-19. Les termes « le demandeur » sont substitués dans ce cas aux termes « la personne déférée ».",
             "section": "Paragraphe 2 : Relèvement des exclusions, déchéances et incapacités",
-            "note": "Examen de la demande par la formation du CNERAAV disciplinaire."
+            "note": "Examen de la demande par la formation du CNESERAAV disciplinaire."
           },
           {
             "code": "CRPM",
@@ -623,125 +553,31 @@ export const PARTIES = [
         "articles": [
           {
             "code": "C. éduc.",
-            "ref": "R. 232-26",
-            "texte": "Les conseillers titulaires et les conseillers suppléants qui composent la formation disciplinaire sont élus pour la durée de leur mandat comme membre du conseil. Leur mandat de conseiller de la formation disciplinaire peut être renouvelé.\n\nIls restent en fonctions jusqu'à la désignation de leurs successeurs.",
-            "section": "Paragraphe 1 : Composition de la formation disciplinaire.",
-            "note": "Composition de la formation disciplinaire d'appel."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-27",
-            "texte": "Lorsqu'un conseiller titulaire perd la qualité au titre de laquelle il a été élu ou est définitivement empêché d'exercer ses fonctions ou démissionne, il est remplacé par son suppléant, qui devient titulaire pour la durée du mandat restant à courir.\n\nLorsqu'un conseiller suppléant perd la qualité au titre de laquelle il a été élu ou est définitivement empêché d'exercer ses fonctions ou démissionne, il est procédé à son remplacement pour la durée du mandat restant à courir, selon les règles prévues à l'article R. 232-24.",
-            "section": "Paragraphe 1 : Composition de la formation disciplinaire.",
-            "note": "Adaptation : les références à R. 232-24 sont remplacées par des références à R. 814-30-3."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-29",
-            "texte": "Les membres de la juridiction et le rapporteur extérieur mentionné à l'article R. 232-36 bénéficient, dans les conditions fixées pour les personnels civils de l'Etat, du remboursement des frais de transport et de séjour qu'ils sont susceptibles d'engager à l'occasion de déplacements réalisés dans le cadre de leur mission.",
-            "section": "Paragraphe 1 : Composition de la formation disciplinaire."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-30",
-            "texte": "Nul ne peut être désigné rapporteur ou siéger dans la formation de jugement ou dans la formation mentionnée à l'article R. 232-34 s'il existe une raison objective de mettre en doute son impartialité.\nLe membre de la juridiction qui suppose en sa personne une cause de récusation ou estime en conscience devoir s'abstenir se fait remplacer par son suppléant s'il est conseiller titulaire ou par un autre conseiller suppléant désigné par le président de la juridiction s'il siège en qualité de conseiller suppléant.\nLa personne qui veut récuser un membre de la juridiction doit, à peine d'irrecevabilité, le faire dès qu'elle a connaissance de la cause de la récusation. En aucun cas, la demande de récusation ne peut être formée après la fin de l'audience.\nLa demande de récusation est adressée par lettre recommandée, avec demande d'avis de réception, au président du Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire ou remise au greffe de la juridiction. Dans ce dernier cas, il est délivré récépissé de la demande. La demande doit, à peine d'irrecevabilité, indiquer avec précision les motifs de la récusation et être accompagnée de tous les éléments utiles permettant de la justifier.\nLe greffe communique immédiatement au membre de la juridiction copie de la demande de récusation dont il est l'objet. Dès qu'il a communication de la demande, le membre récusé doit s'abstenir jusqu'à ce qu'il ait été statué sur la demande de récusation. En cas d'urgence, son suppléant s'il est conseiller titulaire ou un autre conseiller suppléant s'il siège en qualité de conseiller suppléant est désigné par le président de la juridiction pour procéder aux opérations nécessaires. Dans les huit jours de cette communication, le membre récusé fait connaître par écrit soit son acquiescement à la récusation, soit les motifs pour lesquels il s'y oppose.\nLes actes accomplis par le membre récusé avant qu'il ait eu connaissance de la demande de récusation ne peuvent être remis en cause.\nSi le membre récusé acquiesce à la demande de récusation, il est aussitôt remplacé dans les conditions prévues au deuxième alinéa. Dans le cas contraire, la juridiction se prononce, par une décision non motivée, sur la demande de récusation. La juridiction statue sans la participation de celui de ses membres dont la récusation est demandée. La décision rendue ne peut être contestée devant le juge de cassation qu'avec l'arrêt rendu ultérieurement par le Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire.\nLes dispositions du présent article s'appliquent au rapporteur extérieur mentionné à l'article R. 232-36. Il est, le cas échéant, remplacé par un autre rapporteur désigné par le président.",
-            "section": "Paragraphe 1 : Composition de la formation disciplinaire.",
-            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNERAAV."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-30-1",
-            "texte": "Le président réunit au moins une fois par an les membres du Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire pour examiner les questions relatives au fonctionnement de la juridiction.",
-            "section": "Paragraphe 1 : Composition de la formation disciplinaire.",
-            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNERAAV."
-          },
-          {
-            "code": "C. éduc.",
             "ref": "R. 232-31",
             "texte": "Lorsqu'une section disciplinaire n'a pas été constituée ou lorsque aucun jugement n'est intervenu six mois après la date à laquelle les poursuites ont été engagées devant la juridiction disciplinaire compétente, l'autorité compétente pour engager les poursuites saisit le Conseil national de l'enseignement supérieur et de la recherche statuant en formation disciplinaire.",
             "section": "Paragraphe 2 : Procédure disciplinaire.",
-            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNERAAV."
+            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNESERAAV."
           },
           {
             "code": "C. éduc.",
             "ref": "R. 232-31-1",
             "texte": "A la réception de la demande de renvoi prévue à l'article R. 712-27-1, le Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire en informe le président de la section disciplinaire initialement saisie.\nLe Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire se prononce, dans un délai de deux mois, sur la demande de renvoi. Sa décision est immédiatement notifiée par tout moyen conférant date certaine au demandeur et au président de la section disciplinaire initialement saisie.\nLorsqu'il est fait droit à la demande de renvoi, le président de la section disciplinaire nouvellement saisie informe, en cas de faits de violence, d'antisémitisme, de racisme, de discrimination ou d'incitation à la haine, toute personne qui s'estime lésée par les agissements de l'enseignant-chercheur ou de l'enseignant poursuivi et qui s'est fait connaître que l'examen des poursuites est attribué à cette section disciplinaire.\nIl lui précise les différentes phases de la procédure et lui indique qu'elle sera informée de l'issue des poursuites, en application de l'article R. 232-41.",
             "section": "Paragraphe 2 : Procédure disciplinaire.",
-            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNERAAV."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-32",
-            "texte": "Le Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire se réunit sur convocation de son président. La décision fixant la date de chaque séance est publiée au Bulletin officiel du ministère de l'enseignement supérieur.",
-            "section": "Paragraphe 2 : Procédure disciplinaire.",
-            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNERAAV."
+            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNESERAAV."
           },
           {
             "code": "C. éduc.",
             "ref": "R. 232-33",
             "texte": "Les décisions rendues immédiatement exécutoires nonobstant appel par les sections disciplinaires en application de l'article R. 712-45 peuvent faire l'objet d'une demande de sursis à exécution devant le Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire.",
             "section": "Paragraphe 2 : Procédure disciplinaire.",
-            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNERAAV."
+            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNESERAAV."
           },
           {
             "code": "C. éduc.",
             "ref": "R. 232-34",
             "texte": "La demande de sursis à exécution est, à peine d'irrecevabilité, présentée par requête distincte jointe à l'appel. La demande de sursis à exécution doit contenir l'exposé des faits et moyens. Elle est immédiatement transmise par la section disciplinaire au greffe du Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire.\nLe Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire peut se prononcer sur cette demande en formation restreinte comprenant, outre le président, deux conseillers titulaires désignés par ce dernier, d'un rang égal ou supérieur à celui de la personne déférée.\nLe président confie l'instruction de la demande de sursis à exécution à un membre de la formation restreinte, celui-ci devant être d'un rang égal ou supérieur à celui de la personne déférée. Il instruit l'affaire et peut fixer le délai accordé aux parties intéressées pour déposer leurs observations. En cas de non-respect de ce délai, il est passé outre sans mise en demeure.\nLe sursis peut être prononcé si les moyens présentés dans la requête paraissent sérieux et de nature à justifier l'annulation ou la réformation de la décision attaquée.\nA tout moment, le Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire peut mettre fin au sursis.\nLes décisions accordant le sursis à exécution ou y mettant fin prennent effet à compter de leur notification au demandeur.",
             "section": "Paragraphe 2 : Procédure disciplinaire.",
-            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNERAAV."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-35",
-            "texte": "Le président peut donner acte des désistements, rejeter les requêtes ne relevant manifestement pas de la compétence du Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire ou entachées d'une irrecevabilité manifeste et constater qu'il n'y a pas lieu de statuer.",
-            "section": "Paragraphe 2 : Procédure disciplinaire.",
-            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNERAAV."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-35-1",
-            "texte": "La requête d'appel par laquelle le Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire est saisi est communiquée par le greffe aux parties à l'affaire jugée en première instance, par tout moyen conférant date certaine.\nCette communication précise le délai accordé aux parties pour produire leurs mémoires.\nLa requête d'appel doit contenir l'exposé des faits et des moyens.\nLes parties sont averties qu'elles ont la faculté de se faire représenter ou assister par un ou plusieurs conseils de leur choix. La personne poursuivie est informée que, pendant toute la durée de la procédure, elle dispose du droit de se taire. Les parties qui ont fait le choix d'être représentées ou assistées en informent le greffe par écrit. Lorsqu'une partie est représentée par un avocat, les actes de procédure, à l'exception de la convocation à l'audience et de la notification de la décision, ne sont accomplis qu'à l'égard de ce dernier.\nLes mémoires de chaque partie et les pièces qui y sont jointes sont communiqués par lettre recommandée avec accusé de réception ou par voie électronique au moyen d'une application informatique sécurisée à l'autre partie. Lorsque le volume, le nombre ou les caractéristiques des pièces produites y font obstacle, les parties en sont informées et peuvent les consulter au greffe de la juridiction.\nLes répliques, autres mémoires et pièces sont communiqués s'ils contiennent des éléments nouveaux.\nEn cas de faits de violence, d'antisémitisme, de racisme, de discrimination ou d'incitation à la haine, toute personne qui s'estime lésée par les agissements reprochés à l'enseignant ou l'enseignant-chercheur poursuivi et qui s'est fait connaître est informée de la saisine du Conseil national de l'enseignement supérieur et de la recherche en appel. Cette communication lui précise les différentes phases de la procédure et lui indique qu'elle sera informée de l'issue des poursuites, en application des dispositions de l'article R. 232-41.",
-            "section": "Paragraphe 2 : Procédure disciplinaire.",
-            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNERAAV."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-37",
-            "texte": "Sous l'autorité du président, la commission d'instruction entend les parties et instruit l'affaire par tous les moyens qu'elle juge propres à l'éclairer. Toute personne citée comme témoin par l'une des parties et qui s'estime victime, de la part de l'enseignant poursuivi, des agissements reprochés, peut demander à être assistée de la tierce personne de son choix.\nLe greffe dresse un procès-verbal de chaque audition. Il est donné lecture à chaque partie ou chaque témoin de ses déclarations. Le procès-verbal est signé par le rapporteur, le greffe et la personne entendue ou mention est faite que cette dernière ne peut ou ne veut pas signer.\nLe rapport de la commission d'instruction mentionne les diligences accomplies et contient le procès-verbal de chacune des auditions. Il comprend un exposé des faits ainsi que l'opinion personnelle du rapporteur sur les solutions qu'appelle le jugement de l'affaire.\nLe rapport est remis, par voie électronique au moyen d'une application informatique sécurisée, au président et aux membres de la juridiction dans un délai préalablement fixé par le président dans la limite de trois mois à compter de la désignation du rapporteur. Ce délai n'est pas prescrit à peine de nullité.\nLe président peut demander à la commission un complément d'instruction. Dans ce cas, un rapport complémentaire est remis.\nLe rapport ainsi que, le cas échéant, le rapport complémentaire sont transmis par tout moyen conférant date certaine aux parties au moins quinze jours francs avant l'audience.\nCe délai est réduit à cinq jours francs lorsque l'affaire est soumise à la formation mentionnée à l'article R. 232-34.\nLe président peut fixer la date à partir de laquelle l'instruction sera close. En l'absence d'une décision de clôture, l'instruction est close trois jours francs avant la date de l'audience indiquée dans la convocation.",
-            "section": "Paragraphe 2 : Procédure disciplinaire."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-38",
-            "texte": "Les parties sont convoquées à l'audience par tout moyen permettant de conférer date certaine, au moins quinze jours avant la date fixée pour la séance. Les délais supplémentaires de distance s'ajoutent conformément aux dispositions prévues à l'article R. 421-7 du code de justice administrative. Le délai de quinze jours est réduit à sept jours lorsque l'affaire est soumise à la formation mentionnée à l'article R. 232-34. La convocation est adressée à la personne poursuivie au plus tard avec l'envoi du rapport d'instruction et lui rappelle qu'elle dispose du droit de se taire jusqu'à l'issue de la procédure.\nAu jour fixé pour l'audience, un secrétaire est désigné en leur sein par les enseignants-chercheurs siégeant dans la formation de jugement. Le rapport est présenté par le rapporteur ou, en cas d'absence de celui-ci, par le secrétaire. Si la décision est rendue le jour même de l'audience, les parties en sont averties au plus tard lors de cette audience.\nS'il l'estime nécessaire, le président peut entendre des témoins à l'audience. Sur sa demande, le président ou le directeur de l'établissement ou son représentant est entendu ainsi que le recteur de région académique ou son représentant, s'il est l'auteur des poursuites disciplinaires ou de l'appel. La personne poursuivie et l'auteur des poursuites disciplinaires peuvent présenter des observations orales et citer des témoins.\nToute personne citée comme témoin et qui s'estime victime, de la part de la personne poursuivie, des agissements reprochés, peut demander à être assistée de la tierce personne de son choix.\nPour tenir compte notamment de l'éloignement géographique ou de contraintes professionnelles ou médicales, et à la demande de la personne concernée, le président du Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire peut décider pour l'audition d'un témoin d'avoir recours à un moyen de conférence audiovisuelle garantissant la qualité de la transmission et la confidentialité des échanges entre le témoin et son conseil.\nLa personne poursuivie a la parole en dernier.\nLe greffe dresse le procès-verbal des auditions.\nLe président peut ordonner un supplément d'instruction. Les parties sont invitées à présenter un mémoire ou des pièces complémentaires pour les seuls besoins de ce supplément d'instruction. La formation de jugement délibère, à l'expiration du délai imparti aux parties pour produire ces éléments ou, le cas échéant, y répliquer. Ce délai ne peut excéder une durée d'un mois à compter de la date de l'audience.\nLes parties ne sont convoquées à une nouvelle audience que si le président estime nécessaire de les entendre présenter des observations orales sur les seuls éléments nouveaux qui auraient été produits.",
-            "section": "Paragraphe 2 : Procédure disciplinaire.",
-            "note": "Adaptations : le ministre chargé de l'agriculture exerce les compétences du recteur ou du médiateur académique ; la mention du CNESR est remplacée par celle du CNERAAV."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-39",
-            "texte": "Les séances des formations de jugement sont publiques. Toutefois, le président de la formation de jugement peut, à titre exceptionnel, décider que la séance aura lieu ou se poursuivra hors de la présence du public si la sauvegarde de l'ordre public ou le respect de la vie privée ou de secrets protégés par la loi l'exige. Le président veille à l'ordre de la séance. Il peut faire expulser toute personne qui n'obtempère pas à ses injonctions, sans préjudice des poursuites disciplinaires qui pourraient être exercées contre elle.\nLes séances sont présidées par le président du Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire.\nLes différentes formations de jugement ne peuvent valablement délibérer que si la moitié au moins des membres appelés à siéger sont présents.",
-            "section": "Paragraphe 2 : Procédure disciplinaire.",
-            "note": "Dernier alinéa non applicable (R. 814-30-1). Adaptation : la mention du CNESR est remplacée par celle du CNERAAV."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-40",
-            "texte": "Si plusieurs sanctions différentes sont proposées au cours de la délibération, la sanction la plus forte est mise aux voix la première.\nLes décisions qui prononcent une sanction sont prises à la majorité.\nLes personnes qui, à un titre quelconque, participent ou assistent au délibéré sont soumises à l'obligation d'en respecter le secret, sous les sanctions prévues par l'article 226-13 du code pénal.",
-            "section": "Paragraphe 2 : Procédure disciplinaire."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-41",
-            "texte": "La décision est prononcée par sa mise à disposition au greffe du Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire.\nLa liste des décisions mises à disposition au greffe est affichée le jour même dans les locaux du Conseil national de l'enseignement supérieur et de la recherche statuant en matière disciplinaire.\nLa décision mentionne que la séance de la formation du jugement a été publique, sauf s'il a été fait application des dispositions de l'article R. 232-39. Dans ce dernier cas, il est mentionné que la séance a eu lieu ou s'est poursuivie hors la présence du public.\nElle contient le nom des parties, l'analyse des conclusions et mémoires ainsi que les visas des dispositions législatives ou réglementaires dont elle fait application.\nMention y est faite que le rapporteur et, s'il y a lieu, les parties ou le conseil de l'enseignant poursuivi ainsi que toute personne entendue sur décision du président ont été entendus.\nLa décision fait apparaître la date de l'audience et la date à laquelle elle a été prononcée et le nom des membres de la juridiction qui ont pris part au délibéré.\nElle est motivée. Elle est datée et signée par le président, le vice-président, et un membre du greffe. En cas d'empêchement du vice-président, elle est signée par le secrétaire de séance.\nLa décision est notifiée par le greffe par tout moyen permettant de conférer date certaine au ministre chargé de l'enseignement supérieur et aux parties. Copie de la décision est adressée au recteur de région académique, chancelier des universités.\nEn cas de faits de violence, d'antisémitisme, de racisme, de discrimination ou d'incitation à la haine, toute personne qui s'estime lésée par les agissements reprochés à l'enseignant ou l'enseignant-chercheur poursuivi et qui s'est fait connaître est informée, selon le cas, de la sanction prononcée ou de l'absence de sanction.",
-            "section": "Paragraphe 2 : Procédure disciplinaire.",
-            "note": "Adaptations : le ministre chargé de l'agriculture exerce les compétences du recteur ou du médiateur académique ; la mention du CNESR est remplacée par celle du CNERAAV."
-          },
-          {
-            "code": "C. éduc.",
-            "ref": "R. 232-41-1",
-            "texte": "Lorsque le président constate que la minute d'une décision est entachée d'une erreur ou d'une omission matérielle non susceptible d'avoir exercé une influence sur le jugement de l'affaire, il peut y apporter, par ordonnance rendue dans le délai d'un mois à compter de la notification aux parties, les corrections que la raison commande.\n\nLa notification de l'ordonnance rectificative rouvre, le cas échéant, le recours en cassation contre la décision ainsi corrigée.\n\nLorsqu'une partie signale au président l'existence d'une erreur ou d'une omission matérielle entachant une décision, et lui demande d'user des pouvoirs définis au premier alinéa, cette demande est, sauf dans le cas mentionné au deuxième alinéa, sans influence sur le cours du délai de recours en cassation ouvert contre cette décision.",
-            "section": "Paragraphe 2 : Procédure disciplinaire."
+            "note": "Adaptation : la mention du CNESR est remplacée par celle du CNESERAAV."
           },
           {
             "code": "C. éduc.",

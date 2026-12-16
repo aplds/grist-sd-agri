@@ -310,13 +310,26 @@ export async function selfTest(api) {
     const tousTextes = PARTIES.flatMap((p) => p.groupes.flatMap((g) => g.articles));
     const refsTextes = new Set(tousTextes.map((a) => a.ref));
     check("Textes — 5 parties thématiques", PARTIES.length === 5, 5, PARTIES.length);
-    check("Textes — 101 articles", tousTextes.length === 101, 101, tousTextes.length);
+    check("Textes — 77 articles", tousTextes.length === 77, 77, tousTextes.length);
     check("Textes — chaque article a code, référence et texte",
       tousTextes.every((a) => a.code && a.ref && a.texte), "oui",
       tousTextes.filter((a) => !a.code || !a.ref || !a.texte).map((a) => a.ref).join(", ") || "oui");
     check("Textes — articles pivots présents",
       ["R. 812-24-1", "R. 812-24-8", "R. 814-30-1"].every((r) => refsTextes.has(r)),
       "R. 812-24-1, R. 812-24-8, R. 814-30-1", [...refsTextes].join(", "));
+    // Le fonctionnement interne du CNESERAAV (composition, greffe, séances)
+    // ne concerne pas le travail de la section : il n'est pas reproduit.
+    check("Textes — fonctionnement du CNESERAAV non reproduit",
+      !refsTextes.has("R. 814-30-2") && !refsTextes.has("R. 814-30-11") && !refsTextes.has("R. 232-26"),
+      "R. 814-30-2, R. 814-30-11 et R. 232-26 absents",
+      [...refsTextes].filter((r) => r === "R. 814-30-2" || r === "R. 814-30-11" || r === "R. 232-26").join(", ") || "aucun");
+    check("Textes — relèvement reproduit (R. 814-30-24 à R. 814-30-28)",
+      ["R. 814-30-24", "R. 814-30-25", "R. 814-30-26", "R. 814-30-27", "R. 814-30-28"].every((r) => refsTextes.has(r)),
+      "les cinq articles du relèvement",
+      [...refsTextes].filter((r) => r.startsWith("R. 814-30-2")).join(", "));
+    check("Textes — acronyme CNESERAAV",
+      JSON.stringify(PARTIES).includes("CNESERAAV") && !JSON.stringify(PARTIES).includes("CNERAAV"),
+      "CNESERAAV, jamais CNERAAV", "voir chapeaux et notes");
     check("Textes — date de mise à jour renseignée", typeof META.maj === "string" && META.maj.length === 10 && META.maj.charAt(4) === "-" && META.maj.charAt(7) === "-", "AAAA-MM-JJ", META.maj || "absent");
 
     // Configuration déclarative : les trois voies et l'inventaire complet.

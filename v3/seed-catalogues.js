@@ -105,7 +105,7 @@ const PARAMETRES = [
   ["Demande de renvoi à une autre section", "delai_demande_renvoi_jours", "Délais", "15",
     "Délai dans lequel la demande de renvoi doit être présentée (R. 811-23 et R. 712-27-1 transposés). Valeur en jours."],
   ["Décision sur la demande de renvoi", "delai_decision_renvoi_mois", "Délais", "2",
-    "Délai de décision du ministre (R. 811-23) ou du CNERAAV (R. 712-27-1) sur la demande de renvoi. Valeur en mois."],
+    "Délai de décision du ministre (R. 811-23) ou du CNESERAAV (R. 712-27-1) sur la demande de renvoi. Valeur en mois."],
   ["Réponse à une demande de récusation", "delai_recusation_jours", "Délais", "8",
     "Délai de réponse à une demande de récusation. Valeur en jours."],
   ["Rapport d'instruction (usagers)", "delai_rapport_usagers_mois", "Délais", "2",

@@ -8,7 +8,7 @@
 // et R. 712-11 et s. du code de l'éducation).
 //
 // Voies : trois procédures — ordinaire usagers, simplifiée R. 811-40
-// (usagers), ordinaire enseignants-chercheurs. L'appel devant le CNERAAV
+// (usagers), ordinaire enseignants-chercheurs. L'appel devant le CNESERAAV
 // reste hors périmètre : la voie s'arrête à la transmission du dossier au
 // greffe, dernier geste tracé.
 
@@ -109,7 +109,7 @@ const ETAPES_EC_ORDINAIRE = [
   ["Notifiée", "Notification", 9, false,
     "R. 712-41 : notification par LRAR, voies et délais de recours, affichage anonyme sur l'intranet."],
   ["Appel", "Transmission au greffe", 10, true,
-    "Si appel : information écrite des personnes et transmission du dossier au greffe du CNERAAV (R. 712-44). L'appel est suspensif, sauf exécution immédiate décidée par la section (R. 712-45)."],
+    "Si appel : information écrite des personnes et transmission du dossier au greffe du CNESERAAV (R. 712-44). L'appel est suspensif, sauf exécution immédiate décidée par la section (R. 712-45)."],
   ["Terminée", "Clôture", 11, false,
     "Fin de suivi : délai d'appel de deux mois écoulé (R. 712-43)."],
 ];
@@ -286,7 +286,7 @@ const DOCS_EC = [
     "Secrétariat", "L'autre partie",
     "Date certaine ; consultation au secrétariat si volume", "", "Toujours", "R. 712-31", 13],
   ["Renvoi de section", "Demande de renvoi à une autre section (motifs précis)", "",
-    "Poursuivi, dirigeant ou ministre", "CNERAAV",
+    "Poursuivi, dirigeant ou ministre", "CNESERAAV",
     "LRAR ; irrecevable si motifs imprécis", "15 jours", "Si renvoi demandé", "R. 712-27-1", 20],
   ["Récusation", "Demande de récusation d'un membre", "",
     "Poursuivi ou auteur des poursuites", "Président de la section (ou remise au secrétariat, récépissé)",
@@ -348,8 +348,8 @@ const DOCS_EC = [
   ["Transmission au greffe", "Déclaration d'appel (réception)", "",
     "Poursuivi, dirigeant ou ministre", "Président de la section",
     "", "2 mois à compter de la notification", "Si appel", "R. 712-43", 60],
-  ["Transmission au greffe", "Information de l'appel et transmission du dossier au greffe du CNERAAV", "",
-    "Président de la section", "Poursuivi, dirigeant, ministre (par écrit) ; greffe du CNERAAV (dossier)",
+  ["Transmission au greffe", "Information de l'appel et transmission du dossier au greffe du CNESERAAV", "",
+    "Président de la section", "Poursuivi, dirigeant, ministre (par écrit) ; greffe du CNESERAAV (dossier)",
     "Immédiate", "", "Si appel", "R. 712-44", 61],
 ];
 

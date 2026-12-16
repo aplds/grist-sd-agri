@@ -73,7 +73,7 @@ export const COLLEGES = [
 export const STATUTS_MEMBRE = ["Titulaire", "Suppléant"];
 export const INCOMPATIBILITES = [
   "Dirigeant de l'établissement",
-  "Membre du CNERAAV disciplinaire",
+  "Membre du CNESERAAV disciplinaire",
   "Autre",
 ];
 export const TYPES_PERSONNE = ["Usager", "Personnel", "Tiers"];
