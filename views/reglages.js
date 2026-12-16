@@ -133,8 +133,8 @@ function procedurePanel(store, section) {
 
   return panel("Procédure et composition", `
     <p class="fr-text--sm">
-      La <strong>procédure</strong> découle du public (${esc(d.public)}) ; la <strong>composition</strong>, de la
-      tutelle et du type de section. Le tableau ci-dessous rapproche ce que les textes attendent des membres
+      La <strong>procédure</strong> et la <strong>composition</strong> découlent du public (${esc(d.public)}) ; le
+      type de section précise l'organe auprès duquel elle est instituée. Le tableau ci-dessous rapproche ce que les textes attendent des membres
       saisis : il est <strong>indicatif</strong> et ne bloque aucune saisie.
     </p>
     <div class="fr-mt-2w">
@@ -230,7 +230,7 @@ function viewSections(store, state) {
           selected: selected && s.id === selected.id,
           ref: esc(str(s.Acronyme) || `#${s.id}`),
           name: esc(str(s.Structure) || "Structure sans nom"),
-          meta: [s.Siege ? `<span>${esc(str(s.Siege))}</span>` : "", s.Public ? `<span>${esc(str(s.Public))}</span>` : "", s.Tutelle ? `<span>${esc(str(s.Tutelle))}</span>` : ""].filter(Boolean).join(""),
+          meta: [s.Siege ? `<span>${esc(str(s.Siege))}</span>` : "", s.Public ? `<span>${esc(str(s.Public))}</span>` : ""].filter(Boolean).join(""),
         })).join("")
       : emptyState("Aucune section disciplinaire.", { iconName: "school-line" }),
   });
@@ -273,9 +273,9 @@ ${split(aside, panel("Première section", emptyState(
   // séparent — on n'a jamais besoin des cinq à la fois — et chacun garde la
   // totalité de la largeur.
   const fsDesignation = fieldset("Désignation", formGrid("Sections_disciplinaires", [
-    "Structure", "Structure_Nom_Complet", "Acronyme", "Public", "Tutelle", "Type_de_section",
+    "Structure", "Structure_Nom_Complet", "Acronyme", "Public", "Type_de_section",
   ], ctx, selected, { store }), {
-    hint: "L'acronyme préfixe les numéros d'affaires et de séances. Le régime (usagers ou enseignants-chercheurs) détermine la procédure suivie et les catalogues proposés ; la tutelle et le type de section déterminent la composition des organes disciplinaires. Un même établissement peut avoir plusieurs sections.",
+    hint: "L'acronyme préfixe les numéros d'affaires et de séances. Le régime (usagers ou enseignants-chercheurs) détermine la procédure suivie et les catalogues proposés ; le type de section détermine l'organe auprès duquel la section est instituée. Un même établissement peut avoir plusieurs sections.",
   });
   const fsSiege = fieldset("Siège et secrétariat", formGrid("Sections_disciplinaires", [
     "Siege", "Email_de_contact", "Secretariat_Rue", "Secretariat_CP_Ville",
@@ -941,8 +941,7 @@ ${subnav("trames")}`;
       <p class="fr-hint-text fr-mt-1w fr-mb-0">
         La trame n'est proposée qu'aux affaires de cette procédure. « Les deux » et « ${esc(TOUTES)} »
         valent pour toutes : c'est le cas d'une trame générique. Une trame d'établissement agricole
-        (code rural et de la pêche maritime) se réserve à la tutelle « Agriculture » ; une trame de
-        section disciplinaire académique se réserve à ce type de section.
+        (code rural et de la pêche maritime) se réserve à la tutelle « Agriculture ».
       </p>
     `, { hint: "Détermine les affaires auxquelles la trame est proposée." })}
     ${estRendu && estFormation ? fieldset("Portée de la décision", `

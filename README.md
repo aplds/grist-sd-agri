@@ -1,6 +1,6 @@
 # Gestion des sections disciplinaires
 
-> **Dépôt gelé** (16/12/2026) : l'outil vivant est désormais **grist-sd-agri** (https://github.com/aplds/grist-sd-agri), resserré à l'enseignement supérieur agricole public (R.812-24 du code rural et de la pêche maritime). Ce dépôt garde la version générique ESR, à titre d'ancêtre et de référence : les évolutions s'y arrêtent. Le dernier état livré est la version 2.3.2 (tag `v2.3.2`).
+> **Fork agricole** (16/12/2026) : ce dépôt, **grist-sd-agri**, est l'outil vivant, resserré à l'enseignement supérieur agricole public (R.812-24 du code rural et de la pêche maritime). Il continue l'outil générique ESR **grist-sd** (https://github.com/aplds/grist-sd), gelé en version 2.3.2 (tag `v2.3.2`) : un document existant y est repris tel quel, sa tutelle est lue avec la procédure agricole.
 
 
 Application web autonome (HTML + CSS + JavaScript, **sans étape de compilation**)
@@ -26,17 +26,16 @@ mesures de chaque vue avant/après réaménagement — les propositions de cet a
 sont **implémentées** (voir « Quatre principes de mise en page » au chapitre 3).
 
 Les procédures disciplinaires — sections d'usagers et sections
-d'enseignants-chercheurs, sections d'établissement, d'école interne, sections
-communes et section disciplinaire académique — sont décrites dans
+d'enseignants-chercheurs, sections d'établissement, d'école interne et sections
+communes — sont décrites dans
 `procedure.js`, qui en est la source de vérité, et présentées à l'utilisateur
 dans la page Aide, dans Réglages › Sections et dans l'onglet « Synthèse » d'une
 affaire. Chaque section déclare son **public**, sa **tutelle** (ministère chargé
-de l'enseignement supérieur ou de l'agriculture) et son **type** : le public
-commande la procédure, la tutelle et le type la composition des organes. Le
+de l'agriculture) et son **type** : le public commande la procédure, le type
+nomme l'organe compétent. Le
 **type** dit aussi auprès de quel conseil la section est instituée, et donc le
-nom de l'**organe compétent** : le conseil académique de l'établissement, le
-conseil d'administration dans les établissements agricoles, et le **conseil de
-l'école interne** pour une section d'école interne (`procedure.js`,
+nom de l'**organe compétent** : le conseil d'administration de l'établissement,
+et le **conseil de l'école interne** pour une section d'école interne (`procedure.js`,
 `libelleOrgane`). La voie
 de l'article R.811-40 — une alternative à l'instruction, qui n'en comporte
 aucune — n'est proposée que là où les textes la prévoient (sections compétentes
@@ -691,11 +690,11 @@ l'API n'est pas chargée depuis le bon serveur et l'écran reste sur son attente
 | `legacy.js` | L'architecture du **document Grist d'origine**, décrite comme donnée (tables, colonnes, colonnes abandonnées, rôles de commission) : c'est la table de correspondance que lit l'outil d'import. |
 | `import.js` | L'**outil d'import** : analyse d'une source (`analyserSource`), conversion vers le modèle v2 (`convertir`), application sur la base (`appliquerImport`, modes *Compléter* / *Remplacer*, rapprochement par clé naturelle). |
 | `import-fichiers.js` | **Lecture des fichiers d'import** (`.grist`, `.xlsx`/`.xls`/`.ods`, `.csv`/`.tsv`, `.json`) : reconnaissance de la table que porte une feuille (`detecterTable`), rapprochement des en-têtes avec les colonnes du modèle, conversion des valeurs, résolution des références écrites en toutes lettres (`construireSource`). SheetJS et `sql.js` sont téléchargés **à la demande**, seulement lorsqu'un tel fichier est choisi. Voir « Formats de fichier acceptés ». |
-| `procedure.js` | **Source de vérité juridique** : les cinq procédures (public × tutelle, et la section disciplinaire académique) — organes, compositions attendues, instruction, autorités, délais, prescription, effacement, voies de traitement, **voie de recours** (`juridictionRecours` : le tribunal administratif du ressort du siège de l'établissement pour les usagers ; le CNESER, ou le CNESERAAV pour les enseignants-chercheurs d'un établissement agricole), textes — chacun nommé par ce qu'il fonde (`objetDuTexte`) —, et les explications (`noticeProcedure`, `noticesProcedures`). |
-| `regimes.js` | Ce qui se déduit de `procedure.js` à l'usage : régime d'une section, **catalogues livrés par défaut** (22 sanctions, 19 motifs) et filtrage des sanctions et motifs applicables par régime et par tutelle, plan d'**alignement** d'un catalogue existant sur ces textes, paramètres par défaut et **contrôles de régularité** d'une affaire — tous indicatifs : les visas des actes rendus, la lettre de notification (qui ne porte que sur une décision de la formation de jugement) et l'absence de recours contre un acte préparatoire compris. |
+| `procedure.js` | **Source de vérité juridique** : les deux procédures (usagers et enseignants-chercheurs, par type de section) — organes, compositions attendues, instruction, autorités, délais, prescription, effacement, voies de traitement, **voie de recours** (`juridictionRecours` : le tribunal administratif du ressort du siège de l'établissement pour les usagers ; le CNESERAAV pour les enseignants-chercheurs), textes — chacun nommé par ce qu'il fonde (`objetDuTexte`) —, et les explications (`noticeProcedure`, `noticesProcedures`). |
+| `regimes.js` | Ce qui se déduit de `procedure.js` à l'usage : régime d'une section, **catalogues livrés par défaut** (19 sanctions, 18 motifs) et filtrage des sanctions et motifs applicables par régime et par tutelle, plan d'**alignement** d'un catalogue existant sur ces textes, paramètres par défaut et **contrôles de régularité** d'une affaire — tous indicatifs : les visas des actes rendus, la lettre de notification (qui ne porte que sur une décision de la formation de jugement) et l'absence de recours contre un acte préparatoire compris. |
 | `roles.js` | Rôles (administrateur, secrétaire, visiteur), capacités associées (« écrire », « régler »), déduction du rôle depuis le niveau d'accès Grist et mise en forme du nom affiché (« prénom.nom » → « Prénom NOM »). |
 | `visibilite.js` | Périmètre des affaires : quelles affaires une personne voit (les siennes par défaut), et le réglage « toutes les affaires » ouvert aux propriétaires. Voir « Périmètre des affaires et attribution » au chapitre 2. |
-| `seed.js` | Jeu de données d'exemple (fictif) : cinq sections, pour les deux régimes, les deux tutelles et la section disciplinaire académique. |
+| `seed.js` | Jeu de données d'exemple (fictif) : quatre sections agricoles (usagers et enseignants-chercheurs, établissement et école interne). |
 | `formulas.js` | Moteur de formules : reproduit en JavaScript toutes les colonnes calculées du modèle (identité déléguée à `Personnes`, formation, prescription et délais, **échéance d'instruction** — `delaiInstruction` et `butoirInstruction` —, terme des sanctions, libellés de séance…). `Context.v` lit une colonne (calculée si formule) et `Context.vOuBrut` préfère la valeur **calculée** en retombant sur le champ brut de l'enregistrement — la règle qui empêche de lire une colonne calculée sur une ligne brute, où elle est vide par construction (SPEC § 8, invariant 39). Porte aussi `jourDuMoisFr` — le quantième français, « 1er » le premier du mois puis « 2 », « 3 »… —, dont `formatDateFr` et le moteur de rendu des documents se servent pour écrire les dates sans zéro (voir `SPEC.md` § 8, invariant 38). |
 | `store.js` | État, persistance (`localStorage`), export/import, suppression en cascade. **Réconcilie `Parametres` avec le catalogue de l'outil** au chargement (`ensureParametres`) : un seuil nouveau est ajouté sans écraser les valeurs réglées, un seuil **retiré de l'outil** est écarté du document — sans quoi il resterait affiché et réglable alors que plus rien ne le lit. |
 | `grist-backend.js` | Intégration Grist : chargement de l'API, **nom de stockage des tables** (`GristHidden_…`) et masquage des tables d'un document antérieur, lecture des tables, miroir des écritures, installation de la structure, identité et rôle de l'utilisateur, diagnostic de la liaison (délais d'attente, erreurs d'écriture). |
@@ -703,7 +702,7 @@ l'API n'est pas chargée depuis le bon serveur et l'écran reste sur son attente
 | `pages.js` | **Pagination des documents** : le script embarqué dans le document rendu (`PAGE_SCRIPT`) découpe le flux en feuilles A4, répète le pied de page au bas de chacune et y porte « Page 3 sur 3 ». Porte aussi les repères (`page-number`, `page-total`) et `piedNumerote`, qui traduit `{page}` / `{pages}` du pied de page d'un format et y ajoute la ligne demandée par son format — la numérotation à droite (`numeroter`), le **numéro de l'affaire** à gauche (`numero`, « Dossier n° … »), sur la même ligne. Voir « Aperçu et impression : toujours du A4 ». |
 | `editor.js` | Éditeur WYSIWYG partagé par les trames, les formats **et les documents** (texte et hors-corps) : pastilles de variables, barre de mise en forme (titres, listes, **retraits** — du paragraphe et de la **première ligne** —, exposants, tableaux, images, traits, **sauts de page**), **menus de typographie** (police, taille, couleur, surlignage — `TYPOGRAPHIE` / `applyTextStyle`), **touche Tabulation** qui pose un retrait (`retraitTabulation` : première ligne en début de paragraphe, bloc entier ailleurs, niveau d'un point de liste dans une liste), palette glisser-déposer — avec le **repère du point de dépôt** (`.app-drop-caret` : une barre posée au point où la balise tombera, fixée au document et non à la zone, qui est enregistrée telle quelle) et un **fantôme de geste réduit à la balise** (`reduireFantome`, `setDragImage`), qui ne recouvre plus ce repère —, **écriture HTML** et normalisation du HTML — dont `htmlCanonique`, qui sert à reconnaître un texte qui n'a pas bougé. Une **famille de balises par zone** (`data-chips` — `columns`, `variables` ou `feuille`) : la feuille de style et le corps d'une même trame — ou, dans un document, la feuille entière — cohabitent sous une seule palette, et le dépôt d'une balise est jugé sur cette famille (`accepte`) — une balise **entière**, modificateurs compris (`{{Affaire}}.Numero`, `{{Date}}.date(@long)`), et non son seul préfixe. Porte aussi l'insertion **en bloc** (`insertBlocks`, `insertHtmlAtPoint`) : un fragment inséré — considérant, visa, intertitre — prend place après le paragraphe du curseur, au lieu d'y être fondu ; la dernière position du curseur est **retenue** (`plageMemorisee`), de sorte qu'un bouton de l'outil — qui prend le focus — insère là où le rédacteur écrivait, et non à la fin du texte. Voir « Rédaction libre d'un document » et « Rédaction d'une décision ». |
 | `trame-variables.js` | Catalogues qui alimentent la palette et les pastilles : balises `{{Colonne}}` d'une trame (`trameCatalog` — les colonnes **obsolètes**, marquées `ancien: true` dans `schema.js`, en sont écartées), variables `{variable}` des formats (`variablesCatalog`, dont les groupes « Auteur et destinataire » et « Acte rendu (visas) ») et `feuilleCatalog`, qui ajoute l'emplacement `{{Corps}}` sous le libellé « Texte de la trame » (`LIBELLE_CORPS`). |
-| `trames-defaut.js` | Les **trames et feuilles de style livrées par défaut** (44 trames, 6 formats), nettoyées et adaptées à chaque procédure : régime, tutelle et type de section. Chaque trame y porte son **auteur** et son **destinataire** ; son `Template_contenu` n'est que le **corps** du document — les feuilles de style des deux ordonnances portent, elles, la **formule d'ouverture** et les **visas** (`{f_ouverture}`, le code de l'éducation, `{visa_code_rural}`, la saisine). Porte aussi `FEUILLE_VIERGE`, la feuille d'un format neuf, et `TITRES_LIVRES`, les formes **anciennes** des titres (un `<h3>`, une classe d'alignement) que `migrerTitres` reprend dans l'échelle des outils de mise en forme. Proposées à la première installation — voir « Trames livrées par défaut ». |
+| `trames-defaut.js` | Les **trames et feuilles de style livrées par défaut** (37 trames, 6 formats), nettoyées et adaptées à chaque procédure : régime, tutelle et type de section. Chaque trame y porte son **auteur** et son **destinataire** ; son `Template_contenu` n'est que le **corps** du document — les feuilles de style des deux ordonnances portent, elles, la **formule d'ouverture** et les **visas** (`{f_ouverture}`, le code de l'éducation, `{visa_code_rural}`, la saisine). Porte aussi `FEUILLE_VIERGE`, la feuille d'un format neuf, et `TITRES_LIVRES`, les formes **anciennes** des titres (un `<h3>`, une classe d'alignement) que `migrerTitres` reprend dans l'échelle des outils de mise en forme. Proposées à la première installation — voir « Trames livrées par défaut ». |
 | `redaction.js` | **Qui rédige et à qui s'adresse un document** : l'auteur et le destinataire sont **programmés sur la trame** (`Trames.Auteur`, `Trames.Destinataire`) et résolus ici sur l'affaire, la section et le document. Source unique de la règle — voir « Auteur et destinataire d'un document ». |
 | `calendrier.js` | Les **échéances en clair** (séances, convocations, prescriptions, **terme de l'instruction**, termes de sanction, délais de recours) et l'export **iCalendar `.ics`** du périmètre de la personne. Voir « Calendrier et export `.ics` ». |
 | `graphiques.js` | **Graphiques des rapports d'activité** : camemberts, anneaux, barres et colonnes dessinés sur un canevas et rendus en **images** (un seul dessin pour l'écran, l'impression et l'export PNG). Palette fixe, regroupement des petites séries sous « Autres », habillage d'impression (fond blanc) ou d'écran (thème clair/sombre). Voir « Rapport d'activité et graphiques ». |
@@ -761,7 +760,7 @@ l'aide et de cette documentation.
 | Entrée | Contenu |
 | --- | --- |
 | Tableau de bord | Deux sous-pages. **Synthèse** : indicateurs, actions rapides, affaires à traiter, prochaines séances, répartition par état. **Rapport d'activité** : chiffres clés, graphiques (camemberts, anneaux, barres, colonnes) et tableaux d'indicateurs, sur une période — exportables en PNG, CSV, Excel, PDF, Word ou OpenDocument. Voir « Rapport d'activité et graphiques ». |
-| Affaires | Une affaire traitée de bout en bout, en 6 onglets : Synthèse (fiche de l'affaire, valeurs déduites, contrôles de régularité et **contacts**), Commission — « Instruction » pour les enseignants-chercheurs, « Section » devant la section disciplinaire académique —, Personnes, Séance d'examen, Documents, Décision (et recours). L'onglet **Documents** précède l'onglet **Décision** : la décision intervient au terme de l'affaire, quand ses pièces sont écrites — même ordre que dans le menu principal. |
+| Affaires | Une affaire traitée de bout en bout, en 6 onglets : Synthèse (fiche de l'affaire, valeurs déduites, contrôles de régularité et **contacts**), Commission — « Instruction » pour les enseignants-chercheurs —, Personnes, Séance d'examen, Documents, Décision (et recours). L'onglet **Documents** précède l'onglet **Décision** : la décision intervient au terme de l'affaire, quand ses pièces sont écrites — même ordre que dans le menu principal. |
 | Attribution des affaires | **Propriétaires seulement.** Répartition des affaires entre les secrétaires : filtres, **une seule liste** où la colonne « Secrétaire » attribue au choix, et une ligne de pastilles de charge qui filtre d'un clic. L'attribution par lots n'apparaît qu'une fois des affaires cochées. |
 | Calendrier | La page du temps, en deux sous-vues. **Échéances** : toutes les échéances du périmètre dans une grille du mois — séances et heures de passage, saisine, envoi des convocations, terme de l'instruction, prescription, terme de la sanction, expiration du délai de recours. Cliquer un jour ouvre son détail dans un panneau à côté de la grille — la grille tronque, le détail dit tout — ; un panneau « À venir » rappelle les huit prochaines échéances, et « **Ce mois-ci** » porte le ton d'une pastille et son compte — le même que la grille (`.app-reperes`) ; le bouton **Exporter** (menu des sorties, comme partout) rassemble l'agenda `.ics` et la liste CSV/Excel des échéances (voir « Calendrier et export `.ics` » et « Export des listes et des données »). **Séances et rôles** : la préparation des séances (examen, réunion d'instruction, audition, entretien R.811-40) — liste par section, organisation, rôle (affaires inscrites avec heure de passage, chaque ligne portant l'ouverture du dossier de pièces et le retrait du rôle) et impression du rôle, sous le même menu **Exporter**. La tuile « Échéances à venir » du tableau de bord mène à la première, la tuile « Séances à venir » à la seconde. |
 | Documents | Les dossiers de documents : **une affaire, un dossier**. Seuls les dossiers **qui contiennent** des documents s'affichent ; au-delà de six, ils passent en accordéon, et les affaires sans document se résument en une ligne dépliable. Chaque dossier porte ses courriers et décisions ; chaque carte ouvre **la sous-vue du document** (espace de rédaction, aperçu A4, impression, export), et sa corbeille — au coin de la carte, effacée tant qu'on ne la cherche pas — le supprime après confirmation. Les filtres (recherche, trame, type de document) resserrent les dossiers et leur contenu. Voir « Rédaction libre d'un document ». |
@@ -1667,12 +1666,12 @@ dimensions (voir `imageBlock`, `export-doc.js`).
 
 ### Trames livrées par défaut
 
-L'outil arrive avec **44 trames et 6 feuilles de style** (`trames-defaut.js`),
+L'outil arrive avec **37 trames et 6 feuilles de style** (`trames-defaut.js`),
 repris des trames de l'établissement et **adaptés à chaque procédure** : chaque
 trame déclare le **régime** qu'elle vise (`Public` : usagers,
 enseignants-chercheurs, ou les deux), la **tutelle** (ministère chargé de
-l'enseignement supérieur, ministère chargé de l'agriculture), le **type de
-section** (établissement, école interne, section disciplinaire académique) —
+l'agriculture), le **type de
+section** (établissement, école interne, section commune) —
 `Toutes` valant pour tous — **et** son **auteur** et son **destinataire** (voir
 « Auteur et destinataire d'un document »). Une trame n'est donc proposée qu'aux
 sections auxquelles elle s'applique : une lettre de saisine agricole ne s'affiche
@@ -1761,10 +1760,9 @@ définitive et décisions avant dire droit ») : ni une décision avant dire dro
 ni un classement, ni une relaxe, ni une ordonnance n'est susceptible de recours.
 La voie de recours suit le public : le recours se forme devant le **tribunal
 administratif** compétent dans le ressort duquel se trouve le siège de
-l'établissement pour un **usager**, et devant le **CNESER**, ou devant le
-**CNESERAAV** — Conseil national de l'enseignement supérieur et de la recherche
-agricole, alimentaire et vétérinaire — lorsque l'**enseignant-chercheur**
-relève d'un établissement d'enseignement supérieur agricole (voir
+l'établissement pour un **usager**, et devant le **CNESERAAV** — Conseil
+national de l'enseignement supérieur et de la recherche agricole, alimentaire
+et vétérinaire — pour un **enseignant-chercheur** (voir
 `procedure.js` : `juridictionRecours`).
 
 Un document d'**ordonnance** ne se présente donc **jamais comme une décision**
@@ -1950,9 +1948,9 @@ pas deux ans), exclusion définitive de l'établissement, exclusion de tout
 définitive de tous — et, à titre d'alternative à une exclusion, la mesure
 définie au III du même article. Les sanctions de la **fraude dans un
 établissement privé** (R.811-13-2 : interdiction de subir tout examen,
-interdiction de prendre toute inscription, interdiction définitive) ne sont
-proposées qu'à la tutelle de l'enseignement supérieur : le code rural les écarte
-pour les établissements agricoles (article R.812-24-1). Pour les
+interdiction de prendre toute inscription, interdiction définitive) sont
+écartées par le code rural pour les établissements agricoles (article
+R.812-24-1) : elles ne sont pas proposées. Pour les
 **enseignants-chercheurs et personnels enseignants**, l'échelle de l'article
 L.952-8 (blâme — il n'y a pas d'avertissement —, retard à l'avancement
 d'échelon, abaissement d'échelon, interdiction d'accéder à une classe, grade ou
@@ -2738,9 +2736,8 @@ la formation elle-même.
 **Les destinataires** (`DESTINATAIRES_TRAME`) : le **mis en cause** (celui de
 l'affaire), la **victime** et le **témoin** (pris dans « Personnes du
 dossier »), l'**autorité ayant engagé les poursuites**, le **chef
-d'établissement** (président d'université, directeur, directeur général),
-l'**autorité de tutelle** (recteur de région académique pour l'enseignement
-supérieur, ministre chargé de l'agriculture pour l'agriculture), le **président
+d'établissement** (directeur, directeur général),
+l'**autorité de tutelle** (ministre chargé de l'agriculture), le **président
 de la section disciplinaire** — contrepartie de la lettre de saisine — et le
 **destinataire libre**, dont les coordonnées s'écrivent sur le document. Un
 destinataire introuvable rend une chaîne vide et se signale à la rédaction

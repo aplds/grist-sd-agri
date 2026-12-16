@@ -9,24 +9,27 @@
 // configuration (`views/reglages.js`) le lisent tous ici, de sorte qu'une
 // correction juridique n'a qu'un seul endroit à toucher.
 //
-// Deux étages à ne pas confondre :
+// L'outil est resserré sur l'enseignement supérieur **agricole** public : les
+// établissements mentionnés à l'article D.812-1 du code rural et de la pêche
+// maritime. Deux étages à ne pas confondre :
 //
-//  1. la **procédure** dépend du public (usagers / enseignants-chercheurs) et
-//     vient du code de l'éducation pour les deux tutelles :
-//       - usagers : articles R.811-11 à R.811-50 ;
-//       - enseignants-chercheurs : articles R.712-9 à R.712-46 ;
-//     le code rural et de la pêche maritime s'y réfère expressément
-//     (R.812-24-1 et R.812-24-8) ;
-//  2. la **composition** dépend de la tutelle :
-//       - ministère chargé de l'enseignement supérieur : R.811-14 (usagers) et
-//         R.712-13 (enseignants-chercheurs) ;
-//       - ministère chargé de l'agriculture : R.812-24-3 (usagers) et
-//         R.812-24-9 (enseignants-chercheurs).
+//  1. la **procédure** dépend du public (usagers / enseignants-chercheurs).
+//     Le code rural renvoie au code de l'éducation :
+//       - usagers : l'article R.812-24-1 vise les articles R.811-12 à R.811-40
+//         du code de l'éducation, à l'exception notamment des articles
+//         R.811-13-2, R.811-14 à R.811-20 et R.811-28, sous réserve des
+//         adaptations qu'il énumère ;
+//       - enseignants-chercheurs : l'article R.812-24-8 vise les articles
+//         R.712-11 à R.712-45 du code de l'éducation, hors les articles qu'il
+//         écarte ;
+//  2. la **composition** relève du ministère chargé de l'agriculture :
+//       - R.812-24-3 à R.812-24-7 (usagers) ;
+//       - R.812-24-9 à R.812-24-16 (enseignants-chercheurs).
 //
 // Les voies de recours ne sont décrites ici que par leur nom — le corps devant
 // lequel se forme le recours d'une décision : le juge administratif pour les
-// usagers, le CNESER et le CNESERAAV pour les enseignants-chercheurs. Ce que
-// l'outil produit, ce sont des actes de premier ressort.
+// usagers, le CNESERAAV pour les enseignants-chercheurs. Ce que l'outil
+// produit, ce sont des actes de premier ressort.
 
 import {
   REGIMES,
@@ -59,12 +62,10 @@ export const REGIME_EC = REGIMES[1];
  *
  *  - à l'égard d'un **usager**, la décision se défère au **tribunal
  *    administratif** compétent dans le ressort duquel se trouve le siège de
- *    l'établissement : le juge administratif de droit commun, et non le CNESER ;
+ *    l'établissement : le juge administratif de droit commun.
  *  - à l'égard d'un **enseignant-chercheur**, elle se défère au Conseil national
- *    de l'enseignement supérieur et de la recherche (**CNESER**), ou, dans un
- *    établissement d'enseignement supérieur agricole, au Conseil national de
- *    l'enseignement supérieur et de la recherche agricole, alimentaire et
- *    vétérinaire (**CNESERAAV**), qui y prend sa place.
+ *    de l'enseignement supérieur et de la recherche agricole, alimentaire et
+ *    vétérinaire (**CNESERAAV**).
  *
  * Le recours ne se forme que contre la décision qui y ouvre droit : une
  * **sanction** ou l'**abandon des poursuites** (voir `estSusceptibleDeRecours`
@@ -72,7 +73,6 @@ export const REGIME_EC = REGIMES[1];
  * mesure avant dire droit —, ni aucune ordonnance du président, n'est
  * susceptible de recours.
  */
-export const RECOURS_CNESER = "CNESER";
 export const RECOURS_CNESERAAV = "CNESERAAV";
 /**
  * Le juge administratif de droit commun. La compétence suit le **ressort du
@@ -83,12 +83,6 @@ export const RECOURS_CNESERAAV = "CNESERAAV";
 export const RECOURS_TRIBUNAL_ADMINISTRATIF = "Tribunal administratif";
 
 export const JURIDICTIONS_RECOURS = {
-  [RECOURS_CNESER]: {
-    court: "CNESER",
-    nom: "Conseil national de l'enseignement supérieur et de la recherche",
-    devant: "le Conseil national de l'enseignement supérieur et de la recherche (CNESER)",
-    ressortDuSiege: false,
-  },
   [RECOURS_CNESERAAV]: {
     court: "CNESERAAV",
     nom: "Conseil national de l'enseignement supérieur et de la recherche agricole, alimentaire et vétérinaire",
@@ -113,7 +107,7 @@ export function juridictionRecours(section) {
   const d = procedure(section);
   const cle = JURIDICTIONS_RECOURS[d.recours]
     ? d.recours
-    : (d.public === REGIME_EC ? RECOURS_CNESER : RECOURS_TRIBUNAL_ADMINISTRATIF);
+    : (d.public === REGIME_EC ? RECOURS_CNESERAAV : RECOURS_TRIBUNAL_ADMINISTRATIF);
   const j = JURIDICTIONS_RECOURS[cle];
   const siege = j.ressortDuSiege ? String(section?.Siege ?? "").trim() : "";
   return { cle, ...j, siege, devant: siege ? `${j.devant} (${siege})` : j.devant };
@@ -250,19 +244,13 @@ function composition({ section, formation, formationParGrade = null, note = "" }
 const T = {
   usagersA: "Article R.811-11 et suivants du code de l'éducation",
   usagersSanctions: "Article R.811-13-1 du code de l'éducation",
-  usagersCommission: "Articles R.811-20 à R.811-32 du code de l'éducation",
-  usagersRapport: "Article R.811-28 du code de l'éducation",
-  usagersR811_40: "Article R.811-40 du code de l'éducation",
-  ecProcedure: "Articles R.712-9 à R.712-46 du code de l'éducation",
+  ecProcedure: "Articles R.712-11 à R.712-45 du code de l'éducation",
   ecSanctions: "Articles L.952-8 et L.952-9 du code de l'éducation",
-  ecInstruction: "Article R.712-32 du code de l'éducation",
-  ecJugement: "Articles R.712-23 à R.712-25 du code de l'éducation",
   agriUsagers: "Article R.812-24-1 du code rural et de la pêche maritime",
   agriUsagersManquements: "Article R.812-24-2 du code rural et de la pêche maritime",
   agriUsagersComposition: "Articles R.812-24-3 à R.812-24-7 du code rural et de la pêche maritime",
   agriEc: "Article R.812-24-8 du code rural et de la pêche maritime",
   agriEcComposition: "Articles R.812-24-9 à R.812-24-16 du code rural et de la pêche maritime",
-  academique: "Articles R.811-43 à R.811-50 du code de l'éducation",
   cgfp: "Article L.532-2 du code général de la fonction publique",
 };
 
@@ -275,19 +263,13 @@ const T = {
 const OBJET_DES_TEXTES = {
   [T.usagersA]: "Champ de la procédure et manquements des usagers",
   [T.usagersSanctions]: "Sanctions applicables aux usagers, et effacement",
-  [T.usagersCommission]: "Composition, quorum et fonctionnement de la commission de discipline",
-  [T.usagersRapport]: "Instruction et rapport",
-  [T.usagersR811_40]: "Entretien disciplinaire (procédure de l'article R.811-40)",
   [T.ecProcedure]: "Champ de la procédure applicable aux enseignants-chercheurs",
   [T.ecSanctions]: "Sanctions applicables aux enseignants-chercheurs",
-  [T.ecInstruction]: "Commission d'instruction et rapport",
-  [T.ecJugement]: "Formation de jugement",
   [T.agriUsagers]: "Champ de la procédure dans les établissements agricoles",
   [T.agriUsagersManquements]: "Manquements des usagers — établissements agricoles",
   [T.agriUsagersComposition]: "Composition de la commission de discipline — établissements agricoles",
   [T.agriEc]: "Champ de la procédure applicable aux enseignants-chercheurs — établissements agricoles",
   [T.agriEcComposition]: "Composition de la section — établissements agricoles",
-  [T.academique]: "Section disciplinaire académique",
   [T.cgfp]: "Prescription de l'action disciplinaire",
 };
 
@@ -300,21 +282,20 @@ export function objetDuTexte(ref) {
 /* Descripteurs                                                        */
 /* ------------------------------------------------------------------ */
 
-function baseUsagers(tutelle) {
-  const agri = tutelle === TUTELLE_AGRI;
+function baseUsagers() {
   return {
-    code: agri ? "agri-usagers" : "mesr-usagers",
+    code: "agri-usagers",
     public: REGIME_USAGERS,
-    tutelle,
+    tutelle: TUTELLE_AGRI,
     type: TYPE_ETABLISSEMENT,
-    organe: agri ? "Section disciplinaire du conseil d'administration" : "Section disciplinaire du conseil académique",
+    organe: "Section disciplinaire du conseil d'administration",
     formation: "Commission de discipline",
     ongletFormation: "Commission",
-    ongletFormationR811_40: agri ? "Commission" : "Commission",
+    ongletFormationR811_40: "Commission",
     instruction: {
       mode: "rapporteur",
       libelle: "Rapport d'instruction",
-      rapporteur: agri ? "Désigné par le président de la section parmi les trois premiers collèges" : "Désigné parmi les collèges des professeurs ou des maîtres de conférences",
+      rapporteur: "Désigné par le président de la section parmi les trois premiers collèges",
       rapporteurAdjoint: "Membre du collège des usagers",
       membres: null,
       // Le délai d'instruction : sa durée, et le point de départ de son
@@ -325,19 +306,13 @@ function baseUsagers(tutelle) {
       delaiDepuis: "designation",
       delaiDesignation: "des rapporteurs",
       delaiTexte: "L'instruction ne peut excéder deux mois ; ce délai court à compter de la date de la décision de désignation des rapporteurs.",
-      texte: agri ? T.agriUsagersComposition : T.usagersRapport,
+      texte: T.agriUsagersComposition,
     },
-    composition: agri
-      ? composition({
-          section: [membres(4, "professeurs"), membres(4, "personnels exerçant des fonctions d'enseignement"), membres(2, "personnels administratifs et techniques"), membres(10, "usagers")],
-          formation: [membres(2, "professeurs"), membres(2, "personnels exerçant des fonctions d'enseignement"), membres(1, "personnels administratifs et techniques"), membres(5, "usagers")],
-          note: "La commission de discipline comprend dix membres : le président de la section, qui la préside, un membre du collège des professeurs, deux du collège des enseignants, un du collège des personnels et cinq usagers.",
-        })
-      : composition({
-          section: [membres(4, "professeurs"), membres(4, "maîtres de conférences"), membres(8, "usagers")],
-          formation: [membres(2, "professeurs"), membres(2, "maîtres de conférences"), membres(4, "usagers")],
-          note: "Le nombre de membres de la section peut être porté à 6 professeurs, 6 maîtres de conférences et 12 usagers, ou à 8, 8 et 16, selon l'effectif de l'établissement.",
-        }),
+    composition: composition({
+      section: [membres(4, "professeurs"), membres(4, "personnels exerçant des fonctions d'enseignement"), membres(2, "personnels administratifs et techniques"), membres(10, "usagers")],
+      formation: [membres(2, "professeurs"), membres(2, "personnels exerçant des fonctions d'enseignement"), membres(1, "personnels administratifs et techniques"), membres(5, "usagers")],
+      note: "La commission de discipline comprend dix membres : le président de la section, qui la préside, un membre du collège des professeurs, deux du collège des enseignants, un du collège des personnels et cinq usagers.",
+    }),
     quorum: {
       regle: "La commission délibère si la moitié au moins de ses membres est présente.",
       detail: "Le nombre de représentants des usagers ne peut être supérieur à celui des représentants des enseignants.",
@@ -347,18 +322,12 @@ function baseUsagers(tutelle) {
     // agricoles, dont la composition (R.812-24-6) comprend cinq usagers pour
     // quatre enseignants — le code rural tient cette composition de son propre
     // texte, sans renvoyer sur ce point au code de l'éducation.
-    quotaUsagers: !agri,
-    autorites: agri
-      ? {
-          poursuites: "Le directeur général ou le directeur de l'établissement",
-          notification: "Le président de la section disciplinaire",
-          copie: "Le ministre chargé de l'agriculture (en lieu et place du recteur de région académique)",
-        }
-      : {
-          poursuites: "Le président de l'université, ou le recteur de région académique",
-          notification: "Le président de la section disciplinaire",
-          copie: "Le recteur de région académique et le médiateur académique",
-        },
+    quotaUsagers: false,
+    autorites: {
+      poursuites: "Le directeur général ou le directeur de l'établissement",
+      notification: "Le président de la section disciplinaire",
+      copie: "Le ministre chargé de l'agriculture (en lieu et place du recteur de région académique)",
+    },
     delais: { convocationJours: 15, consultationDossierJours: 10, entretienJours: 8, reponseJours: 15 },
     // La procédure de l'article R.811-40 fait partie des articles que le code
     // rural rend applicables aux établissements d'enseignement supérieur
@@ -368,8 +337,8 @@ function baseUsagers(tutelle) {
     voieR81140: true,
     // Le recours contre une décision prise à l'égard d'un usager se forme
     // devant le tribunal administratif compétent dans le ressort duquel se
-    // trouve le siège de l'établissement — et non devant le CNESER, qui connaît
-    // des seuls recours des enseignants-chercheurs.
+    // trouve le siège de l'établissement — et non devant le CNESERAAV, qui
+    // connaît des seuls recours des enseignants-chercheurs.
     recours: RECOURS_TRIBUNAL_ADMINISTRATIF,
     prescription: { applicable: false, annees: 0, texte: "", base: "" },
     effacement: {
@@ -379,21 +348,18 @@ function baseUsagers(tutelle) {
       detail: "Sans nouvelle sanction pendant trois ans, ces sanctions sont effacées du dossier.",
     },
     sanctionsTexte: T.usagersSanctions,
-    manquementsTexte: agri ? T.agriUsagersManquements : T.usagersA,
-    textes: agri
-      ? [T.agriUsagers, T.agriUsagersComposition, T.usagersA, T.usagersSanctions]
-      : [T.usagersA, T.usagersRapport, T.usagersCommission, T.usagersSanctions],
+    manquementsTexte: T.agriUsagersManquements,
+    textes: [T.agriUsagers, T.agriUsagersComposition, T.usagersA, T.usagersSanctions],
   };
 }
 
-function baseEC(tutelle) {
-  const agri = tutelle === TUTELLE_AGRI;
+function baseEC() {
   return {
-    code: agri ? "agri-ec" : "mesr-ec",
+    code: "agri-ec",
     public: REGIME_EC,
-    tutelle,
+    tutelle: TUTELLE_AGRI,
     type: TYPE_ETABLISSEMENT,
-    organe: agri ? "Section disciplinaire du conseil d'administration" : "Section disciplinaire du conseil académique",
+    organe: "Section disciplinaire du conseil d'administration",
     formation: "Formation de jugement",
     ongletFormation: "Instruction",
     ongletFormationR811_40: "Instruction",
@@ -401,7 +367,7 @@ function baseEC(tutelle) {
       mode: "commission",
       libelle: "Commission d'instruction",
       membres: 2,
-      rapporteur: agri ? "L'un des deux membres de la commission d'instruction" : "L'un des deux membres de la commission d'instruction",
+      rapporteur: "L'un des deux membres de la commission d'instruction",
       rapporteurAdjoint: "",
       // Le délai d'instruction : le rapport est remis dans un délai de
       // **quatre mois** à compter de la **décision de désignation** de la
@@ -411,51 +377,33 @@ function baseEC(tutelle) {
       delaiDepuis: "designation",
       delaiDesignation: "de la commission d'instruction",
       delaiTexte: "Le rapport d'instruction est remis dans un délai de quatre mois à compter de la date de la décision de désignation de la commission d'instruction.",
-      texte: agri ? T.agriEcComposition : T.ecInstruction,
+      texte: T.agriEcComposition,
     },
-    composition: agri
-      ? composition({
-          section: [membres(6, "professeurs ou directeurs de recherche"), membres(4, "maîtres de conférences ou chargés de recherche"), membres(2, "personnels exerçant des fonctions d'enseignement")],
-          formation: null,
-          formationParGrade: {
-            professeurs: [membres(6, "professeurs ou directeurs de recherche")],
-            maitres: [membres(4, "professeurs ou directeurs de recherche"), membres(4, "maîtres de conférences ou chargés de recherche")],
-            enseignants: [membres(1, "professeur (présidence)"), membres(1, "maître de conférences ou chargé de recherche"), membres(2, "personnels exerçant des fonctions d'enseignement")],
-          },
-          note: "La formation de jugement dépend du corps de la personne poursuivie : six membres pour un professeur ou un directeur de recherche, huit pour un maître de conférences ou un chargé de recherche, quatre pour un autre enseignant.",
-        })
-      : composition({
-          section: [membres(4, "professeurs des universités"), membres(4, "maîtres de conférences"), membres(2, "personnels exerçant des fonctions d'enseignement")],
-          formation: null,
-          formationParGrade: {
-            professeurs: [membres(4, "professeurs des universités (dont le président)")],
-            maitres: [membres(2, "professeurs des universités (dont le président)"), membres(2, "maîtres de conférences")],
-            enseignants: [membres(1, "professeur (présidence)"), membres(1, "maître de conférences"), membres(2, "personnels exerçant des fonctions d'enseignement")],
-          },
-          note: "La formation de jugement dépend du corps de la personne poursuivie : quatre membres, dont le président, répartis selon son grade (professeur, maître de conférences ou autre enseignant).",
-        }),
+    composition: composition({
+      section: [membres(6, "professeurs ou directeurs de recherche"), membres(4, "maîtres de conférences ou chargés de recherche"), membres(2, "personnels exerçant des fonctions d'enseignement")],
+      formation: null,
+      formationParGrade: {
+        professeurs: [membres(6, "professeurs ou directeurs de recherche")],
+        maitres: [membres(4, "professeurs ou directeurs de recherche"), membres(4, "maîtres de conférences ou chargés de recherche")],
+        enseignants: [membres(1, "professeur (présidence)"), membres(1, "maître de conférences ou chargé de recherche"), membres(2, "personnels exerçant des fonctions d'enseignement")],
+      },
+      note: "La formation de jugement dépend du corps de la personne poursuivie : six membres pour un professeur ou un directeur de recherche, huit pour un maître de conférences ou un chargé de recherche, quatre pour un autre enseignant.",
+    }),
     quorum: {
       regle: "La formation délibère si trois au moins de ses membres, dont le président, sont présents.",
       detail: "Le quorum se mesure sur les membres appelés à siéger.",
     },
-    autorites: agri
-      ? {
-          poursuites: "Le directeur général ou le directeur de l'établissement",
-          notification: "Le président de la section disciplinaire",
-          copie: "Le ministre chargé de l'agriculture (en lieu et place du recteur de région académique)",
-        }
-      : {
-          poursuites: "Le président de l'université, ou le recteur de région académique en cas de défaillance",
-          notification: "Le président de la section disciplinaire",
-          copie: "Le président de l'université et le recteur de région académique",
-        },
+    autorites: {
+      poursuites: "Le directeur général ou le directeur de l'établissement",
+      notification: "Le président de la section disciplinaire",
+      copie: "Le ministre chargé de l'agriculture (en lieu et place du recteur de région académique)",
+    },
     delais: { convocationJours: 15, consultationDossierJours: 0, entretienJours: 0, reponseJours: 0, rapportMois: 4 },
     voieR81140: false,
-    // Le recours de l'enseignant-chercheur se forme devant le CNESER — et non
-    // devant le tribunal administratif, qui connaît des seuls recours des
-    // usagers. Dans un établissement agricole, le CNESERAAV prend la place du
-    // CNESER (voir `JURIDICTIONS_RECOURS`).
-    recours: agri ? RECOURS_CNESERAAV : RECOURS_CNESER,
+    // Le recours de l'enseignant-chercheur se forme devant le CNESERAAV — et
+    // non devant le tribunal administratif, qui connaît des seuls recours des
+    // usagers (voir `JURIDICTIONS_RECOURS`).
+    recours: RECOURS_CNESERAAV,
     prescription: {
       applicable: true,
       annees: 3,
@@ -471,56 +419,17 @@ function baseEC(tutelle) {
     },
     sanctionsTexte: T.ecSanctions,
     manquementsTexte: "",
-    textes: agri ? [T.agriEc, T.agriEcComposition, T.ecProcedure, T.ecSanctions] : [T.ecProcedure, T.ecInstruction, T.ecJugement, T.ecSanctions],
-  };
-}
-
-/** Descripteur de la section disciplinaire académique (usagers, MESR). */
-function baseAcademique() {
-  const d = baseUsagers(TUTELLE_MESR);
-  return {
-    ...d,
-    code: "mesr-usagers-academique",
-    type: TYPE_ACADEMIQUE,
-    organe: "Section disciplinaire académique (section disciplinaire commune du recteur de région académique)",
-    formation: "Section disciplinaire académique",
-    ongletFormation: "Section",
-    ongletFormationR811_40: "Section",
-    composition: composition({
-      section: [membres(1, "magistrat de l'ordre administratif (présidence)"), membres(2, "professeurs des universités"), membres(2, "maîtres de conférences"), membres(4, "usagers"), membres(2, "représentants de l'administration")],
-      formation: [membres(1, "magistrat (présidence)"), membres(2, "professeurs des universités"), membres(2, "maîtres de conférences"), membres(4, "usagers"), membres(2, "représentants de l'administration")],
-      note: "La section siège elle-même : elle ne constitue pas de commission de discipline. Deux représentants de l'administration et quatre usagers y siègent aux côtés du magistrat, de deux professeurs et de deux maîtres de conférences.",
-    }),
-    quorum: {
-      regle: d.quorum.regle,
-      detail: "La section est saisie au lieu et place de la section de l'établissement lorsque les faits présentent une gravité ou une sensibilité particulière, ou en cas de doute sérieux sur l'impartialité de la section d'établissement.",
-    },
-    autorites: {
-      saisine: "La section est saisie par le président ou le directeur de l'établissement, qui lui adresse le nom, l'adresse et la qualité de l'usager concerné, les faits reprochés et les pièces justificatives ; il en informe le recteur de région académique. La section ne peut être saisie si des poursuites sont déjà engagées devant la section de l'établissement. Son président se prononce sur la recevabilité de la saisine dans un délai de deux mois.",
-      poursuites: "Le président ou le directeur de l'établissement saisit le président de la section disciplinaire commune",
-      notification: "Le président de la section disciplinaire commune",
-      copie: "Le recteur de région académique",
-    },
-    voieR81140: false,
-    sanctionsTexte: "Les textes dont relève l'établissement de l'usager poursuivi (article R.811-49 du code de l'éducation)",
-    textes: [T.academique, T.usagersA, T.usagersSanctions],
+    textes: [T.agriEc, T.agriEcComposition, T.ecProcedure, T.ecSanctions],
   };
 }
 
 const DESCRIPTEURS = {
-  "mesr|Usagers|Section d'établissement": () => baseUsagers(TUTELLE_MESR),
-  "mesr|Usagers|Section d'école interne": () => baseUsagers(TUTELLE_MESR),
-  "mesr|Usagers|Section commune à plusieurs établissements": () => baseUsagers(TUTELLE_MESR),
-  "mesr|Usagers|Section disciplinaire académique": () => baseAcademique(),
-  "mesr|Enseignants-chercheurs|Section d'établissement": () => baseEC(TUTELLE_MESR),
-  "mesr|Enseignants-chercheurs|Section d'école interne": () => baseEC(TUTELLE_MESR),
-  "mesr|Enseignants-chercheurs|Section commune à plusieurs établissements": () => baseEC(TUTELLE_MESR),
-  "agri|Usagers|Section d'établissement": () => baseUsagers(TUTELLE_AGRI),
-  "agri|Usagers|Section d'école interne": () => baseUsagers(TUTELLE_AGRI),
-  "agri|Usagers|Section commune à plusieurs établissements": () => baseUsagers(TUTELLE_AGRI),
-  "agri|Enseignants-chercheurs|Section d'établissement": () => baseEC(TUTELLE_AGRI),
-  "agri|Enseignants-chercheurs|Section d'école interne": () => baseEC(TUTELLE_AGRI),
-  "agri|Enseignants-chercheurs|Section commune à plusieurs établissements": () => baseEC(TUTELLE_AGRI),
+  "agri|Usagers|Section d'établissement": () => baseUsagers(),
+  "agri|Usagers|Section d'école interne": () => baseUsagers(),
+  "agri|Usagers|Section commune à plusieurs établissements": () => baseUsagers(),
+  "agri|Enseignants-chercheurs|Section d'établissement": () => baseEC(),
+  "agri|Enseignants-chercheurs|Section d'école interne": () => baseEC(),
+  "agri|Enseignants-chercheurs|Section commune à plusieurs établissements": () => baseEC(),
 };
 
 /** Clé de tutelle technique ("mesr" / "agri"). */
@@ -537,17 +446,19 @@ export function tutelleCourte(tutelle) {
  * Descripteur de procédure applicable à une section.
  *
  * Une section incomplète (tutelle ou type non renseignés) est traitée comme
- * une section d'établissement relevant de l'enseignement supérieur : c'est le
- * cas le plus courant, et la migration renseigne ces colonnes au chargement.
+ * une section d'établissement relevant du ministère chargé de l'agriculture,
+ * et la migration renseigne ces colonnes au chargement. Une section dont la
+ * tutelle sort du périmètre agricole — données reprises d'un document de
+ * l'outil générique, par exemple — est lue avec la procédure agricole : le
+ * descripteur ne dépend ici que du public et du type de section.
  */
 export function procedure(section) {
   const public_ = section?.Public === REGIME_EC ? REGIME_EC : REGIME_USAGERS;
-  const tutelle = TUTELLES.includes(section?.Tutelle) ? section.Tutelle : TUTELLE_MESR;
   let type = TYPES_SECTION.includes(section?.Type_de_section) ? section.Type_de_section : TYPE_ETABLISSEMENT;
-  // La section disciplinaire académique statue à l'égard des usagers et relève
-  // du ministère chargé de l'enseignement supérieur.
-  if (type === TYPE_ACADEMIQUE && (public_ !== REGIME_USAGERS || tutelle !== TUTELLE_MESR)) type = TYPE_ETABLISSEMENT;
-  const factory = DESCRIPTEURS[`${cleTutelle(tutelle)}|${public_}|${type}`] || DESCRIPTEURS[`mesr|Usagers|${TYPE_ETABLISSEMENT}`];
+  // La section disciplinaire académique relève de l'enseignement supérieur :
+  // hors du périmètre agricole, elle est lue comme une section d'établissement.
+  if (type === TYPE_ACADEMIQUE) type = TYPE_ETABLISSEMENT;
+  const factory = DESCRIPTEURS[`agri|${public_}|${type}`] || DESCRIPTEURS[`agri|Usagers|${TYPE_ETABLISSEMENT}`];
   const d = factory();
   d.type = type;
   // La section disciplinaire est instituée **auprès du conseil** de
@@ -589,9 +500,8 @@ export function suitProcedureR811_40(affaire) {
  * La procédure de l'article R.811-40 est réservée aux sections compétentes à
  * l'égard des **usagers** (code de l'éducation, R.811-40) ; le code rural la
  * reprend pour les usagers des établissements agricoles (R.812-24-1, 3°).
- * Elle n'est pas prévue pour les sections d'enseignants-chercheurs, ni devant
- * la section disciplinaire académique, dont les articles applicables ne la
- * mentionnent pas.
+ * Elle n'est pas prévue pour les sections d'enseignants-chercheurs, dont les
+ * articles applicables ne la mentionnent pas.
  */
 export function voiesPour(section) {
   return procedure(section).voieR81140 ? [VOIE_SECTION, VOIE_R811_40] : [VOIE_SECTION];
@@ -602,13 +512,10 @@ export function voiesPour(section) {
  *
  * L'onglet porte le nom de l'organe qui se prononce : « Commission » pour la
  * commission de discipline des usagers, « Instruction » pour la formation des
- * enseignants-chercheurs, « Section » pour la section disciplinaire
- * académique, qui siège elle-même.
+ * enseignants-chercheurs.
  */
 export function libelleOngletFormation(section, affaire) {
-  const d = procedure(section);
-  if (suitProcedureR811_40(affaire)) return d.type === TYPE_ACADEMIQUE ? d.ongletFormation : d.ongletFormation;
-  return d.ongletFormation;
+  return procedure(section).ongletFormation;
 }
 
 // L'ordre des onglets suit celui du déroulé d'un dossier — et celui du menu
@@ -751,7 +658,7 @@ export function noticeProcedure(section) {
     items: [
       d.voieR81140
         ? "Deux voies : la procédure devant la section (avec instruction), ou la procédure de l'article R.811-40 — une alternative à l'instruction, sans rapporteur ni rapport."
-        : "Une seule voie : la procédure devant la section, avec instruction. L'article R.811-40 n'est pas applicable aux sections d'enseignants-chercheurs, ni devant la section disciplinaire académique.",
+        : "Une seule voie : la procédure devant la section, avec instruction. L'article R.811-40 n'est pas applicable aux sections d'enseignants-chercheurs.",
     ],
   });
 
@@ -783,22 +690,17 @@ export function noticeProcedure(section) {
 }
 
 function titreProcédure(d) {
-  const tutelle = d.tutelle === TUTELLE_AGRI ? "établissement agricole" : "établissement relevant de l'enseignement supérieur";
-  const type = d.type === TYPE_ACADEMIQUE ? " — section disciplinaire académique"
-    : d.type === TYPE_ECOLE_INTERNE ? " — section d'école interne"
+  const type = d.type === TYPE_ECOLE_INTERNE ? " — section d'école interne"
     : d.type === TYPE_COMMUNE ? " — section commune à plusieurs établissements"
     : "";
-  return `${d.public === REGIME_EC ? "Enseignants-chercheurs" : "Usagers"}, ${tutelle}${type}`;
+  return `${d.public === REGIME_EC ? "Enseignants-chercheurs" : "Usagers"}, établissement agricole${type}`;
 }
 
-/** Les cinq procédures, pour la page Aide. */
+/** Les deux procédures, pour la page Aide. */
 export function noticesProcedures() {
   const sections = [
-    { Public: REGIME_USAGERS, Tutelle: TUTELLE_MESR, Type_de_section: TYPE_ETABLISSEMENT },
-    { Public: REGIME_EC, Tutelle: TUTELLE_MESR, Type_de_section: TYPE_ETABLISSEMENT },
     { Public: REGIME_USAGERS, Tutelle: TUTELLE_AGRI, Type_de_section: TYPE_ETABLISSEMENT },
     { Public: REGIME_EC, Tutelle: TUTELLE_AGRI, Type_de_section: TYPE_ETABLISSEMENT },
-    { Public: REGIME_USAGERS, Tutelle: TUTELLE_MESR, Type_de_section: TYPE_ACADEMIQUE },
   ];
   return sections.map((s) => {
     const n = noticeProcedure(s);

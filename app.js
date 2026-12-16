@@ -12,7 +12,7 @@ import { suivreMenus } from "./menus.js";
 import { majEnteteDefilant, suivreEnteteDefilant } from "./entete-defilant.js";
 import { monterSelectsRecherche } from "./select-recherche.js";
 import { appliquerCharte, marqueEtat, policeDocumentEmbarquee, policeDocumentNom } from "./charte.js";
-import { BALISE_CORPS, NAV, NATURE_INTERLOCUTOIRE, SCHEMA, FICHES_SUBS, deplacementsTramesPresident, FORMAT_ORDONNANCE_PRESIDENT_SECTION, FORMAT_ORDONNANCE_PRESIDENT_FORMATION, estSusceptibleDeRecours } from "./schema.js";
+import { BALISE_CORPS, NAV, NATURE_INTERLOCUTOIRE, SCHEMA, FICHES_SUBS, TUTELLE_AGRI, deplacementsTramesPresident, FORMAT_ORDONNANCE_PRESIDENT_SECTION, FORMAT_ORDONNANCE_PRESIDENT_FORMATION, estSusceptibleDeRecours } from "./schema.js";
 import { Context, affairesDeJonction, aujourdHui, formatDateSaisie, jonctionDe, nextNumero, parseDateSaisie } from "./formulas.js";
 import { Store, journaliser, loadPrefs, occupationStockage, savePrefs, setStockageReporter } from "./store.js";
 import { LEGACY_ROLES_INTERVENANT } from "./legacy.js";
@@ -3136,7 +3136,7 @@ const ACTIONS = {
   },
 
   "add-section": () => {
-    addAndSelect("Sections_disciplinaires", { Public: "Usagers" });
+    addAndSelect("Sections_disciplinaires", { Public: "Usagers", Tutelle: TUTELLE_AGRI });
   },
 
   "add-membre": () => {

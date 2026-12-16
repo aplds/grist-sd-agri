@@ -113,7 +113,7 @@ export const TUTELLES = [TUTELLE_MESR, TUTELLE_AGRI];
 /** Formes abrégées, pour les catalogues (sanctions, motifs). */
 export const TUTELLE_COURTE_MESR = "Enseignement supérieur";
 export const TUTELLE_COURTE_AGRI = "Agriculture";
-export const TUTELLE_COURTES = ["Les deux", TUTELLE_COURTE_MESR, TUTELLE_COURTE_AGRI];
+export const TUTELLE_COURTES = ["Les deux", TUTELLE_COURTE_AGRI];
 
 /**
  * « Toutes » : valeur des filtres de procédure d'une trame. Une trame qui ne
@@ -121,23 +121,23 @@ export const TUTELLE_COURTES = ["Les deux", TUTELLE_COURTE_MESR, TUTELLE_COURTE_
  * les procédures — c'est le cas par défaut.
  */
 export const TOUTES = "Toutes";
-export const TUTELLE_TRAME = [TOUTES, TUTELLE_COURTE_MESR, TUTELLE_COURTE_AGRI];
+export const TUTELLE_TRAME = [TOUTES, TUTELLE_COURTE_AGRI];
 
 /**
  * Type de section disciplinaire — la colonne
  * `Sections_disciplinaires.Type_de_section` porte exactement ces valeurs.
  *
- * « Section disciplinaire académique » désigne la section disciplinaire
- * commune mise en place par le recteur de région académique (code de
- * l'éducation, R.811-43 à R.811-50) : compétente à l'égard des usagers, en
- * lieu et place de la section d'établissement, pour les faits graves ou
- * sensibles, et présidée par un magistrat de l'ordre administratif.
+ * « Section disciplinaire académique » (code de l'éducation, R.811-43 à
+ * R.811-50) relève de l'enseignement supérieur : hors du périmètre agricole
+ * de cet outil, elle n'est plus proposée à la saisie. Une donnée qui la porte
+ * encore — reprise d'un document de l'outil générique — est lue comme une
+ * section d'établissement (voir `procedure.js`).
  */
 export const TYPE_ETABLISSEMENT = "Section d'établissement";
 export const TYPE_ECOLE_INTERNE = "Section d'école interne";
 export const TYPE_ACADEMIQUE = "Section disciplinaire académique";
 export const TYPE_COMMUNE = "Section commune à plusieurs établissements";
-export const TYPES_SECTION = [TYPE_ETABLISSEMENT, TYPE_ECOLE_INTERNE, TYPE_ACADEMIQUE, TYPE_COMMUNE];
+export const TYPES_SECTION = [TYPE_ETABLISSEMENT, TYPE_ECOLE_INTERNE, TYPE_COMMUNE];
 
 /**
  * Voies de traitement d'une affaire.
@@ -539,7 +539,7 @@ export const SCHEMA = {
       t("Structure", "Nom de la structure", { desc: "Nom de l'établissement public. Par ex. Université d'Angers ou École nationale d'architecture." }),
       t("Public", "Régime (public concerné)", { type: "Choice", choices: REGIMES, desc: "Usagers ou enseignants-chercheurs. Le régime détermine la procédure applicable à l'affaire, les onglets et les catalogues proposés." }),
       t("Tutelle", "Tutelle", { type: "Choice", choices: TUTELLES, desc: "Ministère de rattachement de l'établissement. La tutelle détermine la composition des organes disciplinaires : code de l'éducation pour l'enseignement supérieur, code rural et de la pêche maritime pour l'agriculture. La procédure suivie, elle, est celle du code de l'éducation dans les deux cas." }),
-      t("Type_de_section", "Type de section", { type: "Choice", choices: TYPES_SECTION, desc: "Section d'établissement, section d'école interne, section commune à plusieurs établissements, ou section disciplinaire académique (la section commune du recteur de région académique, compétente à l'égard des usagers et présidée par un magistrat). Il commande le nom de l'organe compétent, donc le conseil auprès duquel la section est instituée : conseil académique de l'établissement, conseil d'administration dans un établissement agricole, ou conseil de l'école interne pour une section d'école interne." }),
+      t("Type_de_section", "Type de section", { type: "Choice", choices: TYPES_SECTION, desc: "Section d'établissement, section d'école interne, ou section commune à plusieurs établissements. Il commande le nom de l'organe compétent, donc le conseil auprès duquel la section est instituée : conseil d'administration de l'établissement, ou conseil de l'école interne pour une section d'école interne." }),
       t("Siege", "Siège", { desc: "Ville siège de la section disciplinaire." }),
       t("Structure_Nom_Complet", "Nom complet de la structure", { desc: "Certains établissements ont un nom légal qui diffère de leur nom usuel. Vous pouvez renseigner ce dernier ici." }),
       t("Logo", "Logo", { desc: "URL vers le logo de votre établissement. Peut être remplacé par un autre logo, ou laissé vide." }),
@@ -1009,8 +1009,7 @@ export const SCHEMA = {
         type: "Choice",
         choices: TUTELLE_TRAME,
         desc: "Tutelle à laquelle la trame s'applique. « Toutes » par défaut ; « Agriculture » pour une trame "
-          + "qui cite le code rural et de la pêche maritime, « Enseignement supérieur » pour son équivalent "
-          + "fondé sur le seul code de l'éducation.",
+          + "qui cite le code rural et de la pêche maritime.",
       }),
       t("Type_de_section", "Type de section", {
         type: "Choice",
@@ -1519,12 +1518,12 @@ export function migrerEtats(db) {
 /**
  * Complète les sections écrites avant l'introduction de la tutelle et du type
  * de section : une section sans tutelle est réputée relever du ministère
- * chargé de l'enseignement supérieur, et sans type, être une section
- * d'établissement. Aucune valeur déjà saisie n'est modifiée.
+ * chargé de l'agriculture, et sans type, être une section d'établissement.
+ * Aucune valeur déjà saisie n'est modifiée.
  */
 export function migrerSections(db) {
   for (const s of db?.Sections_disciplinaires || []) {
-    if (!s.Tutelle) s.Tutelle = TUTELLE_MESR;
+    if (!s.Tutelle) s.Tutelle = TUTELLE_AGRI;
     if (!s.Type_de_section) s.Type_de_section = TYPE_ETABLISSEMENT;
   }
   return db;

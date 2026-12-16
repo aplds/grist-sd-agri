@@ -39,7 +39,7 @@ export const LEGACY_COLUMNS = {
       Formule: computed("recalculée depuis les membres"),
       Formule_complete: computed("recalculée depuis les membres"),
       Lien_cliquable: computed("recalculée"),
-      Voie_de_recours: computed("recalculée (juge administratif ou CNESER, selon le public et la tutelle)"),
+      Voie_de_recours: computed("recalculée (juge administratif ou CNESERAAV, selon le public)"),
       Secretaires_Email: computed("recalculée"),
     },
   },

@@ -17,7 +17,7 @@
 // `Commissions`, ce qui permet de rouvrir un document non migré sans rien
 // perdre (voir `src/legacy.js`).
 
-import { SCHEMA, NATURE_INTERLOCUTOIRE, TYPE_ACADEMIQUE, estCloseEtat, estSusceptibleDeRecours, idsDeRefList } from "./schema.js";
+import { SCHEMA, NATURE_INTERLOCUTOIRE, estCloseEtat, estSusceptibleDeRecours, idsDeRefList } from "./schema.js";
 import { LEGACY_ROLES_INTERVENANT } from "./legacy.js";
 import { procedure, suitProcedureR811_40, juridictionRecours } from "./procedure.js";
 
@@ -741,8 +741,7 @@ export const FORMULAS = {
     Intitule_de_la_section: (c, T, r) => {
       const d = procedure(r);
       const publi = d.public === "Enseignants-chercheurs" ? "enseignants-chercheurs" : "usagers";
-      const type = d.type === TYPE_ACADEMIQUE ? " (section disciplinaire académique)" : "";
-      return `${c.v(T, r, "Structure") ?? ""} - section disciplinaire compétente à l'égard des ${publi}${type}`;
+      return `${c.v(T, r, "Structure") ?? ""} - section disciplinaire compétente à l'égard des ${publi}`;
     },
 
     President: (c, T, r) => {

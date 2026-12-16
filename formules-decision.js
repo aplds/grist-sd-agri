@@ -22,7 +22,7 @@
 
 import { FORMAT_DECISION, NATURE_INTERLOCUTOIRE, TUTELLE_AGRI, estSusceptibleDeRecours } from "./schema.js";
 import { regimeOf, tramesPour } from "./regimes.js";
-import { juridictionRecours, RECOURS_CNESER, RECOURS_CNESERAAV, RECOURS_TRIBUNAL_ADMINISTRATIF } from "./procedure.js";
+import { juridictionRecours, RECOURS_CNESERAAV, RECOURS_TRIBUNAL_ADMINISTRATIF } from "./procedure.js";
 
 /* ------------------------------------------------------------------ */
 /* Les formules livrées                                                */
@@ -211,16 +211,6 @@ export const FORMULES = [
     html: "<p class=\"article\"><u>Article :</u> La présente décision peut faire l'objet d'un recours contentieux devant le tribunal "
       + "administratif compétent dans le ressort duquel se trouve le siège de l'établissement, dans un délai de deux "
       + "mois à compter de sa notification.</p>",
-  },
-  {
-    id: "article-recours",
-    groupe: "dispositif",
-    nature: "definitive",
-    recours: true,
-    juridiction: RECOURS_CNESER,
-    label: "Article : les voies de recours (CNESER)",
-    html: "<p class=\"article\"><u>Article :</u> La présente décision peut faire l'objet d'un recours devant le Conseil national de "
-      + "l'enseignement supérieur et de la recherche dans un délai de deux mois à compter de sa notification.</p>",
   },
   {
     id: "article-recours-cneseraav",

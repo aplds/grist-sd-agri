@@ -18,7 +18,7 @@
 // du journal de diagnostic, afin qu'un incident puisse être rapporté à une
 // livraison précise.
 
-export const VERSION = "2.3.2";
+export const VERSION = "1.0.0";
 export const VERSION_DATE = "2026-12-16";
 
 /**
@@ -27,7 +27,7 @@ export const VERSION_DATE = "2026-12-16";
  * code. La forme est libre : elle sert à comparer deux livraisons, pas à être
  * lue.
  */
-export const VERSION_CONTENUS = "2026-09-22.1";
+export const VERSION_CONTENUS = "2026-12-16.1";
 
 /** Libellé court, pour l'affichage : « 1.0.0 (21/09/2026) ». */
 export function versionLivraison() {

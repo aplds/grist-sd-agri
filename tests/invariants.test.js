@@ -485,22 +485,23 @@ test("archive : forcerProduction ramène toute page en production", () => {
 /* § 8.16 — Juridiction de recours et collèges                         */
 /* ------------------------------------------------------------------ */
 
-test("procédure : la voie de recours suit le public — et la tutelle des enseignants", () => {
-  const usagers = { Public: "Usagers", Tutelle: "Ministère chargé de l'enseignement supérieur", Type_de_section: "Section d'établissement", Siege: "Valmont-sur-Loire" };
-  const usagersAgri = { Public: "Usagers", Tutelle: "Ministère chargé de l'agriculture", Type_de_section: "Section d'établissement", Siege: "Valmont-sur-Loire" };
-  const mesr = { Public: "Enseignants-chercheurs", Tutelle: "Ministère chargé de l'enseignement supérieur", Type_de_section: "Section d'établissement" };
+test("procédure : la voie de recours suit le public — l'établissement étant agricole", () => {
+  const usagers = { Public: "Usagers", Tutelle: "Ministère chargé de l'agriculture", Type_de_section: "Section d'établissement", Siege: "Valmont-sur-Loire" };
+  const ecole = { Public: "Usagers", Tutelle: "Ministère chargé de l'agriculture", Type_de_section: "Section d'école interne", Siege: "Valmont-sur-Loire" };
   const agri = { Public: "Enseignants-chercheurs", Tutelle: "Ministère chargé de l'agriculture", Type_de_section: "Section d'établissement" };
-  // L'usager relève du juge administratif — et jamais du CNESER.
+  // Une donnée héritée de l'outil générique : tutelle hors périmètre, lue sans crash.
+  const heritee = { Public: "Enseignants-chercheurs", Tutelle: "Ministère chargé de l'enseignement supérieur", Type_de_section: "Section d'établissement" };
+  // L'usager relève du juge administratif — et jamais du CNESERAAV.
   assertEgal("Tribunal administratif", juridictionRecours(usagers).court);
-  assertEgal("Tribunal administratif", juridictionRecours(usagersAgri).court, "l'usager d'un établissement agricole relève du même juge");
+  assertEgal("Tribunal administratif", juridictionRecours(ecole).court, "l'usager d'une école interne relève du même juge");
   assertEgal("Tribunal administratif", procedure(usagers).recours);
-  // L'enseignant-chercheur relève du CNESER, ou du CNESERAAV dans un établissement agricole.
-  assertEgal("CNESER", juridictionRecours(mesr).court);
+  // L'enseignant-chercheur relève du CNESERAAV — y compris sur une donnée héritée.
   assertEgal("CNESERAAV", juridictionRecours(agri).court);
   assertEgal("CNESERAAV", procedure(agri).recours);
+  assertEgal("CNESERAAV", juridictionRecours(heritee).court, "une tutelle héritée est lue avec la procédure agricole");
   // La compétence du juge administratif suit le ressort du siège, que la notice nomme.
   assert(juridictionRecours(usagers).devant.includes("Valmont-sur-Loire"), "le siège de la section est nommé");
-  assert(!juridictionRecours(mesr).devant.includes("Valmont-sur-Loire"), "le CNESER ne dépend pas du siège");
+  assert(!juridictionRecours(agri).devant.includes("Valmont-sur-Loire"), "le CNESERAAV ne dépend pas du siège");
 });
 
 test("modèle : la reprise réécrit la voie de recours des notifications livrées", () => {
@@ -564,11 +565,11 @@ test("intervenant : la qualité suit la source, jamais ressaisie", () => {
 /* ------------------------------------------------------------------ */
 
 test("contenus : la livraison livre ce que la documentation annonce", () => {
-  assertEgal(22, SANCTIONS_PAR_DEFAUT.length, "sanctions livrées");
-  assertEgal(19, MOTIFS_PAR_DEFAUT.length, "motifs livrés");
-  assertEgal(44, TRAMES_PAR_DEFAUT.length, "trames livrées");
+  assertEgal(19, SANCTIONS_PAR_DEFAUT.length, "sanctions livrées");
+  assertEgal(18, MOTIFS_PAR_DEFAUT.length, "motifs livrés");
+  assertEgal(37, TRAMES_PAR_DEFAUT.length, "trames livrées");
   assertEgal(
-    { sanctions: 22, motifs: 19, trames: 44, formats: 6, seuils: 10 },
+    { sanctions: 19, motifs: 18, trames: 37, formats: 6, seuils: 10 },
     contenusLivres(),
     "inventaire livré",
   );
@@ -691,8 +692,8 @@ test("contenus : une base vide reçoit tout, et devient alignée", () => {
   assert(!planEstVide(plan), "le plan n'est pas vide sur une base vide");
   appliquerPlanContenus(db, plan);
   assert(planEstVide(planAlignementContenus(db)), "après application, plus rien à faire");
-  assertEgal(22, db.Sanctions.length, "sanctions installées");
-  assertEgal(44, db.Trames.length, "trames installées");
+  assertEgal(19, db.Sanctions.length, "sanctions installées");
+  assertEgal(37, db.Trames.length, "trames installées");
   assertEgal(6, db.Types_Trames.length, "formats installés");
 });
 
@@ -700,8 +701,8 @@ test("contenus : réappliquer un plan déjà appliqué ne duplique rien", () => 
   const db = { Sanctions: [], Motifs: [], Trames: [], Types_Trames: [] };
   appliquerPlanContenus(db, planAlignementContenus(db));
   appliquerPlanContenus(db, planAlignementContenus(db));
-  assertEgal(22, db.Sanctions.length, "pas de doublon de sanction");
-  assertEgal(44, db.Trames.length, "pas de doublon de trame");
+  assertEgal(19, db.Sanctions.length, "pas de doublon de sanction");
+  assertEgal(37, db.Trames.length, "pas de doublon de trame");
 });
 
 test("contenus : la signature ne dépend pas de l'ordre des appels", () => {
@@ -768,7 +769,7 @@ test("modèle : chaque table a des colonnes identifiées", () => {
 const MENU = [
   { valeur: "", libelle: "Toutes les sections", vide: true },
   { valeur: "1", libelle: "Section disciplinaire de l'établissement", vide: false },
-  { valeur: "2", libelle: "Section disciplinaire académique", vide: false },
+  { valeur: "2", libelle: "Section disciplinaire de l'école interne", vide: false },
   { valeur: "3", libelle: "Élève DUPRÉ, Yanis", vide: false },
   { valeur: "4", libelle: "DUPONT, Marie", vide: false },
   { valeur: "5", libelle: "Bureau des affaires disciplinaires", vide: false },
@@ -791,7 +792,7 @@ test("recherche : les propositions vont du plus proche au plus lointain", () => 
   assertEgal(["DUPONT, Marie", "Élève DUPRÉ, Yanis", "Toutes les sections"], libelles("dup"),
     "les commencements de mot");
   // Un libellé qui **commence** par la requête passe avant celui qui la contient.
-  assertEgal(["Section disciplinaire de l'établissement", "Section disciplinaire académique", "Toutes les sections"],
+  assertEgal(["Section disciplinaire de l'établissement", "Section disciplinaire de l'école interne", "Toutes les sections"],
     libelles("section di"), "un début de libellé d'abord");
   // Accents et casse n'y changent rien.
   assertEgal(["Élève DUPRÉ, Yanis", "Toutes les sections"], libelles("eleve dupre"), "sans accent ni casse");
@@ -865,7 +866,7 @@ test("articles : l'intitulé se reconnaît, la citation du code non", () => {
 test("articles : chaque formule du dispositif annonce son article", () => {
   const texteNu = (html) => String(html).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   const articles = FORMULES.filter((f) => f.groupe === "dispositif" && /class="article"/.test(f.html));
-  assert(articles.length >= 10, `les articles livrés sont marqués (${articles.length})`);
+  assert(articles.length >= 9, `les articles livrés sont marqués (${articles.length})`);
   for (const f of articles) {
     assert(/<u>/.test(f.html), `« ${f.label} » souligne son intitulé`);
     assert(estIntituleArticle(texteNu(f.html)), `« ${f.label} » annonce son article`);

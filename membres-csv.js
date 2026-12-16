@@ -52,7 +52,7 @@ function lignesCsv(lignes) {
  * collège et rôle déjà remplis. La première ligne reçoit le rôle de président,
  * qui est unique — le secrétaire n'a plus qu'à écrire des noms. C'est bien le
  * premier siège de la composition qui préside : un professeur dans une section
- * d'établissement, le magistrat dans la section disciplinaire académique.
+ * d'établissement.
  */
 export function modeleCsvMembres(section) {
   const comp = compositionAttendue(section);

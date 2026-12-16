@@ -15,7 +15,7 @@
 //  - `info` : remarque de contexte, sans incidence sur la régularité.
 
 import { Context, affairesDeJonction, butoirInstruction, decisionDefinitive, formatDateFr, intervenantsDe, jonctionDe, parametre, parametreNumerique, affaireDeTeteDe } from "./formulas.js";
-import { TUTELLE_COURTE_AGRI, TUTELLE_COURTE_MESR, TOUTES, NATURE_INTERLOCUTOIRE, MESURES_AVANT_DIRE_DROIT, TYPE_ACADEMIQUE, FORMATS_RENDUS, estCloseEtat, estSusceptibleDeRecours } from "./schema.js";
+import { TUTELLE_COURTE_AGRI, TOUTES, NATURE_INTERLOCUTOIRE, MESURES_AVANT_DIRE_DROIT, FORMATS_RENDUS, estCloseEtat, estSusceptibleDeRecours } from "./schema.js";
 import { hoteDossier, lienDossier } from "./dossier.js";
 import {
   procedure,
@@ -363,11 +363,9 @@ export const SANCTIONS_PAR_DEFAUT = [
   { Libelle: "Exclusion définitive de l'établissement", Groupe: "Exclusion définitive", Public: "Usagers", Tutelle: "Les deux", Duree_max_mois: "", Sursis_possible: 0, Texte_de_reference: "Article R.811-13-1, 5° du code de l'éducation" },
   { Libelle: "Exclusion temporaire de tout établissement public d'enseignement supérieur", Groupe: "Exclusion temporaire", Public: "Usagers", Tutelle: "Les deux", Duree_max_mois: 60, Sursis_possible: 0, Texte_de_reference: "Article R.811-13-1, 6° du code de l'éducation" },
   { Libelle: "Exclusion définitive de tout établissement public d'enseignement supérieur", Groupe: "Exclusion définitive", Public: "Usagers", Tutelle: "Les deux", Duree_max_mois: "", Sursis_possible: 0, Texte_de_reference: "Article R.811-13-1, 7° du code de l'éducation" },
-  // --- Usagers : fraude à l'inscription ou à un examen dans un établissement
-  // privé (article R.811-13-2), écarté par le code rural pour l'agriculture.
-  { Libelle: "Interdiction de subir tout examen conduisant à un titre ou à un diplôme", Groupe: "Interdiction", Public: "Usagers", Tutelle: TUTELLE_COURTE_MESR, Duree_max_mois: 60, Sursis_possible: 1, Texte_de_reference: "Article R.811-13-2, 2° du code de l'éducation (sursis possible si l'interdiction n'excède pas deux ans)" },
-  { Libelle: "Interdiction de prendre toute inscription dans un établissement public", Groupe: "Interdiction", Public: "Usagers", Tutelle: TUTELLE_COURTE_MESR, Duree_max_mois: 60, Sursis_possible: 0, Texte_de_reference: "Article R.811-13-2, 3° du code de l'éducation" },
-  { Libelle: "Interdiction définitive de prendre toute inscription et de subir tout examen", Groupe: "Exclusion définitive", Public: "Usagers", Tutelle: TUTELLE_COURTE_MESR, Duree_max_mois: "", Sursis_possible: 0, Texte_de_reference: "Article R.811-13-2, 4° du code de l'éducation" },
+  // NB : l'article R.811-13-2 du code de l'éducation (interdictions propres à
+  // la fraude commise dans un établissement privé) est écarté par le code rural
+  // (R.812-24-1) : ces sanctions ne figurent pas au catalogue.
   // --- Enseignants-chercheurs et personnels enseignants : L.952-8 -----------
   { Libelle: "Retard à l'avancement d'échelon", Groupe: "Retard, abaissement et avancement", Public: "Enseignants-chercheurs", Tutelle: "Les deux", Duree_max_mois: 24, Sursis_possible: 0, Texte_de_reference: "Article L.952-8, 2° du code de l'éducation (deux ans au maximum)" },
   { Libelle: "Abaissement d'échelon", Groupe: "Retard, abaissement et avancement", Public: "Enseignants-chercheurs", Tutelle: "Les deux", Duree_max_mois: "", Sursis_possible: 0, Texte_de_reference: "Article L.952-8, 3° du code de l'éducation" },
@@ -390,14 +388,13 @@ export const MOTIFS_PAR_DEFAUT = [
   { Libelle: "Fraude ou tentative de fraude", Groupe: "Fraude et plagiat", Public: "Usagers", Tutelle: "Les deux", Texte_de_reference: "Article R.811-11, 2° du code de l'éducation et article R.812-24-2, 2° du code rural et de la pêche maritime" },
   { Libelle: "Plagiat", Groupe: "Fraude et plagiat", Public: "Usagers", Tutelle: "Les deux", Texte_de_reference: "Article R.811-11, 2° du code de l'éducation et article R.812-24-2, 2° du code rural et de la pêche maritime (le plagiat est une fraude)" },
   { Libelle: "Usage frauduleux d'un logiciel de triche", Groupe: "Fraude et plagiat", Public: "Usagers", Tutelle: "Les deux", Texte_de_reference: "Article R.811-11, 2° du code de l'éducation et article R.812-24-2, 2° du code rural et de la pêche maritime (la fraude à un examen, y compris par un logiciel de triche)" },
-  { Libelle: "Fraude à l'inscription ou à un examen dans un établissement privé", Groupe: "Fraude et plagiat", Public: "Usagers", Tutelle: TUTELLE_COURTE_MESR, Texte_de_reference: "Article R.811-11, dernier alinéa et article R.811-13-2 du code de l'éducation" },
+  { Libelle: "Fraude à l'inscription ou à un examen dans un établissement privé", Groupe: "Fraude et plagiat", Public: "Usagers", Tutelle: "Les deux", Texte_de_reference: "Article R.811-11, dernier alinéa du code de l'éducation et article R.812-24-2, I, dernier alinéa, du code rural et de la pêche maritime" },
   { Libelle: "Violences physiques", Groupe: "Violences et harcèlement", Public: "Les deux", Tutelle: "Les deux", Texte_de_reference: "Article R.811-11, 3° du code de l'éducation et article R.812-24-2, 3° du code rural et de la pêche maritime ; article L.121-1 du code général de la fonction publique" },
   { Libelle: "Violences sexuelles et sexistes", Groupe: "Violences et harcèlement", Public: "Les deux", Tutelle: "Les deux", Texte_de_reference: "Article R.811-11, 3° du code de l'éducation et article R.812-24-2, 3° du code rural et de la pêche maritime ; article L.121-1 du code général de la fonction publique" },
   { Libelle: "Harcèlement", Groupe: "Violences et harcèlement", Public: "Les deux", Tutelle: "Les deux", Texte_de_reference: "Article R.811-11, 3° du code de l'éducation et article R.812-24-2, 3° du code rural et de la pêche maritime ; article L.121-1 du code général de la fonction publique" },
   { Libelle: "Harcèlement sexuel", Groupe: "Violences et harcèlement", Public: "Les deux", Tutelle: "Les deux", Texte_de_reference: "Article R.811-11, 3° du code de l'éducation et article R.812-24-2, 3° du code rural et de la pêche maritime ; article L.121-1 du code général de la fonction publique" },
   { Libelle: "Antisémitisme, racisme, discrimination, incitation à la haine ou à la violence", Groupe: "Discrimination et haine", Public: "Les deux", Tutelle: "Les deux", Texte_de_reference: "Article R.811-11, 4° du code de l'éducation et article R.812-24-2, 4° du code rural et de la pêche maritime ; article L.121-1 du code général de la fonction publique" },
-  { Libelle: "Atteinte à l'ordre ou au bon fonctionnement de l'établissement", Groupe: "Ordre et fonctionnement de l'établissement", Public: "Usagers", Tutelle: TUTELLE_COURTE_MESR, Texte_de_reference: "Article R.811-11, 5° du code de l'éducation" },
-  { Libelle: "Atteinte à l'ordre, au bon fonctionnement ou à la réputation de l'établissement", Groupe: "Ordre et fonctionnement de l'établissement", Public: "Usagers", Tutelle: TUTELLE_COURTE_AGRI, Texte_de_reference: "Article R.812-24-2, 5° du code rural et de la pêche maritime (rédaction propre aux établissements agricoles)" },
+  { Libelle: "Atteinte à l'ordre, au bon fonctionnement ou à la réputation de l'établissement", Groupe: "Ordre et fonctionnement de l'établissement", Public: "Usagers", Tutelle: "Les deux", Texte_de_reference: "Article R.811-11, 5° du code de l'éducation et article R.812-24-2, 5° du code rural et de la pêche maritime" },
   // --- Manquements des enseignants et des agents : les devoirs des agents
   // publics (code général de la fonction publique) -------------------------
   { Libelle: "Manquement aux obligations de service", Groupe: "Manquement aux obligations de service", Public: "Enseignants-chercheurs", Tutelle: "Les deux", Texte_de_reference: "Décret n°84-431 du 6 juin 1984 portant statut des enseignants-chercheurs (obligations de service)" },
@@ -550,12 +547,8 @@ export function controlesRegularite(db, affaire, ctx = null) {
       out.push(controle("president", "Présidence de la formation", STATUTS.alerte,
         "Aucun président de la formation n'est désigné."));
     } else {
-      const magistrat = intervenants.filter((x) => collegeDe(c.byId("Membres", x.row?.Membre)) === "magistrat");
       out.push(controle("president", "Présidence de la formation", STATUTS.ok,
-        `Présidence : ${president.map((x) => x.nom).join(", ")}.`
-        + (d.type === TYPE_ACADEMIQUE
-          ? (magistrat.length ? " Présidence assurée par un magistrat de l'ordre administratif." : " La section disciplinaire académique est présidée par un magistrat de l'ordre administratif : pensez à le déclarer comme membre de la section.")
-          : "")));
+        `Présidence : ${president.map((x) => x.nom).join(", ")}.`));
     }
 
     // L'instruction : un rapporteur (avec adjoint) pour les usagers, une
