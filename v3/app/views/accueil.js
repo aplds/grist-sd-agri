@@ -12,17 +12,20 @@ export function renderAccueil(cont, ctx) {
     cont.append(h("p", { class: "vide" }, "Aucune section dans le périmètre de ce rôle."));
     return;
   }
-  const barre = h("div", { class: "barre-vue" },
-    h("div", { class: "segmente" },
-      h("button", {
-        class: "btn btn-petit " + (modeAccueil() === "file" ? "" : "btn-secondaire"),
-        onclick: () => { setModeAccueil("file"); ctx.rend(); },
-      }, "File d'affaires"),
-      h("button", {
-        class: "btn btn-petit " + (modeAccueil() === "tableau" ? "" : "btn-secondaire"),
-        onclick: () => { setModeAccueil("tableau"); ctx.rend(); },
-      }, "Tableau de bord")));
-  cont.append(barre);
+  const bascule = h("div", { class: "segmente" },
+    h("button", {
+      class: "btn btn-petit " + (modeAccueil() === "file" ? "actif" : "btn-secondaire"),
+      onclick: () => { setModeAccueil("file"); ctx.rend(); },
+    }, "File d'affaires"),
+    h("button", {
+      class: "btn btn-petit " + (modeAccueil() === "tableau" ? "actif" : "btn-secondaire"),
+      onclick: () => { setModeAccueil("tableau"); ctx.rend(); },
+    }, "Tableau de bord"));
+  cont.append(h("div", { class: "page-head" },
+    h("div", {},
+      h("h1", {}, "Affaires"),
+      h("p", { class: "muted" }, "Sections disciplinaires du périmètre, triées par prochaine échéance.")),
+    h("div", { class: "page-head-actions" }, bascule)));
   for (const s of sections) cont.append(blocSection(store, s, ctx));
 }
 

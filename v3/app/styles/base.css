@@ -1,36 +1,41 @@
-/* Base v3 — remise à zéro, typographie, thèmes. */
+/* Base v3 — remise à zéro et typographie, sur le socle de Scribae. */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
-html { font-size: var(--taille); }
+[hidden] { display: none !important; }
+
+html { font-size: 16px; }
 
 body {
-  font-family: var(--police);
-  background: var(--fond);
-  color: var(--texte);
-  line-height: 1.55;
+  background: var(--bg-alt);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--t-lg);
+  line-height: 1.5;
+  text-align: left;
   -webkit-font-smoothing: antialiased;
 }
 
-h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
-h2 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
-h3 { font-size: 1rem; font-weight: 700; }
+h1, h2, h3, h4 { margin: 0 0 .5em; line-height: 1.25; font-weight: 700; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: var(--t-xl); }
+h3 { font-size: var(--t-lg); }
+p { margin: 0 0 .75em; }
 
-a { color: var(--bleu); text-decoration: underline; }
-a:hover { color: var(--bleu-hover); }
+a { color: var(--brand); }
+code, kbd, pre { font-family: var(--font-mono); font-size: max(var(--t-xs), .875em); }
+::selection { background: var(--brand-soft); }
 
-:focus-visible { outline: var(--focus); outline-offset: 2px; }
-
-::selection { background: var(--bleu); color: var(--texte-inv); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Le widget vit dans un iframe : pas de scroll fantôme. */
 #app { min-height: 100vh; display: flex; flex-direction: column; }
+@supports (height: 100dvh) { #app { min-height: 100dvh; } }
 
-/* Titres de bloc dans les vues : rythme vertical homogène. */
-.titre-bloc { margin: 1.25rem 0 0.55rem; }
+.titre-bloc { margin: 1rem 0 0.5rem; }
 .titre-bloc:first-child { margin-top: 0; }
 
-.muted { color: var(--texte-2); }
-.petit { font-size: 0.85rem; }
+.muted { color: var(--ink-muted); }
+.petit { font-size: var(--t-sm); }
 .droite { text-align: right; }
-.mono { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
