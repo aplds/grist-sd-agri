@@ -1,0 +1,37 @@
+/* Navigation v3 — bandeau, onglets, pied. */
+
+.bandeau {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 1rem;
+  background: var(--fond);
+  border-bottom: 1px solid var(--bord);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.bandeau-marque { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.bandeau-marque img { height: 2.4rem; width: auto; }
+.bandeau-titre { font-weight: 700; font-size: 0.95rem; line-height: 1.2; }
+.bandeau-titre small { display: block; font-weight: 400; color: var(--texte-2); font-size: 0.72rem; }
+.bandeau-outils { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+.onglets { display: flex; gap: 0.25rem; padding: 0.5rem 1rem 0; border-bottom: 1px solid var(--bord); }
+.onglet {
+  font-family: var(--police);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--texte-2);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+}
+.onglet:hover { color: var(--texte); }
+.onglet.actif { color: var(--bleu); border-bottom-color: var(--bleu); }
+
+.contenu { flex: 1; padding: 1rem; max-width: 72rem; width: 100%; margin: 0 auto; }
+
+.pied { padding: 0.6rem 1rem; font-size: 0.72rem; color: var(--texte-2); border-top: 1px solid var(--bord); display: flex; gap: 1rem; }

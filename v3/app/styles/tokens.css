@@ -1,0 +1,87 @@
+/* Tokens v3 — DSFR lite, esprit Scribae.
+   Couleurs de la charte de l'État (Marianne), police Public Sans servie
+   localement (aucune dépendance réseau), thèmes clair et sombre. */
+
+:root {
+  /* Marianne */
+  --bleu: #000091;
+  --bleu-hover: #1212ff;
+  --bleu-fond: #f5f5fe;
+  --rouge: #e1000f;
+  --vert: #18753c;
+  --vert-fond: #b8fec9;
+  --orange: #b34000;
+  --orange-fond: #ffe9c6;
+  --gris: #3a3a3a;
+
+  /* Surfaces */
+  --fond: #ffffff;
+  --fond-alt: #f6f6f6;
+  --fond-carte: #ffffff;
+  --bord: #ddd;
+  --bord-fort: #929292;
+  --texte: #161616;
+  --texte-2: #666666;
+  --texte-inv: #ffffff;
+
+  /* Typographie */
+  --police: "Public Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --taille: 14px;
+
+  /* Rythme */
+  --espacement: 1rem;
+  --rayon: 0.25rem;
+  --ombre: 0 1px 3px rgba(0, 0, 0, 0.12);
+
+  /* Composants */
+  --focus: 2px solid #0a76ff;
+}
+
+[data-theme="sombre"] {
+  --bleu: #8585ff;
+  --bleu-hover: #b1b1ff;
+  --bleu-fond: #21213f;
+  --rouge: #ff5655;
+  --vert: #27a659;
+  --vert-fond: #1c2e24;
+  --orange: #ff7a55;
+  --orange-fond: #33251d;
+  --fond: #1a1a1f;
+  --fond-alt: #222228;
+  --fond-carte: #232329;
+  --bord: #3a3a42;
+  --bord-fort: #55555f;
+  --texte: #f0f0f5;
+  --texte-2: #a0a0ab;
+  --texte-inv: #161616;
+  --ombre: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+@font-face {
+  font-family: "Public Sans";
+  src: url("../../../../assets/fonts/public-sans-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Public Sans";
+  src: url("../../../assets/fonts/public-sans-latin-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Public Sans";
+  src: url("../../../assets/fonts/public-sans-latin-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Public Sans";
+  src: url("../../../assets/fonts/public-sans-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}

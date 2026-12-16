@@ -30,18 +30,22 @@ http.createServer((req, res) => {
     return;
   }
   let p = req.url.split("?")[0];
-  if (p === "/") {
-    // Le widget servi à la racine est échangeable (sondes, recette) sans toucher
-    // au document Grist : l'URL du widget y pointe en effet sur "/".
-    const probe = "/var/home/lechat/tmp-p1/root-widget.html";
-    p = fs.existsSync(probe) ? "/__root__" : "/v3/widget-init.html";
-    if (p === "/__root__") {
-      res.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store" });
-      res.end(fs.readFileSync(probe));
-      return;
-    }
+  const q = req.url.includes("?") ? "?" + req.url.split("?").slice(1).join("?") : "";
+  // Le widget des documents de test pointe sur la racine. On REDIRIGE vers
+  // l'application plutôt que de servir index.html en interne : ses chemins
+  // relatifs (app.js, styles/) doivent se résoudre contre /v3/app/, sinon
+  // ils atteignent les fichiers homonymes du v2 à la racine du dépôt.
+  // WIDGET= sert toujours une sonde échangeable à la place (phases 0-1).
+  if (p === "/" && process.env.WIDGET) p = process.env.WIDGET;
+  else if (p === "/") {
+    res.writeHead(302, { Location: "/v3/app/" + q, "Cache-Control": "no-store" });
+    res.end();
+    return;
   }
-  const file = path.normalize(path.join(ROOT, decodeURIComponent(p)));
+  let file = path.normalize(path.join(ROOT, decodeURIComponent(p)));
+  if (file.startsWith(ROOT) && fs.existsSync(file) && fs.statSync(file).isDirectory()) {
+    file = path.join(file, "index.html");
+  }
   if (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     res.writeHead(404); res.end("introuvable : " + p);
     return;

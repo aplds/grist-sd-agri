@@ -1,0 +1,114 @@
+// Fixture de démonstration v3 : un établissement fictif (Valmont, déjà
+// utilisé par la v1 pour ses captures), deux sections, six affaires dans
+// tous les états de la machine, des séances, participations et décisions.
+// Les colonnes dérivées y sont précalculées : le mode démo n'écrit jamais
+// dans un document Grist et ne recalcule rien (documenté, assumé).
+//
+// Les dates sont relatives au jour d'ouverture : la démonstration est
+// toujours vivante (échéances proches, délais d'appel en cours).
+
+const jour = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+};
+const mois = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n * 30);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+};
+
+export function demo() {
+  return {
+    Etablissement: [{ id: 1, fields: {
+      Denomination: "Institut Agro Valmont (démo)", Acronyme: "IAV",
+      Tutelle: "Ministère chargé de l'agriculture", Ville: "Valmont",
+      Dirigeant: "Mme la directrice générale", Qualite_dirigeant: "Directrice générale",
+    } }],
+    Secretaires: [{ id: 1, fields: { Prenom: "Sylvie", NOM: "BERTRAND", Fonction: "Secrétaire de section" } }],
+    Sections: [
+      { id: 1, fields: { Structure: "Section disciplinaire des usagers", Type: "Usagers", Portee: "Établissement", Acronyme: "SDU", Active: true, Secretaires: ["L", 1] } },
+      { id: 2, fields: { Structure: "Section disciplinaire des enseignants-chercheurs", Type: "Enseignants-chercheurs", Portee: "Établissement", Acronyme: "SDEC", Active: true } },
+    ],
+    Membres: [
+      { id: 1, fields: { Section: 1, Civilite: "Mme", Prenom: "Hélène", NOM: "DUPONT", College: "Professeur", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400) } },
+      { id: 2, fields: { Section: 1, Civilite: "M.", Prenom: "Marc", NOM: "LEFEBVRE", College: "Professeur", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400) } },
+      { id: 3, fields: { Section: 1, Civilite: "M.", Prenom: "Karim", NOM: "BENALI", College: "Représentant des usagers", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400) } },
+      { id: 4, fields: { Section: 1, Civilite: "Mme", Prenom: "Julie", NOM: "MOREL", College: "Représentant des usagers", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400) } },
+      { id: 5, fields: { Section: 1, Civilite: "M.", Prenom: "Paul", NOM: "GIRAUD", College: "Personnel exerçant des fonctions d'enseignement", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400) } },
+      { id: 6, fields: { Section: 2, Civilite: "Mme", Prenom: "Anne", NOM: "ROUSSEL", College: "Professeur ou directeur de recherche", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400) } },
+      { id: 7, fields: { Section: 2, Civilite: "M.", Prenom: "Luc", NOM: "FABRE", College: "Maître de conférences ou chargé de recherche", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400) } },
+    ],
+    Personnes: [
+      { id: 1, fields: { Type: "Usager", Civilite: "M.", Prenom: "Jean", NOM: "PLOUFFE", Date_naissance: "2004-06-15", INE: "1234567890A" } },
+      { id: 2, fields: { Type: "Personnel", Civilite: "M.", Prenom: "Alain", NOM: "TERMIER", Corps: "Professeur des universités" } },
+      { id: 3, fields: { Type: "Usager", Civilite: "Mme", Prenom: "Léa", NOM: "MARCHAND" } },
+    ],
+    Catalogues: [
+      { id: 1, fields: { Categorie: "Motif", Libelle: "Plagiat", Public: "Usagers" } },
+      { id: 2, fields: { Categorie: "Sanction usagers", Libelle: "Avertissement", Public: "Usagers", Effacable: true } },
+      { id: 3, fields: { Categorie: "Motif", Libelle: "Manquement aux obligations de service", Public: "Enseignants-chercheurs" } },
+    ],
+    Trames: [
+      { id: 1, fields: { Nom: "Lettre de saisine", Active: true } },
+      { id: 2, fields: { Nom: "Décision définitive", Active: true } },
+    ],
+    Affaires: [
+      { id: 1, fields: { Numero: "IAV-2026-001", Section: 1, Procedure: "Ordinaire", Poursuivi: 1, Auteur_poursuites: "Dirigeant", Categorie_faits: 1, Resume_faits: "Plagiat de mémoire de fin d'études.", Date_enregistrement: jour(-30), Annee: new Date().getFullYear(), Voie_procedure: "Usagers — Ordinaire", Etat: "Saisine", Prochaine_action: "Enregistrer : Communication (Communication)", Prochaine_echeance: jour(5), Archivee: false } },
+      { id: 2, fields: { Numero: "IAV-2026-002", Section: 1, Procedure: "Ordinaire", Poursuivi: 1, Auteur_poursuites: "Dirigeant", Categorie_faits: 1, Resume_faits: "Fraude à l'examen de biologie.", Date_enregistrement: jour(-60), Annee: new Date().getFullYear(), Voie_procedure: "Usagers — Ordinaire", Etat: "Notifiée", Prochaine_action: "Enregistrer : Clôture (Terminée)", Prochaine_echeance: mois(2), Archivee: false } },
+      { id: 3, fields: { Numero: "IAV-2026-003", Section: 1, Procedure: "Ordinaire", Poursuivi: 3, Auteur_poursuites: "Dirigeant", Categorie_faits: 1, Resume_faits: "Plagiat de rapport de stage.", Date_enregistrement: jour(-20), Annee: new Date().getFullYear(), Voie_procedure: "Usagers — Ordinaire", Etat: "Examen", Prochaine_action: "Enregistrer : Délibéré (Délibéré)", Prochaine_echeance: null, Archivee: false } },
+      { id: 4, fields: { Numero: "IAV-2026-004", Section: 2, Procedure: "Ordinaire", Poursuivi: 2, Auteur_poursuites: "Dirigeant", Categorie_faits: 3, Resume_faits: "Manquement aux obligations de service.", Date_enregistrement: jour(-15), Annee: new Date().getFullYear(), Voie_procedure: "Enseignants-chercheurs — Ordinaire", Etat: "Audience", Prochaine_action: "Enregistrer : Délibéré (Délibéré)", Prochaine_echeance: null, Archivee: false } },
+      { id: 5, fields: { Numero: "IAV-2025-017", Section: 1, Procedure: "Ordinaire", Poursuivi: 3, Auteur_poursuites: "Dirigeant", Categorie_faits: 1, Resume_faits: "Fraude à l'examen (affaire close).", Date_enregistrement: jour(-400), Annee: new Date().getFullYear() - 1, Voie_procedure: "Usagers — Ordinaire", Etat: "Notifiée", Prochaine_action: "Enregistrer : Clôture (Terminée)", Prochaine_echeance: null, Archivee: true } },
+      { id: 6, fields: { Numero: "IAV-2026-006", Section: 1, Procedure: "Simplifiée (R. 811-40)", Poursuivi: 1, Auteur_poursuites: "Dirigeant", Categorie_faits: 1, Resume_faits: "Fraude reconnue, procédure simplifiée.", Date_enregistrement: jour(-8), Annee: new Date().getFullYear(), Voie_procedure: "Usagers — Simplifiée (R. 811-40)", Etat: "Réponse", Prochaine_action: "Enregistrer : Décision (Homologation)", Prochaine_echeance: jour(14), Archivee: false } },
+    ],
+    Actes: [
+      { id: 1, fields: { Affaire: 1, Type: "Saisine", Date: jour(-30), Objet: "Saisine du président de section", Documents_attendus: "Lettre de saisine" } },
+      { id: 2, fields: { Affaire: 1, Type: "Convocation", Date: jour(-10), Objet: "Convocation de la commission", Echeance: jour(5), Documents_attendus: "Convocation des membres de la commission ; Convocation de la personne poursuivie (Convocation du mis en cause (séance d'examen))" } },
+      { id: 3, fields: { Affaire: 2, Type: "Saisine", Date: jour(-60), Objet: "Saisine du président de section", Documents_attendus: "Lettre de saisine" } },
+      { id: 4, fields: { Affaire: 2, Type: "Séance", Date: jour(-5), Objet: "Examen au fond", Seance: 1, Quorum_commission: true, Commission_effectif: 5, Commission_presents: 4, Effectif_attendu: 10, Composition_conforme: false } },
+      { id: 5, fields: { Affaire: 2, Type: "Décision", Date: jour(-5), Objet: "Avertissement", Documents_attendus: "Décision définitive ; Convention de mesure de responsabilisation (Si mesure de responsabilisation) ; Engagement écrit de réaliser la mesure (Si mesure de responsabilisation)" } },
+      { id: 6, fields: { Affaire: 2, Type: "Notification", Date: jour(-3), Objet: "Notification LRAR", Echeance: mois(2), Documents_attendus: "Notification de la décision (Mis en cause) ; Notification de la décision (institutionnels)" } },
+      { id: 7, fields: { Affaire: 3, Type: "Saisine", Date: jour(-20), Objet: "Saisine du président de section", Documents_attendus: "Lettre de saisine" } },
+      { id: 8, fields: { Affaire: 3, Type: "Séance", Date: jour(-5), Objet: "Examen au fond", Seance: 1, Quorum_commission: false, Commission_effectif: 2, Commission_presents: 2, Effectif_attendu: 10, Composition_conforme: false } },
+      { id: 9, fields: { Affaire: 4, Type: "Saisine", Date: jour(-15), Objet: "Saisine et bordereau des pièces", Documents_attendus: "Lettre de saisine (enseignants-chercheurs, établissement agricole)" } },
+      { id: 10, fields: { Affaire: 4, Type: "Rapport d'instruction", Date: jour(-6), Objet: "Rapport de la commission d'instruction", Documents_attendus: "Rapport d'instruction — commission d'instruction" } },
+      { id: 11, fields: { Affaire: 4, Type: "Séance", Date: jour(-2), Objet: "Audience", Seance: 2, Quorum_commission: false, Commission_effectif: 2, Commission_presents: 2, Effectif_attendu: 6, Composition_conforme: false } },
+      { id: 12, fields: { Affaire: 5, Type: "Saisine", Date: jour(-400), Objet: "Saisine", Documents_attendus: "Lettre de saisine" } },
+      { id: 13, fields: { Affaire: 5, Type: "Décision", Date: jour(-370), Objet: "Avertissement" } },
+      { id: 14, fields: { Affaire: 5, Type: "Notification", Date: jour(-365), Objet: "Notification" } },
+      { id: 15, fields: { Affaire: 5, Type: "Clôture", Date: jour(-300), Objet: "Fin de suivi" } },
+      { id: 16, fields: { Affaire: 6, Type: "Signalement", Date: jour(-8), Objet: "PV de fraude" } },
+      { id: 17, fields: { Affaire: 6, Type: "Proposition simplifiée", Date: jour(-8), Objet: "Convocation et proposition (R. 811-40)" } },
+      { id: 18, fields: { Affaire: 6, Type: "Entretien simplifié", Date: jour(-4), Objet: "Entretien avec représentant des usagers" } },
+      { id: 19, fields: { Affaire: 6, Type: "Réponse à la proposition", Date: jour(-1), Objet: "Sanction acceptée", Echeance: jour(14) } },
+    ],
+    Seances: [
+      { id: 1, fields: { Section: 1, Type: "Examen (usagers)", Date: jour(-5), Heure: "09:00", Lieu: "Salle du conseil", Appelles: 5, Presents: 4, Quorum: true, Affaires: ["L", 2, 3] } },
+      { id: 2, fields: { Section: 2, Type: "Audience (enseignants-chercheurs)", Date: jour(-2), Heure: "10:00", Lieu: "Salle du conseil", Appelles: 2, Presents: 2, Quorum: false, Affaires: ["L", 4] } },
+      { id: 3, fields: { Section: 1, Type: "Installation (section)", Date: jour(-10), Heure: "14:00", Lieu: "Salle du conseil", Appelles: 5, Presents: 5, Quorum: true, Affaires: [] } },
+    ],
+    Participations: [
+      { id: 1, fields: { Seance: 1, Membre: 1, Affaire: 2, Role: "Président", Present: true, Audience_entiere: true } },
+      { id: 2, fields: { Seance: 1, Membre: 2, Affaire: 2, Role: "Rapporteur", Present: true, Audience_entiere: true } },
+      { id: 3, fields: { Seance: 1, Membre: 3, Affaire: 2, Role: "Membre", Present: true, Audience_entiere: true } },
+      { id: 4, fields: { Seance: 1, Membre: 4, Affaire: 2, Role: "Membre", Present: true, Audience_entiere: true } },
+      { id: 5, fields: { Seance: 1, Membre: 5, Affaire: 2, Role: "Membre", Present: false } },
+      { id: 6, fields: { Seance: 1, Membre: 1, Affaire: 3, Role: "Président", Present: true, Audience_entiere: true } },
+      { id: 7, fields: { Seance: 1, Membre: 4, Affaire: 3, Role: "Rapporteur", Present: true, Audience_entiere: true } },
+      { id: 8, fields: { Seance: 2, Membre: 6, Affaire: 4, Role: "Président", Present: true, Audience_entiere: true } },
+      { id: 9, fields: { Seance: 2, Membre: 7, Affaire: 4, Role: "Rapporteur", Present: true, Audience_entiere: true } },
+    ],
+    Decisions: [
+      { id: 1, fields: { Affaire: 2, Nature: "Sanction", Sanction: 2, Sursis: false, Date_seance: jour(-5), Date_prononcement: jour(-5), Date_notification: jour(-3), Fin_delai_appel: mois(2), Effacement_prevu: mois(36), Signe_president: 1, Signe_secretaire: 1 } },
+      { id: 2, fields: { Affaire: 5, Nature: "Sanction", Sanction: 2, Sursis: false, Date_prononcement: jour(-370), Date_notification: jour(-365), Fin_delai_appel: jour(-305), Effacement_prevu: mois(-305 + 1095), Signe_president: 1, Signe_secretaire: 1 } },
+    ],
+    Documents: [
+      { id: 1, fields: { Affaire: 2, Trame: 2, Statut: "Signé", Date: jour(-5) } },
+      { id: 2, fields: { Affaire: 1, Trame: 1, Statut: "Brouillon", Date: jour(-30) } },
+    ],
+    Pieces: [
+      { id: 1, fields: { Affaire: 1, Numero_bordereau: 1, Designation: "PV de fraude", Nature: "PV" } },
+      { id: 2, fields: { Affaire: 1, Numero_bordereau: 2, Designation: "Copie du mémoire", Nature: "Pièce du dirigeant" } },
+    ],
+  };
+}

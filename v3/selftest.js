@@ -1,7 +1,7 @@
 // Recette automatisée du modèle v3 (phases 1 et 2).
 //
 // Crée un jeu d'essai complet (sections usagers et enseignants-chercheurs,
-// membres, séance, quatre affaires dont deux examinées à la même séance,
+// membres, séance, cinq affaires dont deux examinées à la même séance,
 // commissions par affaire, actes internes d'installation, décisions),
 // vérifie que les formules dérivées tiennent leurs promesses — machine à
 // états, prochaine action, échéances lues dans Catalogues, quorum par
@@ -144,6 +144,23 @@ export async function selfTest(api) {
       Date_prononcement: day(-15),
     });
 
+    // Affaire E : notifiée il y a 70 jours — le délai d'appel de deux
+    // mois est écoulé, l'affaire doit basculer en archives d'elle-même.
+    const affaireE = await post("Affaires", {
+      Numero: "TST-2026-005", Section: section, Procedure: "Ordinaire",
+      Poursuivi: poursuivi, Auteur_poursuites: "Dirigeant",
+      Categorie_faits: catPlagiat, Resume_faits: "Fraude ancienne (test)",
+      Date_enregistrement: day(-100),
+    });
+    await post("Actes", { Affaire: affaireE, Type: "Saisine", Date: day(-100), Objet: "Saisine (test)" });
+    await post("Actes", { Affaire: affaireE, Type: "Décision", Date: day(-75), Objet: "Avertissement (test)" });
+    await post("Actes", { Affaire: affaireE, Type: "Notification", Date: day(-70), Objet: "Notification (test)" });
+    await post("Decisions", {
+      Affaire: affaireE, Nature: "Sanction", Sanction: sanAvertissement,
+      Date_prononcement: day(-75), Date_notification: day(-70),
+      Signe_president: membres[0], Signe_secretaire: secretaire,
+    });
+
     // ---------- voie enseignants-chercheurs (moteur, phase 2) ----------
     const sectionEC = await post("Sections", {
       Structure: "Section disciplinaire des enseignants-chercheurs (test)",
@@ -228,6 +245,13 @@ export async function selfTest(api) {
 
     const pers = await getRecord("Personnes", poursuivi);
     check("Personne — majeur (né en 2000)", pers.Mineur === false, false, pers.Mineur);
+
+    // ---------- archivage automatique (fin du délai d'appel) ----------
+    const fe = await getRecord("Affaires", affaireE);
+    check("Affaire E — état dérivé (notifiée)", fe.Etat === "Notifiée", "Notifiée", fe.Etat);
+    check("Affaire E — archivée automatiquement (délai d'appel écoulé)", fe.Archivee === true, true, fe.Archivee);
+    check("Affaire B — non archivée (délai d'appel en cours)", fb.Archivee === false, false, fb.Archivee);
+    check("Affaire A — non archivée (pas de décision notifiée)", fa.Archivee === false, false, fa.Archivee);
 
     // ---------- moteur procédural (phase 2) ----------
 

@@ -1,0 +1,44 @@
+// Écran archives v3 : les affaires closes (fin du délai d'appel ou
+// clôture), consultables par année — l'archivage est automatique.
+
+import { h, badgeEtat, fmtDate } from "../ui.js";
+
+export function renderArchives(cont, ctx) {
+  const { store } = ctx;
+  const archivees = store
+    .affaires()
+    .filter((a) => a.fields.Archivee && ctx.sectionsVisibles.some((s) => s.id === a.fields.Section));
+  cont.append(h("h1", { style: "margin-bottom:0.4rem" }, "Archives"));
+  cont.append(h("p", { class: "muted", style: "margin-bottom:0.8rem" },
+    "Une affaire bascule ici d'elle-même à la fin du délai d'appel, ou à l'enregistrement de l'acte de clôture."));
+  if (!archivees.length) {
+    cont.append(h("p", { class: "vide" }, "Aucune affaire archivée."));
+    return;
+  }
+  const parAnnee = new Map();
+  for (const a of archivees) {
+    const annee = String(a.fields.Annee || (a.fields.Date_enregistrement || "").slice(0, 4) || "—");
+    if (!parAnnee.has(annee)) parAnnee.set(annee, []);
+    parAnnee.get(annee).push(a);
+  }
+  for (const [annee, liste] of [...parAnnee].sort((x, y) => y[0].localeCompare(x[0]))) {
+    cont.append(h("section", { class: "carte", style: "margin-bottom:1rem" },
+      h("h2", { style: "margin-bottom:0.5rem" }, "Année " + annee),
+      h("table", { class: "tableau" },
+        h("thead", {}, h("tr", {},
+          h("th", {}, "Affaire"), h("th", {}, "Poursuivi"), h("th", {}, "État"),
+          h("th", {}, "Enregistrée"), h("th", {}, "Notifiée"))),
+        h("tbody", {}, ...liste.map((a) => h("tr", { style: "cursor:pointer", onclick: () => ctx.navigue("#/affaire/" + a.id) },
+          h("td", { style: "font-weight:700" }, a.fields.Numero || "—"),
+          h("td", {}, store.nomPersonne(a.fields.Poursuivi)),
+          h("td", {}, badgeEtat(a.fields.Etat)),
+          h("td", { class: "mono" }, fmtDate(a.fields.Date_enregistrement)),
+          h("td", { class: "mono" }, fmtDate(derniereNotification(store, a.id)))))))));
+  }
+}
+
+function derniereNotification(store, affaireId) {
+  const decs = store.decisions(affaireId);
+  const dates = decs.map((d) => d.fields.Date_notification).filter(Boolean).sort();
+  return dates.length ? dates[dates.length - 1] : null;
+}

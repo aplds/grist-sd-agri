@@ -1,0 +1,101 @@
+// Store v3 : charge les tables une fois par cycle, normalise les dates
+// (Grist les renvoie en secondes epoch) et indexe par identifiant.
+// La lecture est centralisée ici : les vues ne connaissent jamais l'API.
+
+const TABLES = [
+  "Etablissement", "Sections", "Secretaires", "Membres", "Personnes",
+  "Affaires", "Actes", "Pieces", "Seances", "Participations",
+  "Decisions", "Documents", "Catalogues", "Etapes", "Documents_actes",
+  "Trames", "Formats", "Destinataires",
+];
+
+const COLONNES_DATE = new Set([
+  "Date", "Echeance", "Prochaine_echeance", "Fin_delai_appel", "Effacement_prevu",
+  "Date_naissance", "Date_piece", "Date_seance", "Date_prononcement",
+  "Date_notification", "Mandat_debut", "Mandat_fin", "Date_enregistrement",
+]);
+
+const isoDate = (epoch) => new Date(epoch * 1000).toISOString().slice(0, 10);
+
+export class Store {
+  constructor(api) {
+    this.api = api;
+    this.donnees = {};
+    this.initialise = false;
+    this.chargeLe = null;
+  }
+
+  async charge() {
+    this.donnees = {};
+    const res = await Promise.allSettled(TABLES.map((t) => this.api.list(t)));
+    res.forEach((r, i) => {
+      if (r.status === "fulfilled") this.donnees[TABLES[i]] = r.value;
+      else this.donnees[TABLES[i]] = [];
+    });
+    for (const table of Object.keys(this.donnees)) {
+      for (const rec of this.donnees[table]) {
+        for (const [k, v] of Object.entries(rec.fields)) {
+          if (COLONNES_DATE.has(k) && typeof v === "number" && v > 0) {
+            rec.fields[k] = isoDate(v);
+          }
+        }
+      }
+    }
+    this.initialise = this.donnees.Affaires.length > 0 || this.donnees.Sections.length > 0;
+    this.chargeLe = new Date();
+    return this;
+  }
+
+  // ---- lectures brutes ----
+  table(t) { return this.donnees[t] || []; }
+  parId(t, id) { return this.table(t).find((r) => r.id === id) || null; }
+  champ(t, id, col) { const r = this.parId(t, id); return r ? r.fields[col] : null; }
+
+  etablissement() { return this.table("Etablissement")[0] || null; }
+  sections() { return this.table("Sections"); }
+  membres(sectionId) {
+    return this.table("Membres").filter((m) => m.fields.Section === sectionId);
+  }
+  affaires() { return this.table("Affaires"); }
+  affaire(id) { return this.parId("Affaires", id); }
+  actes(affaireId) {
+    return this.table("Actes")
+      .filter((a) => a.fields.Affaire === affaireId)
+      .sort((a, b) => String(b.fields.Date || "").localeCompare(String(a.fields.Date || "")) || b.id - a.id);
+  }
+  acteSeance(affaireId, seanceId) {
+    return this.table("Actes").find((a) =>
+      a.fields.Affaire === affaireId && a.fields.Seance === seanceId && a.fields.Type === "Séance") || null;
+  }
+  seance(id) { return this.parId("Seances", id); }
+  seances() {
+    return this.table("Seances").slice().sort((a, b) =>
+      String(b.fields.Date || "").localeCompare(String(a.fields.Date || "")));
+  }
+  participations(seanceId, affaireId) {
+    return this.table("Participations").filter((p) =>
+      p.fields.Seance === seanceId && (affaireId ? p.fields.Affaire === affaireId : true));
+  }
+  decisions(affaireId) {
+    return this.table("Decisions").filter((d) => d.fields.Affaire === affaireId);
+  }
+  pieces(affaireId) { return this.table("Pieces").filter((p) => p.fields.Affaire === affaireId); }
+  documents(affaireId) { return this.table("Documents").filter((d) => d.fields.Affaire === affaireId); }
+  personne(id) { return this.parId("Personnes", id); }
+  nomPersonne(id) {
+    const p = this.personne(id);
+    return p ? ((p.fields.Civilite || "") + " " + (p.fields.Prenom || "") + " " + (p.fields.Prenom ? "" : "") + (p.fields.NOM || "")).trim() : "—";
+  }
+  libelleCatalogue(id) { return this.champ("Catalogues", id, "Libelle") || "—"; }
+  structureSection(id) { return this.champ("Sections", id, "Structure") || "—"; }
+  etapes(voie) {
+    return this.table("Etapes")
+      .filter((e) => e.fields.Voie === voie)
+      .sort((a, b) => (a.fields.Ordre || 0) - (b.fields.Ordre || 0));
+  }
+  docsActes(voie, acte) {
+    return this.table("Documents_actes")
+      .filter((d) => d.fields.Voie === voie && d.fields.Acte === acte)
+      .sort((a, b) => (a.fields.Ordre || 0) - (b.fields.Ordre || 0));
+  }
+}

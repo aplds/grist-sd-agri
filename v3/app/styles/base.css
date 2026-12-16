@@ -1,0 +1,32 @@
+/* Base v3 — remise à zéro, typographie, thèmes. */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { font-size: var(--taille); }
+
+body {
+  font-family: var(--police);
+  background: var(--fond);
+  color: var(--texte);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 { font-size: 1.55rem; font-weight: 700; line-height: 1.25; }
+h2 { font-size: 1.2rem; font-weight: 700; }
+h3 { font-size: 1.02rem; font-weight: 700; }
+
+a { color: var(--bleu); text-decoration: underline; }
+a:hover { color: var(--bleu-hover); }
+
+:focus-visible { outline: var(--focus); outline-offset: 2px; }
+
+::selection { background: var(--bleu); color: var(--texte-inv); }
+
+/* Le widget vit dans un iframe : pas de scroll fantôme. */
+#app { min-height: 100vh; display: flex; flex-direction: column; }
+
+.muted { color: var(--texte-2); }
+.petit { font-size: 0.85rem; }
+.droite { text-align: right; }
+.mono { font-variant-numeric: tabular-nums; }

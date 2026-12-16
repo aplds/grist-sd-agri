@@ -1,0 +1,161 @@
+/* Composants v3 — cartes, badges, boutons, tableaux, champs, modales. */
+
+/* ---- Cartes ---- */
+.carte {
+  background: var(--fond-carte);
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon);
+  padding: var(--espacement);
+}
+.carte + .carte { margin-top: 0.75rem; }
+.carte-cliquable { cursor: pointer; transition: box-shadow 0.15s ease; }
+.carte-cliquable:hover { box-shadow: var(--ombre); border-color: var(--bord-fort); }
+
+/* ---- Badges ---- */
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.75rem;
+  background: var(--fond-alt);
+  color: var(--texte);
+  border: 1px solid var(--bord);
+  white-space: nowrap;
+}
+.badge-bleu { background: var(--bleu-fond); color: var(--bleu); border-color: transparent; }
+.badge-vert { background: var(--vert-fond); color: var(--vert); border-color: transparent; }
+.badge-orange { background: var(--orange-fond); color: var(--orange); border-color: transparent; }
+.badge-rouge { background: var(--rouge); color: #fff; border-color: transparent; }
+.badge-neutre { background: transparent; }
+
+/* ---- Boutons ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--police);
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--rayon);
+  border: 1px solid transparent;
+  background: var(--bleu);
+  color: #fff;
+  cursor: pointer;
+}
+.btn:hover { background: var(--bleu-hover); }
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.btn-secondaire {
+  background: transparent;
+  color: var(--bleu);
+  border-color: var(--bleu);
+}
+.btn-secondaire:hover { background: var(--bleu-fond); }
+.btn-petit { font-size: 0.78rem; padding: 0.25rem 0.6rem; }
+
+/* ---- Tableaux ---- */
+.tableau { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.tableau th {
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--texte-2);
+  border-bottom: 2px solid var(--bord-fort);
+  padding: 0.4rem 0.6rem;
+}
+.tableau td { border-bottom: 1px solid var(--bord); padding: 0.45rem 0.6rem; vertical-align: top; }
+.tableau tr:hover td { background: var(--fond-alt); }
+
+/* ---- Champs ---- */
+.champ { margin-bottom: 0.75rem; }
+.champ label { display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 0.25rem; }
+.champ input, .champ select, .champ textarea {
+  width: 100%;
+  font-family: var(--police);
+  font-size: 0.9rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--bord-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--texte);
+}
+.champ textarea { min-height: 5rem; resize: vertical; }
+
+/* ---- Modale ---- */
+.modal-fond {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 2rem 1rem;
+  z-index: 50;
+  overflow: auto;
+}
+.modal {
+  background: var(--fond-carte);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  width: 100%;
+  max-width: 34rem;
+  padding: var(--espacement);
+}
+.modal-titre { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+
+/* ---- File d'affaires ---- */
+.file-rangee {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  padding: 0.65rem 0.9rem;
+}
+.file-rangee:hover { background: var(--fond-alt); }
+.file-principal { flex: 1; min-width: 0; }
+.file-titre { font-weight: 700; }
+.file-sous { font-size: 0.8rem; color: var(--texte-2); }
+
+/* ---- Chronologie ---- */
+.chrono { list-style: none; }
+.chrono li {
+  position: relative;
+  padding: 0.55rem 0 0.55rem 1.6rem;
+  border-left: 2px solid var(--bord);
+  margin-left: 0.5rem;
+}
+.chrono li::before {
+  content: "";
+  position: absolute;
+  left: -0.36rem;
+  top: 0.95rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--bleu);
+}
+.chrono-date { font-size: 0.78rem; color: var(--texte-2); }
+.chrono-docs { font-size: 0.78rem; color: var(--texte-2); margin-top: 0.15rem; }
+
+/* ---- Compteurs (tableau de bord) ---- */
+.compteurs { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.compteur {
+  flex: 1 1 7rem;
+  background: var(--fond-alt);
+  border-radius: var(--rayon);
+  padding: 0.7rem 0.9rem;
+}
+.compteur-nombre { font-size: 1.5rem; font-weight: 700; }
+.compteur-libelle { font-size: 0.75rem; color: var(--texte-2); }
+
+/* ---- Divers ---- */
+.separateur { border: none; border-top: 1px solid var(--bord); margin: 0.9rem 0; }
+.alerte {
+  border-left: 4px solid var(--rouge);
+  background: var(--fond-alt);
+  padding: 0.6rem 0.9rem;
+  font-size: 0.88rem;
+}
+.vide { color: var(--texte-2); font-style: italic; padding: 1rem; text-align: center; }

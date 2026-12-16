@@ -342,8 +342,19 @@ export const TABLES = [
           return "—"
         return "Enregistrer : " + (suivante.Acte_declencheur or "?") + " (" + suivante.Libelle + ")"
       `),
+      fml("Archivee", "Archivée", "Bool", `
+        # Archivage (décision du rédacteur, 16 décembre 2026) : une affaire close
+        # bascule en archives à la fin du délai d'appel — deux mois après la
+        # notification — ou dès l'acte de clôture enregistré. Les archives
+        # restent consultables par année.
+        types = set(a.Type for a in Actes.lookupRecords(Affaire=$id))
+        if "Clôture" in types:
+          return True
+        fins = [d.Fin_delai_appel for d in Decisions.lookupRecords(Affaire=$id) if d.Fin_delai_appel]
+        return bool(fins) and max(fins) < TODAY()
+      `),
       fml("Prochaine_echeance", "Prochaine échéance", "Date", `
-        # v0 — la plus proche des échéances dérivées des actes, si elle est future.
+        # La plus proche des échéances dérivées des actes, si elle est future.
         ech = [a.Echeance for a in Actes.lookupRecords(Affaire=$id) if a.Echeance]
         futurs = [e for e in ech if e > TODAY()]
         return min(futurs) if futurs else None
