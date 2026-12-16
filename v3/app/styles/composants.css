@@ -90,6 +90,29 @@
 
 .btn-petit { min-height: 28px; padding: 4px 10px; font-size: var(--t-xs); }
 
+/* Bouton composé d'une seule icône : cible tactile ≥ 24 px, aria-label requis. */
+.btn-icone { min-width: 28px; padding: 4px 6px; }
+
+/* Cibles tactiles : tout contrôle interactif atteint au moins 24 px. */
+.onglet, .btn-petit, .btn, .textes-nav-item, .bandeau-outils select, #textes-recherche {
+  min-height: 24px;
+}
+
+/* Zone de dépôt de fichiers (drag-and-drop) sur la fiche. */
+.zone-depot {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-top: 0.6rem;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.zone-depot.survol { border-color: var(--brand); background: var(--brand-soft); }
+.zone-depot-hint { font-size: var(--t-xs); color: var(--ink-muted); margin: 0.4rem 0 0; }
+
+/* Nom et taille du fichier d'une pièce, à côté du lien de téléchargement. */
+.nom-fichier { font-size: var(--t-xs); margin-right: 6px; }
+.taille-fichier { color: var(--ink-muted); font-size: var(--t-xs); margin-left: 4px; }
+
 .select-petit {
   min-height: 28px;
   margin-left: 6px;

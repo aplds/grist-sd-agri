@@ -30,7 +30,11 @@ export function renderArchives(cont, ctx) {
         h("thead", {}, h("tr", {},
           h("th", {}, "Affaire"), h("th", {}, "Poursuivi"), h("th", {}, "État"),
           h("th", {}, "Enregistrée"), h("th", {}, "Notifiée"))),
-        h("tbody", {}, ...liste.map((a) => h("tr", { style: "cursor:pointer", onclick: () => ctx.navigue("#/affaire/" + a.id) },
+        h("tbody", {}, ...liste.map((a) => h("tr", {
+          style: "cursor:pointer", onclick: () => ctx.navigue("#/affaire/" + a.id),
+          tabindex: "0", role: "link", "aria-label": "Ouvrir l'affaire archivée " + (a.fields.Numero || ""),
+          onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ctx.navigue("#/affaire/" + a.id); } },
+        },
           h("td", { style: "font-weight:700" }, a.fields.Numero || "—"),
           h("td", {}, store.nomPersonne(a.fields.Poursuivi)),
           h("td", {}, badgeEtat(a.fields.Etat)),

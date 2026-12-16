@@ -1,6 +1,8 @@
 // Outils de rendu v3 : éléments, badges d'état, dates, modales.
 // Aucun HTML brut de saisie utilisateur : tout passe par h() ou echap().
 
+import { icone } from "./icons.js";
+
 export function h(tag, attrs = {}, ...enfants) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -94,12 +96,28 @@ export function badgeEcheance(iso) {
   return h("span", { class: "badge " + cls + " mono" }, fmtDate(iso) + suffixe);
 }
 
-// Modale : retourne une fonction de fermeture.
+// Modale accessible : role="dialog" + aria-modal, focus piégé au clavier
+// (Tab circule dans la modale), Échap ferme, et le focus revient à l'élément
+// focalisé avant l'ouverture. Retourne une fonction de fermeture.
+let nModal = 0;
 export function modal(titre, corps, actions = []) {
-  const ferme = () => fond.remove();
-  const btnFerme = h("button", { class: "btn btn-secondaire btn-petit", onclick: ferme }, "Fermer");
+  const precedent = document.activeElement;
+  const idTitre = "modal-titre-" + (++nModal);
+  const ferme = () => {
+    if (!fond.isConnected) return;
+    fond.remove();
+    document.removeEventListener("keydown", auClavier, true);
+    if (precedent && typeof precedent.focus === "function") precedent.focus();
+  };
+  const btnFerme = h("button", { class: "btn btn-secondaire btn-petit", onclick: ferme }, icone("fermer"), "Fermer");
+  const btnX = h("button", {
+    class: "btn btn-secondaire btn-petit btn-icone",
+    "aria-label": "Fermer la boîte de dialogue",
+    title: "Fermer (Échap)",
+    onclick: ferme,
+  }, icone("fermer"));
   const barre = actions.length
-    ? h("div", { style: "display:flex;gap:0.5rem;margin-top:1rem" },
+    ? h("div", { style: "display:flex;gap:0.5rem;margin-top:1rem;flex-wrap:wrap" },
         ...actions.map((a) => h("button", {
           class: "btn btn-petit " + (a.secondaire ? "btn-secondaire" : ""),
           onclick: async () => {
@@ -113,12 +131,51 @@ export function modal(titre, corps, actions = []) {
         }, a.libelle)), btnFerme)
     : h("div", { style: "margin-top:1rem;text-align:right" }, btnFerme);
   const fond = h("div", { class: "modal-fond", onclick: (ev) => { if (ev.target === fond) ferme(); } },
-    h("div", { class: "modal" },
-      h("div", { class: "modal-titre" }, h("h3", {}, titre)),
+    h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": idTitre },
+      h("div", { class: "modal-titre" }, h("h3", { id: idTitre }, titre), btnX),
       corps,
       barre));
+  function auClavier(ev) {
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); ferme(); return; }
+    if (ev.key !== "Tab") return;
+    const focusables = [...fond.querySelectorAll("button, [href], input, select, textarea, summary, [tabindex]")]
+      .filter((e) => !e.disabled && e.tabIndex !== -1 && e.offsetParent !== null);
+    if (!focusables.length) return;
+    const premier = focusables[0];
+    const dernier = focusables[focusables.length - 1];
+    if (ev.shiftKey && (document.activeElement === premier || !fond.contains(document.activeElement))) {
+      ev.preventDefault(); dernier.focus();
+    } else if (!ev.shiftKey && (document.activeElement === dernier || !fond.contains(document.activeElement))) {
+      ev.preventDefault(); premier.focus();
+    }
+  }
+  document.addEventListener("keydown", auClavier, true);
   document.body.append(fond);
+  const premier = fond.querySelector("input, select, textarea, summary, button:not(.btn-icone)");
+  (premier || btnX).focus();
   return ferme;
+}
+
+// Région aria-live (role="status") : annonces non visuelles des changements
+// d'état (navigation entre vues, rechargement des données, dépôt en cours).
+let zoneLive = null;
+export function annonce(message) {
+  if (!zoneLive || !zoneLive.isConnected) {
+    zoneLive = document.getElementById("sr-live") ||
+      h("div", { id: "sr-live", class: "sr-only", role: "status", "aria-live": "polite" });
+    if (!zoneLive.isConnected) document.body.append(zoneLive);
+  }
+  zoneLive.textContent = "";
+  zoneLive.textContent = String(message);
+}
+
+// Champ de formulaire dont le label est explicitement associé au contrôle
+// (for/id) : requis pour les lecteurs d'écran.
+let nChamp = 0;
+export function champLibelle(libelle, controle) {
+  const id = "champ-" + (++nChamp);
+  controle.setAttribute("id", id);
+  return h("div", { class: "champ" }, h("label", { for: id }, libelle), controle);
 }
 
 export function alerte(conteneur, message) {

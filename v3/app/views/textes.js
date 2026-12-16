@@ -51,10 +51,12 @@ export function renderTextes(cont, ctx) {
   const nav = h("nav", { class: "textes-nav", "aria-label": "Parties" },
     h("button", {
       class: "textes-nav-item" + (!partie ? " actif" : ""),
+      "aria-current": !partie ? "page" : null,
       onclick: () => vaVers(null),
     }, "Sommaire"),
     ...PARTIES.map((p) => h("button", {
       class: "textes-nav-item" + (partie && partie.id === p.id ? " actif" : ""),
+      "aria-current": partie && partie.id === p.id ? "page" : null,
       onclick: () => vaVers(p.id),
     }, p.titre, h("small", { class: "muted" }, nbArticles(p) + " articles"))));
 

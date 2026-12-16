@@ -2,8 +2,9 @@
 // préparation — compositions affaire par affaire, quorum par commission,
 // convocations — puis la tenue (participations, présence).
 
-import { h, fmtDate, modal } from "../ui.js";
+import { h, fmtDate, modal, champLibelle } from "../ui.js";
 import { roleActif } from "../roles.js";
+import { icone } from "../icons.js";
 import { ROLES_PARTICIPATION } from "../../schema.js";
 
 export function renderSeances(cont, ctx) {
@@ -23,7 +24,11 @@ export function renderSeances(cont, ctx) {
       h("th", {}, "Affaires"), h("th", {}, "Quorum (séance)"))),
     h("tbody", {}, ...seances.map((s) => {
       const affairesJugees = (Array.isArray(s.fields.Affaires) ? s.fields.Affaires : []).filter((v) => typeof v === "number");
-      return h("tr", { style: "cursor:pointer", onclick: () => ctx.navigue("#/seance/" + s.id) },
+      return h("tr", {
+        style: "cursor:pointer", onclick: () => ctx.navigue("#/seance/" + s.id),
+        tabindex: "0", role: "link", "aria-label": "Ouvrir la séance du " + fmtDate(s.fields.Date),
+        onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ctx.navigue("#/seance/" + s.id); } },
+      },
         h("td", { class: "mono" }, fmtDate(s.fields.Date)),
         h("td", {}, s.fields.Type || "—"),
         h("td", {}, store.structureSection(s.fields.Section)),
@@ -88,7 +93,7 @@ function blocCommission(store, seance, affaireId, ctx) {
 
   if (roleActif().ecriture) {
     carte.append(h("div", { style: "margin-top:0.6rem" },
-      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => formeParticipation(seance, affaireId, ctx) }, "Ajouter une participation")));
+      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => formeParticipation(seance, affaireId, ctx) }, icone("plus"), "Ajouter une participation")));
   }
   return carte;
 }
@@ -110,9 +115,9 @@ function formeParticipation(seance, affaireId, ctx) {
     ...ROLES_PARTICIPATION.map((r) => h("option", { value: r }, r)));
   const chkP = h("input", { type: "checkbox", name: "present" });
   corps.append(
-    h("div", { class: "champ" }, h("label", {}, "Membre"), selM),
-    h("div", { class: "champ" }, h("label", {}, "Rôle"), selR),
-    h("div", { class: "champ" }, h("label", {}, "Présent"), chkP));
+    champLibelle("Membre", selM),
+    champLibelle("Rôle", selR),
+    h("div", { class: "champ" }, h("label", { style: "display:flex;gap:0.5rem;align-items:center;font-weight:400" }, chkP, "Présent à la séance")));
   modal("Ajouter une participation", corps, [{
     libelle: "Ajouter",
     fait: async () => {

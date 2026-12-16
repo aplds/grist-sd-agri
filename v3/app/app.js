@@ -6,7 +6,8 @@
 
 import { ApiGrist, ApiDemo } from "./api.js";
 import { Store } from "./store.js";
-import { h } from "./ui.js";
+import { h, annonce } from "./ui.js";
+import { icone } from "./icons.js";
 import {
   ROLES, roleCourant, setRole, roleActif, appliqueTheme, basculeTheme, themeCourant,
   sectionsChoisies, setSectionsChoisies, sectionsVisibles,
@@ -80,13 +81,14 @@ function construisCoquille(racine) {
 
   const btnTheme = h("button", {
     class: "btn btn-secondaire btn-petit", id: "btn-theme", title: "Thème clair ou sombre",
-    onclick: () => { basculeTheme(); },
-  }, themeCourant() === "sombre" ? "Clair" : "Sombre");
+    "aria-pressed": themeCourant() === "sombre" ? "true" : "false",
+    onclick: () => { basculeTheme(); rend(); },
+  }, icone(themeCourant() === "sombre" ? "soleil" : "lune"), themeCourant() === "sombre" ? "Clair" : "Sombre");
 
   const btnRafraichit = h("button", {
     class: "btn btn-secondaire btn-petit", id: "btn-rafraichit", title: "Rafraîchir les données",
     onclick: () => ctx.recharge(),
-  }, "Rafraîchir");
+  }, icone("rafraichir"), "Rafraîchir");
 
   racine.append(
     h("header", { class: "bandeau" },
@@ -96,12 +98,12 @@ function construisCoquille(racine) {
           (etab && etab.fields.Denomination) || "Sections disciplinaires",
           h("small", {}, "Enseignement supérieur agricole public" + (DEMO ? " — démonstration" : "")))),
       h("div", { class: "bandeau-outils" }, selRole, perimetre(), btnTheme, btnRafraichit)),
-    h("nav", { class: "onglets", role: "navigation" },
-      onglet("#/accueil", "Affaires", "accueil"),
-      onglet("#/seances", "Séances", "seances"),
-      onglet("#/archives", "Archives", "archives"),
-      onglet("#/corbeille", "Corbeille", "corbeille"),
-      onglet("#/textes", "Textes", "textes")),
+    h("nav", { class: "onglets", role: "tablist", "aria-label": "Navigation principale" },
+      onglet("#/accueil", "Affaires", "accueil", "accueil"),
+      onglet("#/seances", "Séances", "seances", "seances"),
+      onglet("#/archives", "Archives", "archives", "archives"),
+      onglet("#/corbeille", "Corbeille", "corbeille", "corbeille"),
+      onglet("#/textes", "Textes", "textes", "textes")),
     h("main", { id: "contenu", class: "contenu" }),
     h("footer", { class: "pied" },
       h("span", {}, "grist-sd-agri v3"),
@@ -130,8 +132,25 @@ function perimetre() {
   return details;
 }
 
-function onglet(hash, libelle, cle) {
-  const b = h("button", { class: "onglet", "data-vue": cle, onclick: () => { location.hash = hash; } }, libelle);
+// Onglet de navigation : rôle « tab », focus au clavier par flèches
+// (gauche/droite, début/fin), activation par Entrée ou clic.
+function onglet(hash, libelle, cle, nomIcone) {
+  const b = h("button", {
+    class: "onglet", role: "tab", id: "onglet-" + cle, "data-vue": cle, "data-hash": hash,
+    "aria-selected": "false", tabindex: "-1",
+    onclick: () => { location.hash = hash; },
+  }, icone(nomIcone), libelle);
+  b.addEventListener("keydown", (ev) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key)) return;
+    ev.preventDefault();
+    const onglets = [...document.querySelectorAll(".onglet")];
+    let i = onglets.indexOf(b);
+    if (ev.key === "Home") i = 0;
+    else if (ev.key === "End") i = onglets.length - 1;
+    else i = (i + (ev.key === "ArrowRight" ? 1 : onglets.length - 1)) % onglets.length;
+    onglets[i].focus();
+    location.hash = onglets[i].getAttribute("data-hash");
+  });
   return b;
 }
 
@@ -155,6 +174,11 @@ function rend() {
   else if (route === "textes") renderTextes(cont, ctx);
   else renderAccueil(cont, ctx);
   majOnglets(route === "affaire" ? "accueil" : route || "accueil");
+  const noms = { accueil: "Affaires", seances: "Séances", archives: "Archives", corbeille: "Corbeille", textes: "Textes" };
+  const libelleVue = route === "affaire" ? "Fiche de l'affaire"
+    : route === "seance" ? "Détail de la séance"
+    : noms[route] || "Affaires";
+  annonce("Vue « " + libelleVue + " » affichée.");
   const pied = document.getElementById("pied-charge");
   if (pied) pied.textContent = "données du " + (store.chargeLe || new Date()).toLocaleTimeString("fr-FR");
 }
@@ -162,7 +186,10 @@ function rend() {
 function majOnglets(cle) {
   const corbeilleAutorisee = roleActif().ecriture;
   for (const o of document.querySelectorAll(".onglet")) {
-    o.classList.toggle("actif", o.dataset.vue === cle);
+    const actif = o.dataset.vue === cle;
+    o.classList.toggle("actif", actif);
+    o.setAttribute("aria-selected", actif ? "true" : "false");
+    o.tabIndex = actif ? 0 : -1;
     if (o.dataset.vue === "corbeille") o.style.display = corbeilleAutorisee ? "" : "none";
   }
 }

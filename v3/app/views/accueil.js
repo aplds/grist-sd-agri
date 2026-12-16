@@ -93,7 +93,8 @@ function rangeeFile(a, ctx) {
   return h("div", {
     class: "file-rangee carte-cliquable",
     onclick: () => ouvre(a, ctx), role: "link", tabindex: "0",
-    onkeydown: (e) => { if (e.key === "Enter") ouvre(a, ctx); },
+    "aria-label": "Ouvrir l'affaire " + (f.Numero || ""),
+    onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvre(a, ctx); } },
   },
     h("div", { class: "file-principal" },
       h("div", { class: "file-titre" },
@@ -106,7 +107,11 @@ function rangeeFile(a, ctx) {
 
 function rangeeTableau(a, ctx) {
   const f = a.fields;
-  return h("tr", { style: "cursor:pointer", onclick: () => ouvre(a, ctx) },
+  return h("tr", {
+    style: "cursor:pointer", onclick: () => ouvre(a, ctx),
+    tabindex: "0", role: "link", "aria-label": "Ouvrir l'affaire " + (f.Numero || ""),
+    onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvre(a, ctx); } },
+  },
     h("td", { style: "font-weight:700" }, f.Numero || "—"),
     h("td", {}, ctx.store.nomPersonne(f.Poursuivi)),
     h("td", {}, badgeEtat(f.Etat)),

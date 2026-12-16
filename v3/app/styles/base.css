@@ -39,3 +39,19 @@ code, kbd, pre { font-family: var(--font-mono); font-size: max(var(--t-xs), .875
 .petit { font-size: var(--t-sm); }
 .droite { text-align: right; }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Classe utilitaire accessibilité : contenu réservé aux lecteurs d'écran
+   (région aria-live des annonces d'état). */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Icônes SVG inline (v3/app/icons.js) : taille normalisée, couleur héritée. */
+.icone { flex: none; width: 1em; height: 1em; vertical-align: -0.125em; }
+.btn .icone, .onglet .icone, a.btn .icone { width: 1.1em; height: 1.1em; }
