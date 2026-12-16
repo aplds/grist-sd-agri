@@ -79,6 +79,15 @@
 }
 .btn-secondaire:hover { background: var(--brand-soft); }
 
+/* Action destructrice (vider la corbeille) : contour et texte rouges,
+   fond pastel au survol — jamais de rouge plein. */
+.btn-danger {
+  background: var(--bg);
+  color: var(--error);
+  border-color: var(--error);
+}
+.btn-danger:hover { background: var(--error-bg); }
+
 .btn-petit { min-height: 28px; padding: 4px 10px; font-size: var(--t-xs); }
 
 .select-petit {

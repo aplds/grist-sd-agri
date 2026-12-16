@@ -531,6 +531,12 @@ export const TABLES = [
       col("Date_piece", "Date de la pièce", { type: "Date" }),
       col("Fichier", "Fichier", { type: "Attachments" }),
       col("Fournie_par", "Fournie par", { type: "Choice", widgetOptions: choice(SOURCES_PIECE) }),
+      // Corbeille : la suppression est un déréférencement réversible ; le
+      // vidage définitif déréférence le fichier puis balaie les orphelins
+      // (l'API Grist n'expose pas de suppression d'une pièce individuelle).
+      col("En_corbeille", "En corbeille", { type: "Bool" }),
+      col("Date_corbeille", "Mise en corbeille le", { type: "Date" }),
+      col("Vide_le", "Vidée le (définitif)", { type: "Date" }),
     ],
   },
 

@@ -79,7 +79,23 @@ export class Store {
   decisions(affaireId) {
     return this.table("Decisions").filter((d) => d.fields.Affaire === affaireId);
   }
-  pieces(affaireId) { return this.table("Pieces").filter((p) => p.fields.Affaire === affaireId); }
+  // Pièces actives du dossier (la corbeille est exclue de la fiche).
+  pieces(affaireId) {
+    return this.table("Pieces").filter((p) =>
+      p.fields.Affaire === affaireId && p.fields.En_corbeille !== true && !p.fields.Vide_le);
+  }
+  // Corbeille : pièces mises de côté, restituables (les coquilles vidées
+  // définitivement restent hors interface ; seule la vue brute les garde).
+  corbeille() {
+    return this.table("Pieces")
+      .filter((p) => p.fields.En_corbeille === true && !p.fields.Vide_le)
+      .sort((a, b) => String(b.fields.Date_corbeille || "").localeCompare(String(a.fields.Date_corbeille || "")) || b.id - a.id);
+  }
+  // Identifiants de fichiers d'une pièce (colonne Attachments : ["L", id...]).
+  idsFichier(piece) {
+    const v = piece && piece.fields.Fichier;
+    return Array.isArray(v) ? v.filter((x) => typeof x === "number") : [];
+  }
   documents(affaireId) { return this.table("Documents").filter((d) => d.fields.Affaire === affaireId); }
   personne(id) { return this.parId("Personnes", id); }
   nomPersonne(id) {

@@ -4,7 +4,7 @@
 
 import { h, badgeEtat, badgeEcheance, fmtDate, familleEtat, modal, alerte, aujourdhui } from "../ui.js";
 import { roleActif } from "../roles.js";
-import { TYPES_ACTE, STATUTS_DOCUMENT } from "../../schema.js";
+import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE } from "../../schema.js";
 import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge } from "../generation.js";
 
 export function renderAffaire(cont, ctx) {
@@ -46,10 +46,26 @@ export function renderAffaire(cont, ctx) {
     const pieces = store.pieces(affaire.id);
     if (!pieces.length) colonneDroite.append(h("p", { class: "vide" }, "Aucune pièce."));
     else colonneDroite.append(h("table", { class: "tableau" },
-      h("thead", {}, h("tr", {}, h("th", {}, "N°"), h("th", {}, "Désignation"))),
+      h("thead", {}, h("tr", {},
+        h("th", {}, "N°"), h("th", {}, "Désignation"), h("th", {}, "Nature"),
+        h("th", {}, "Date"), h("th", {}, "Fichier"), h("th", {}))),
       h("tbody", {}, ...pieces.map((p) => h("tr", {},
         h("td", { class: "mono" }, String(p.fields.Numero_bordereau || "—")),
-        h("td", {}, p.fields.Designation || "—"))))));
+        h("td", {}, p.fields.Designation || "—"),
+        h("td", {}, p.fields.Nature || "—"),
+        h("td", {}, fmtDate(p.fields.Date_piece)),
+        h("td", { style: "white-space:nowrap" }, ...liensFichier(p, ctx)),
+        h("td", { style: "white-space:nowrap" },
+          role.ecriture ? h("button", {
+            class: "btn btn-petit btn-secondaire",
+            title: "Mettre à la corbeille (récupérable)",
+            onclick: async () => {
+              try {
+                await ctx.api.update("Pieces", p.id, { En_corbeille: true, Date_corbeille: aujourdhui() });
+                await ctx.recharge();
+              } catch (e) { alerte(document.body, String(e)); }
+            },
+          }, "Corbeille") : null))))));
   }
 
   if (role.documents) {
@@ -80,7 +96,8 @@ export function renderAffaire(cont, ctx) {
   if (role.ecriture) {
     cont.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem" },
       h("button", { class: "btn", onclick: () => formeActe(affaire, ctx) }, "Enregistrer un acte"),
-      h("button", { class: "btn btn-secondaire", onclick: () => formeDocument(affaire, ctx) }, "Générer un document")));
+      h("button", { class: "btn btn-secondaire", onclick: () => formeDocument(affaire, ctx) }, "Générer un document"),
+      h("button", { class: "btn btn-secondaire", onclick: () => formePiece(affaire, ctx) }, "Ajouter une pièce")));
   }
 }
 
@@ -196,6 +213,64 @@ function telechargeDocument(doc, affaire, ctx) {
   }
   const nomTrame = store.champ("Trames", doc.fields.Trame, "Nom") || "document";
   telecharge((affaire.fields.Numero || "document") + " — " + nomTrame, html);
+}
+
+// ---- Pièces jointes (P5) ----
+
+// Liens de téléchargement d'une pièce (un fichier par cellule en pratique ;
+// la colonne Attachments peut en porter plusieurs).
+function liensFichier(p, ctx) {
+  const ids = ctx.store.idsFichier(p);
+  if (!ids.length) return [h("span", { class: "muted petit" }, "—")];
+  return ids.map((id) => h("a", {
+    class: "btn btn-petit btn-secondaire",
+    href: ctx.api.urlFichier(id), target: "_blank", rel: "noopener",
+    style: "margin-right:4px;text-decoration:none",
+  }, "Télécharger"));
+}
+
+// Dépôt d'une pièce : le fichier part dans le document Grist (table interne
+// des pièces), puis la ligne Pieces référence son identifiant. Sans fichier,
+// la ligne est simplement inscrite au bordereau.
+function formePiece(affaire, ctx) {
+  const inpDesignation = h("input", { type: "text", required: true, placeholder: "Ex. : PV d'audition" });
+  const selNature = h("select", {},
+    h("option", { value: "" }, "—"),
+    ...NATURES_PIECE.map((n) => h("option", { value: n }, n)));
+  const inpNumero = h("input", { type: "number", min: "1", placeholder: "Facultatif" });
+  const inpDate = h("input", { type: "date", value: aujourdhui() });
+  const inpFichier = h("input", { type: "file" });
+  const zoneEtat = h("p", { class: "muted petit", style: "margin:0.4rem 0 0" },
+    "Le fichier est déposé dans le document Grist : la sauvegarde du document l'embarque.");
+
+  const corps = h("form", {},
+    h("div", { class: "champ" }, h("label", {}, "Désignation"), inpDesignation),
+    h("div", { class: "champ" }, h("label", {}, "Nature"), selNature),
+    h("div", { class: "champ" }, h("label", {}, "N° au bordereau"), inpNumero),
+    h("div", { class: "champ" }, h("label", {}, "Date de la pièce"), inpDate),
+    h("div", { class: "champ" }, h("label", {}, "Fichier"), inpFichier),
+    zoneEtat);
+  modal("Ajouter une pièce — " + (affaire.fields.Numero || ""), corps, [{
+    libelle: "Ajouter",
+    fait: async () => {
+      if (!inpDesignation.value.trim()) throw new Error("La désignation est obligatoire.");
+      let fichier = null;
+      const f = inpFichier.files && inpFichier.files[0];
+      if (f) {
+        zoneEtat.textContent = "Dépôt du fichier en cours…";
+        fichier = await ctx.api.envoieFichier(f);
+      }
+      await ctx.api.create("Pieces", {
+        Affaire: affaire.id,
+        Designation: inpDesignation.value.trim(),
+        Nature: selNature.value || null,
+        Numero_bordereau: inpNumero.value ? Number(inpNumero.value) : null,
+        Date_piece: inpDate.value || null,
+        Fichier: fichier ? ["L", fichier] : null,
+      });
+      await ctx.recharge();
+    },
+  }]);
 }
 
 function formeActe(affaire, ctx) {

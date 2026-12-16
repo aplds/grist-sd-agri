@@ -50,6 +50,57 @@ export class ApiGrist {
       body: JSON.stringify({ records: [{ id, fields }] }),
     }));
   }
+
+  // Suppression d'une ligne, au mieux-effort : l'API de Grist n'expose
+  // aucune route DELETE dans certaines versions (constat 1.7.22). Renvoie
+  // true si la ligne a réellement été supprimée, false sinon (l'appelant
+  // garde alors la ligne comme coquille vide, masquée par l'interface).
+  async supprime(table, id) {
+    try {
+      const res = await fetch(this._url("/tables/" + table + "/records/" + id), {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  // ---- Pièces jointes (API attachments, éprouvée sur 1.7.22 et sur
+  // grist.numerique.gouv.fr via le PoC grist-file-manager) ----
+
+  // Envoie un fichier au document ; renvoie l'identifiant de la pièce,
+  // à écrire dans une cellule de colonne Attachments au format ["L", id].
+  async envoieFichier(fichier) {
+    const fd = new FormData();
+    fd.append("upload", fichier, fichier.name);
+    // Piège anti-CSRF : sans cet en-tête, Grist répond 401 même avec jeton.
+    const j = await this._json(await fetch(this._url("/attachments"), {
+      method: "POST",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+      body: fd,
+    }));
+    return Array.isArray(j) ? j[0] : null;
+  }
+
+  // Adresse de téléchargement directe (lien href, jeton inclus).
+  urlFichier(idPiece) {
+    return this._url("/attachments/" + idPiece + "/download");
+  }
+
+  // Retrait définitif de toutes les pièces qu'aucune cellule ne référence
+  // (document entier). C'est la seule suppression exposée par Grist.
+  async retirerOrphelins() {
+    const res = await fetch(this._url("/attachments/removeUnused"), {
+      method: "POST",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+    });
+    if (res.status === 403 || res.status === 404) {
+      throw new Error("cette version de Grist ne permet pas le retrait des pièces orphelines (HTTP " + res.status + ")");
+    }
+    await this._json(res);
+  }
 }
 
 export class ApiDemo {
@@ -57,6 +108,7 @@ export class ApiDemo {
     this.donnees = donnees;
     this.pret = true;
     this._seq = {};
+    this._fichiers = new Map(); // id simulé -> { nom, blob }
   }
 
   async boot() {}
@@ -81,5 +133,33 @@ export class ApiDemo {
   async update(table, id, fields) {
     const r = this._table(table).find((x) => x.id === id);
     if (r) Object.assign(r.fields, fields);
+  }
+
+  async supprime(table, id) {
+    const t = this._table(table);
+    const i = t.findIndex((x) => x.id === id);
+    if (i >= 0) t.splice(i, 1);
+    return true;
+  }
+
+  // Démo : le fichier vit en mémoire dans la page (aucun document Grist).
+  async envoieFichier(fichier) {
+    const id = (this._seq.fichiers = (this._seq.fichiers || 1000) + 1);
+    this._fichiers.set(id, { nom: fichier.name, blob: fichier });
+    return id;
+  }
+
+  urlFichier(idPiece) {
+    const f = this._fichiers.get(idPiece);
+    return f ? URL.createObjectURL(f.blob) : null;
+  }
+
+  // Démo : retire du magasin les fichiers qu'aucune ligne ne référence.
+  async retirerOrphelins() {
+    const utilises = new Set();
+    for (const p of this._table("Pieces")) {
+      for (const id of p.fields.Fichier || []) if (typeof id === "number") utilises.add(id);
+    }
+    for (const id of [...this._fichiers.keys()]) if (!utilises.has(id)) this._fichiers.delete(id);
   }
 }

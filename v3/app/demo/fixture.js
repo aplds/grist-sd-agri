@@ -118,6 +118,7 @@ export function demo() {
     Pieces: [
       { id: 1, fields: { Affaire: 1, Numero_bordereau: 1, Designation: "PV de fraude", Nature: "PV" } },
       { id: 2, fields: { Affaire: 1, Numero_bordereau: 2, Designation: "Copie du mémoire", Nature: "Pièce du dirigeant" } },
+      { id: 3, fields: { Affaire: 1, Numero_bordereau: 3, Designation: "Rapport retiré du dossier", Nature: "Rapport", En_corbeille: true, Date_corbeille: jour(-3) } },
     ],
   };
 }
