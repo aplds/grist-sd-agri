@@ -1,9 +1,10 @@
 // Recette automatisée du modèle v3 (phase 1).
 //
-// Crée un jeu d'essai complet (section, membres, séance, deux affaires,
-// décisions), vérifie que les formules dérivées tiennent leurs promesses
-// — état dérivé des actes, échéances, quorum, délai d'appel, effacement —
-// puis supprime tout. Le document reste propre.
+// Crée un jeu d'essai complet (section, membres, séance, trois affaires
+// dont deux examinées à la même séance, commissions par affaire, actes
+// internes d'installation, décisions), vérifie que les formules dérivées
+// tiennent leurs promesses — état dérivé des actes, échéances, quorum,
+// délai d'appel, effacement — puis tente de nettoyer.
 
 export async function selfTest(api) {
   const assertions = [];
@@ -76,6 +77,12 @@ export async function selfTest(api) {
       Categorie_faits: catPlagiat, Resume_faits: "Fraude à l'examen (test)",
       Date_enregistrement: day(-60),
     });
+    const affaireC = await post("Affaires", {
+      Numero: "TST-2026-003", Section: section, Procedure: "Ordinaire",
+      Poursuivi: poursuivi, Auteur_poursuites: "Dirigeant",
+      Categorie_faits: catPlagiat, Resume_faits: "Plagiat de rapport (test)",
+      Date_enregistrement: day(-20),
+    });
 
     const seance = await post("Seances", {
       Section: section, Type: "Examen (usagers)", Date: day(-5), Heure: "09:00", Lieu: "Salle du conseil (test)",
@@ -87,20 +94,52 @@ export async function selfTest(api) {
     await post("Actes", { Affaire: affaireB, Type: "Séance", Date: day(-5), Objet: "Examen au fond (test)", Seance: seance });
     await post("Actes", { Affaire: affaireB, Type: "Décision", Date: day(-5), Objet: "Sanction prononcée (test)" });
     await post("Actes", { Affaire: affaireB, Type: "Notification", Date: day(-3), Objet: "Notification LRAR (test)" });
+    // L'affaire C passe à LA MÊME séance que B : plusieurs affaires orales
+    // à une seule séance, cas réel (au moins trois affaires en 2027).
+    await post("Actes", { Affaire: affaireC, Type: "Saisine", Date: day(-20), Objet: "Saisine (test)" });
+    await post("Actes", { Affaire: affaireC, Type: "Séance", Date: day(-5), Objet: "Examen au fond (test)", Seance: seance });
 
+    // Actes internes de la section, hors contentieux : séance
+    // d'installation et élections du bureau (renouvellement 2027).
+    const seanceInstall = await post("Seances", {
+      Section: section, Type: "Installation (section)", Date: day(-10), Heure: "14:00", Lieu: "Salle du conseil (test)",
+    });
+    const actePresident = await post("Actes", { Type: "Élection du président", Date: day(-10), Objet: "Élection du président (test)", Seance: seanceInstall });
+    await post("Actes", { Type: "Élection du vice-président", Date: day(-10), Objet: "Élection du vice-président (test)", Seance: seanceInstall });
+
+    // Commission de discipline de l'affaire B (R. 812-24-6) : elle se
+    // compose affaire par affaire, même à séance unique.
     for (let i = 0; i < 5; i++) {
       await post("Participations", {
-        Seance: seance, Membre: membres[i],
-        Role: i === 0 ? "Président" : "Membre",
+        Seance: seance, Membre: membres[i], Affaire: affaireB,
+        Role: i === 0 ? "Président" : i === 1 ? "Rapporteur" : "Membre",
         Present: i < 4, Audience_entiere: true,
       });
     }
+    // Commission restreinte de l'affaire C : le président et un rapporteur,
+    // pris parmi les membres déjà présents — un même membre siège dans
+    // deux commissions à la même séance et ne compte qu'une fois.
+    await post("Participations", {
+      Seance: seance, Membre: membres[0], Affaire: affaireC,
+      Role: "Président", Present: true, Audience_entiere: true,
+    });
+    const partC = await post("Participations", {
+      Seance: seance, Membre: membres[3], Affaire: affaireC,
+      Role: "Rapporteur", Present: true, Audience_entiere: true,
+    });
 
     await post("Decisions", {
       Affaire: affaireB, Seance: seance, Nature: "Sanction",
       Sanction: sanAvertissement, Sursis: false,
       Date_seance: day(-5), Date_prononcement: day(-5), Date_notification: day(-3),
       Signe_president: membres[0], Signe_secretaire: secretaire,
+    });
+    // Décision spéciale : la commission statue sur une demande de
+    // récusation (R. 811-22) — décision interlocutoire, sans sanction.
+    await post("Decisions", {
+      Affaire: affaireA, Nature: "Récusation (R. 811-22)",
+      Autre_issue: "Rejet de la demande de récusation (test)",
+      Date_prononcement: day(-15),
     });
 
     // ---------- vérifications (les formules se calculent paresseusement) ----------
@@ -127,8 +166,23 @@ export async function selfTest(api) {
     check("Séance — membres appelés", se.Appelles === 5, 5, se.Appelles);
     check("Séance — membres présents", se.Presents === 4, 4, se.Presents);
     check("Séance — quorum (moitié ≥ 3, président présent)", se.Quorum === true, true, se.Quorum);
-    const affairesJugees = se.Affaires || [];
+    // ReferenceList sérialise en ["L", id, id...] : on ne garde que les ids.
+    const affairesJugees = (Array.isArray(se.Affaires) ? se.Affaires : []).filter((v) => typeof v === "number");
     check("Séance — affaires examinées (via actes)", Array.isArray(affairesJugees) && affairesJugees.includes(affaireB), "[" + affaireB + "]", JSON.stringify(affairesJugees));
+    check("Séance — deux affaires examinées (multi-affaires)",
+      affairesJugees.includes(affaireB) && affairesJugees.includes(affaireC),
+      "[" + affaireB + ", " + affaireC + "]", JSON.stringify(affairesJugees));
+
+    const fc = await getRecord("Affaires", affaireC);
+    check("Affaire C — état dérivé (examen en séance)", fc.Etat === "Examen", "Examen", fc.Etat);
+
+    const pc = await getRecord("Participations", partC);
+    check("Participation — commission par affaire (lien Affaire)", Number(pc.Affaire) === affaireC, affaireC, pc.Affaire);
+
+    const el = await getRecord("Actes", actePresident);
+    check("Acte interne — élection du président (sans affaire)",
+      el.Type === "Élection du président" && !Number(el.Affaire),
+      "Élection du président, sans affaire", el.Type + " (Affaire=" + el.Affaire + ")");
 
     const dec = await getRecord("Decisions", (created["Decisions"] || [])[0]);
     const notif = new Date(); notif.setDate(notif.getDate() - 3);
@@ -136,6 +190,10 @@ export async function selfTest(api) {
     check("Décision — fin du délai d'appel (2 mois, quantième)", iso(dec.Fin_delai_appel) === finAppel, finAppel, iso(dec.Fin_delai_appel));
     const effacement = plusAnnees(notif, 3);
     check("Décision — effacement prévu (avertissement, 3 ans)", iso(dec.Effacement_prevu) === effacement, effacement, iso(dec.Effacement_prevu));
+
+    const decR = await getRecord("Decisions", (created["Decisions"] || [])[1]);
+    check("Décision spéciale — nature récusation (R. 811-22)",
+      decR.Nature === "Récusation (R. 811-22)", "Récusation (R. 811-22)", decR.Nature);
 
     const m0 = await getRecord("Membres", membres[0]);
     check("Membre — en fonctions (mandat en cours)", m0.En_fonctions === true, true, m0.En_fonctions);

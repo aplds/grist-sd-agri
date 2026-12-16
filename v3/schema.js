@@ -46,6 +46,10 @@ export const TYPES_ACTE = [
   "Affichage",
   "Transmission au greffe",
   "Clôture",
+  // Actes internes de la section, hors contentieux : vie de la section
+  // (installation, élections du bureau), pilotés par le secrétaire.
+  "Élection du président",
+  "Élection du vice-président",
 ];
 
 export const TYPES_SECTION = ["Usagers", "Enseignants-chercheurs"];
@@ -83,6 +87,7 @@ export const NATURES_PIECE = [
 ];
 export const SOURCES_PIECE = ["Dirigeant", "Poursuivi", "Victime", "Tiers", "Secrétariat"];
 export const TYPES_SEANCE = [
+  "Installation (section)",
   "Examen (usagers)",
   "Audience (enseignants-chercheurs)",
   "Délibéré",
@@ -96,7 +101,16 @@ export const ROLES_PARTICIPATION = [
   "Assesseur",
 ];
 export const ETATS_RECUSATION = ["Non", "Demandée", "Acceptée", "Rejetée"];
-export const NATURES_DECISION = ["Sanction", "Issue de procédure", "Décision interlocutoire"];
+export const NATURES_DECISION = [
+  "Sanction",
+  "Issue de procédure",
+  "Décision interlocutoire",
+  // Décisions spéciales : la commission de discipline statue sur la
+  // récusation (R. 811-22) et sur l'homologation de la sanction proposée
+  // (R. 811-40 : homologation ou refus).
+  "Récusation (R. 811-22)",
+  "Homologation (R. 811-40)",
+];
 export const NULLITES = ["Inscription", "Épreuve", "Session"];
 export const STATUTS_DOCUMENT = ["Brouillon", "À signer", "Signé", "Envoyé"];
 export const AUTEURS_TRAME = [
@@ -363,35 +377,45 @@ export const TABLES = [
       col("Heure", "Heure", { type: "Text" }),
       col("Lieu", "Lieu", { type: "Text" }),
       fml("Appelles", "Membres appelés", "Int", `
-        return len(Participations.lookupRecords(Seance=$id))
+        # Membres DISTINCTS : une séance peut examiner plusieurs affaires
+        # et un même membre siéger dans plusieurs commissions (une
+        # participation par affaire) ; il ne compte qu'une fois.
+        return len(set(p.Membre for p in Participations.lookupRecords(Seance=$id) if p.Membre))
       `),
       fml("Presents", "Membres présents", "Int", `
-        return len([p for p in Participations.lookupRecords(Seance=$id) if p.Present])
+        return len(set(p.Membre for p in Participations.lookupRecords(Seance=$id) if p.Present and p.Membre))
       `),
       fml("Quorum", "Quorum réuni", "Bool", `
-        # R. 812-24-21, R. 811-32 : la moitié des membres appelés, au moins trois,
-        # président présent.
+        # R. 812-24-21, R. 811-32 : la moitié des membres appelés, au moins
+        # trois, président présent. Le quorum par commission (affaire par
+        # affaire) relève du moteur procédural (phase 2).
         parts = Participations.lookupRecords(Seance=$id)
-        presents = [p for p in parts if p.Present]
+        appeles = set(p.Membre for p in parts if p.Membre)
+        presents = set(p.Membre for p in parts if p.Present and p.Membre)
         president = [p for p in parts if p.Role == "Président" and p.Present]
-        return bool(president) and len(presents) >= max(3, (len(parts) + 1) // 2)
+        return bool(president) and len(presents) >= max(3, (len(appeles) + 1) // 2)
       `),
       {
         id: "Affaires", label: "Affaires examinées",
         fields: {
           type: "ReferenceList:Affaires", isFormula: true,
-          formula: "return Actes.lookupRecords(Seance=$id).Affaire",
+          formula: "return [a.Affaire for a in Actes.lookupRecords(Seance=$id) if a.Affaire]",
         },
       },
     ],
   },
 
-  // 10. Participations : qui siège, avec quel rôle, pour quelle séance.
+  // 10. Participations : qui siège, avec quel rôle, pour quelle séance —
+  // et pour quelle affaire quand la séance en examine plusieurs : la
+  // commission de discipline (R. 812-24-6) et la formation de jugement
+  // (R. 812-24-15) se composent affaire par affaire. Vide = siège pour
+  // toute la séance (actes internes, délibéré hors affaire).
   {
     id: "Participations",
     columns: [
       ref("Seance", "Séance", "Seances", "Date"),
       ref("Membre", "Membre", "Membres", "NOM"),
+      ref("Affaire", "Affaire (commission)", "Affaires", "Numero"),
       col("Role", "Rôle", { type: "Choice", widgetOptions: choice(ROLES_PARTICIPATION) }),
       col("Present", "Présent", { type: "Bool" }),
       ref("Remplace", "Remplace (membre empêché)", "Membres", "NOM"),
