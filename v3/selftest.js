@@ -9,6 +9,10 @@
 // effacement — puis tente de nettoyer.
 
 import { META, PARTIES } from "./app/textes/discipline.js";
+import { modal, h, annonce, champLibelle } from "./app/ui.js";
+import { icone, NOMS_ICONES } from "./app/icons.js";
+import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "./app/api.js";
+import { balisesLibres } from "./app/generation.js";
 
 export async function selfTest(api) {
   const assertions = [];
@@ -352,6 +356,69 @@ export async function selfTest(api) {
     }
     check("Échéance — délai lu dans Catalogues (15 → 20 jours, recalcul)", echModifiee === day(10), day(10), echModifiee || "non recalculé");
     await api.patch("/tables/Catalogues/records", { records: [{ id: paramConv.id, fields: { Valeur: "15" } }] });
+
+    // ---------- accessibilité et outillage embarqués (P7) ----------
+    check("Icônes — jeu défini (≥ 10 icônes)", NOMS_ICONES.length >= 10, NOMS_ICONES.length, NOMS_ICONES.length);
+    const svg = icone("plus");
+    check("Icônes — SVG inline aria-hidden, currentColor, path présent",
+      svg.tagName.toLowerCase() === "svg" && svg.getAttribute("aria-hidden") === "true" &&
+      svg.getAttribute("stroke") === "currentColor" && !!svg.querySelector("path"),
+      "svg aria-hidden currentColor", svg.outerHTML.slice(0, 80));
+    check("Icônes — nom inconnu rejeté", (() => { try { icone("inconnue"); return false; } catch { return true; } })(), "throw", "");
+
+    const ferme = modal("Test modale", h("div", {}, h("input", { type: "text", id: "st-inp" }), h("p", {}, "corps de test")));
+    const fond = document.querySelector(".modal-fond");
+    const dlg = document.querySelector(".modal");
+    check("Modale — role dialog + aria-modal + aria-labelledby",
+      !!dlg && dlg.getAttribute("role") === "dialog" && dlg.getAttribute("aria-modal") === "true" &&
+      !!dlg.getAttribute("aria-labelledby") && !!document.getElementById(dlg.getAttribute("aria-labelledby")),
+      "dialog aria-modal", dlg ? dlg.getAttribute("role") : "absente");
+    check("Modale — focus initial dans la modale (focus piégé)",
+      !!fond && fond.contains(document.activeElement), "focus dans .modal-fond", String(document.activeElement && document.activeElement.tagName));
+    const btnX = dlg.querySelector(".btn-icone");
+    check("Modale — bouton icône seule avec aria-label", !!btnX && !!btnX.getAttribute("aria-label"), "aria-label", btnX ? btnX.getAttribute("aria-label") : "absent");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    check("Modale — Échap ferme la modale", !document.querySelector(".modal-fond"), "fermée", document.querySelector(".modal-fond") ? "toujours là" : "fermée");
+    ferme();
+
+    annonce("annonce de test");
+    const live = document.getElementById("sr-live");
+    check("aria-live — région role=status présente et remplie",
+      !!live && live.getAttribute("aria-live") === "polite" && live.textContent.includes("annonce de test"),
+      "role=status polite", live ? live.getAttribute("role") + "/" + live.getAttribute("aria-live") : "absente");
+
+    const inpChamp = h("input", { type: "text" });
+    const cChamp = champLibelle("Désignation de test", inpChamp);
+    check("Formulaire — label associé au contrôle (for/id)",
+      !!cChamp.querySelector("label") && cChamp.querySelector("label").getAttribute("for") === inpChamp.id && !!inpChamp.id,
+      "for == id", inpChamp.id);
+
+    // ---------- pièces : limite d'upload et taille ----------
+    let msgGros = "";
+    try { verifieTaille({ name: "gros.bin", size: (LIMITE_PIECE_MO + 1) * 1048576 }); } catch (e) { msgGros = String(e); }
+    check("Pièces — fichier au-delà de la limite rejeté avec message clair (GRIST_MAX_UPLOAD_ATTACHMENT_MB)",
+      msgGros.includes("GRIST_MAX_UPLOAD_ATTACHMENT_MB") && msgGros.includes("gros.bin"), "message clair", msgGros.slice(0, 90));
+    check("Pièces — fichier sous la limite accepté", verifieTaille({ name: "a.txt", size: 1024 }) === true, "true", "");
+    check("Pièces — fmtTaille (o, Ko, Mo)",
+      fmtTaille(512) === "512 o" && fmtTaille(1536) === "1,5 Ko" && fmtTaille(2 * 1048576) === "2 Mo",
+      "512 o / 1,5 Ko / 2 Mo", fmtTaille(512) + " / " + fmtTaille(1536) + " / " + fmtTaille(2 * 1048576));
+
+    // ---------- schéma : voie des trames, acte appelant des documents ----------
+    const colsTrames = (await api.get("/tables/Trames/columns")).columns.map((c) => c.id);
+    check("Schéma — Trames.Voie existe", colsTrames.includes("Voie"), "colonne Voie", colsTrames.join(","));
+    const colsDocs = (await api.get("/tables/Documents/columns")).columns;
+    const colActe = colsDocs.find((c) => c.id === "Acte");
+    check("Schéma — Documents.Acte existe (référence Actes)",
+      !!colActe && String((colActe.fields && colActe.fields.type) || "").startsWith("Reference"), "Reference", colActe ? colActe.fields.type : "absente");
+    const tramesSeed = (await api.get("/tables/Trames/records")).records;
+    const voiesOk = tramesSeed.every((t) => !t.fields.Voie || t.fields.Voie === "Toutes" || String(t.fields.Voie).indexOf("—") >= 0);
+    check("Schéma — Trames.Voie renseignée et conforme (Toutes ou une voie)", voiesOk && tramesSeed.length > 0,
+      "Toutes/voie", tramesSeed.length + " trames");
+
+    // ---------- génération : champs libres détectés ----------
+    const libres = balisesLibres("<p>{{Champ_libre}}</p><p>{Date_libre}</p><p>rien</p>");
+    check("Génération — balises libres détectées ({Champ_libre}, {Date_libre})",
+      libres.length === 2 && libres.includes("Champ_libre") && libres.includes("Date_libre"), "2 balises", libres.join(","));
   } catch (e) {
     assertions.push({ name: "exception", ok: false, expected: "", got: String(e) });
   }

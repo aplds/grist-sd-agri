@@ -639,7 +639,7 @@ test("références : aucune source du répertoire n'est non retrouvable", () => 
   assert(total > 0, "le répertoire cite des sources");
   assertEgal(0, nonRetrouvables, "aucune source anonymisée dans les références citées");
   assert(references.every((r) => r.considerants.length === r.n && r.n >= 1), "chaque source réunit ses considérants");
-  assert(!sourceIdentifiable("CNESERAAV, 11 juill. 2025, M. XXX c. VetAgroSup"), "« M. XXX » n'est pas retrouvable");
+  assert(!sourceIdentifiable("CNESERAAV, 11 juill. 2025, M. XXX c. un établissement d'enseignement supérieur agricole"), "« M. XXX » n'est pas retrouvable");
   assert(sourceIdentifiable("CE, 17 février 1995, Hardouin et Marie"), "une décision nommée est retrouvable");
   assert(sourceIdentifiable(""), "une absence de source n'est pas un défaut");
 });
