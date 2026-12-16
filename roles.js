@@ -117,7 +117,7 @@ export function unknownGristUser() {
  *
  * Grist transmet l'identifiant du compte, et non un état civil : la colonne
  * `Nom` de la table des utilisateurs porte `user.Name`, soit « prenom.nom » —
- * `prenom.nom`. Affiché tel quel, c'est illisible. On restitue donc la
+ * Affiché tel quel, c'est illisible. On restitue donc la
  * forme française « Prénom NOM » : le point (ou l'espace) sépare les mots, les
  * prénoms sont capitalisés, le dernier mot — le nom de famille — est mis en
  * capitales, comme dans le reste de l'outil (`Secretaires` : « Isabelle »,
@@ -155,7 +155,7 @@ function upper(value) {
   return String(value || "").toLocaleUpperCase("fr");
 }
 
-/** « jean » → « le rédacteur » ; une graphie déjà composée (« DUPONT », « McDonald ») est respectée. */
+/** « jean » → « Jean » ; une graphie déjà composée (« DUPONT », « McDonald ») est respectée. */
 function capitalizeWord(word) {
   const value = String(word || "");
   if (value !== lower(value)) return value;
