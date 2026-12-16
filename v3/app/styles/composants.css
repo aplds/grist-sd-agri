@@ -299,3 +299,38 @@
 .message:last-child { border-bottom: none; }
 .message-tete { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
 .message-texte { margin-top: 0.15rem; white-space: pre-wrap; }
+/* ---- Textes applicables (documentation juridique embarquée) ---- */
+.textes-layout { display: grid; grid-template-columns: 16rem 1fr; gap: 1rem; align-items: start; }
+.textes-nav { position: sticky; top: 0.6rem; display: flex; flex-direction: column; gap: 4px; }
+.textes-nav-item {
+  font: inherit; font-size: var(--t-sm); color: var(--ink-2); text-align: left;
+  background: transparent; border: 1px solid transparent; border-radius: var(--radius);
+  padding: 6px 10px; cursor: pointer;
+  display: flex; justify-content: space-between; gap: 8px; align-items: baseline;
+}
+.textes-nav-item:hover { background: var(--bg-contrast); }
+.textes-nav-item.actif { background: var(--brand-soft); color: var(--ink); font-weight: 600; }
+#textes-recherche {
+  font: inherit; font-size: var(--t-sm); padding: 6px 10px; min-width: 16rem;
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--bg); color: var(--ink);
+}
+#textes-recherche:focus { outline: 2px solid var(--focus); outline-offset: -1px; }
+.textes-titre { margin: 0 0 0.3rem; }
+.textes-chapeau { font-size: var(--t-sm); color: var(--ink-2); margin: 0.3rem 0 0.8rem; }
+.textes-groupe { font-size: var(--t-md); margin: 1.1rem 0 0.5rem; color: var(--ink-2); }
+.textes-sommaire { padding: 0.9rem 1.1rem; }
+.textes-sommaire .textes-chapeau { margin: 0.5rem 0 0.8rem; }
+.textes-article { padding: 0.8rem 1rem; margin-bottom: 0.7rem; }
+.textes-article-tete { display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
+.textes-ref { font-weight: 600; }
+.textes-texte p { margin: 0.3rem 0; font-size: var(--t-sm); }
+.textes-note {
+  margin: 0.6rem 0 0; padding: 0.45rem 0.7rem; font-size: var(--t-sm);
+  background: var(--info-bg); border-left: 3px solid var(--info);
+}
+@media (max-width: 900px) {
+  .textes-layout { grid-template-columns: 1fr; }
+  .textes-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  #textes-recherche { min-width: 10rem; }
+}

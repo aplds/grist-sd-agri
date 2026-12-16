@@ -8,6 +8,8 @@
 // commission, effectifs légaux, documents attendus, délai d'appel,
 // effacement — puis tente de nettoyer.
 
+import { META, PARTIES } from "./app/textes/discipline.js";
+
 export async function selfTest(api) {
   const assertions = [];
   const created = {}; // table -> [rowIds]
@@ -301,6 +303,21 @@ export async function selfTest(api) {
     check("Message — horodatage DateTime (epoch)", typeof fmsg.Date === "number", "number", typeof fmsg.Date);
     check("Message — auteur par le compte (vide en accès anonyme)",
       fmsg.Auteur === null || typeof fmsg.Auteur === "string", "null ou texte", JSON.stringify(fmsg.Auteur));
+
+    // ---------- textes applicables (P6b : données vendues) ----------
+    // Le corpus embarqué doit être complet et cohérent : c'est la docu-
+    // mentation juridique de l'outil, vendue avec le dépôt.
+    const tousTextes = PARTIES.flatMap((p) => p.groupes.flatMap((g) => g.articles));
+    const refsTextes = new Set(tousTextes.map((a) => a.ref));
+    check("Textes — 5 parties thématiques", PARTIES.length === 5, 5, PARTIES.length);
+    check("Textes — 101 articles", tousTextes.length === 101, 101, tousTextes.length);
+    check("Textes — chaque article a code, référence et texte",
+      tousTextes.every((a) => a.code && a.ref && a.texte), "oui",
+      tousTextes.filter((a) => !a.code || !a.ref || !a.texte).map((a) => a.ref).join(", ") || "oui");
+    check("Textes — articles pivots présents",
+      ["R. 812-24-1", "R. 812-24-8", "R. 814-30-1"].every((r) => refsTextes.has(r)),
+      "R. 812-24-1, R. 812-24-8, R. 814-30-1", [...refsTextes].join(", "));
+    check("Textes — date de mise à jour renseignée", typeof META.maj === "string" && META.maj.length === 10 && META.maj.charAt(4) === "-" && META.maj.charAt(7) === "-", "AAAA-MM-JJ", META.maj || "absent");
 
     // Configuration déclarative : les trois voies et l'inventaire complet.
     const etapes = (await api.get("/tables/Etapes/records")).records;

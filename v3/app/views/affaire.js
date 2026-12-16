@@ -103,6 +103,14 @@ export function renderAffaire(cont, ctx) {
   }
 }
 
+// Partie des Textes applicables correspondant à la voie de la affaire.
+function partieTextes(f) {
+  const v = String(f.Voie_procedure || "");
+  if (v.startsWith("Usagers")) return "usagers";
+  if (v.startsWith("Enseignants")) return "ec";
+  return "";
+}
+
 function entete(affaire, ctx) {
   const f = affaire.fields;
   const role = roleActif();
@@ -111,7 +119,13 @@ function entete(affaire, ctx) {
       h("h1", { style: "margin-right:auto" }, f.Numero || "Affaire"),
       badgeEtat(f.Etat),
       f.Voie_procedure ? h("span", { class: "badge badge-neutre" }, f.Voie_procedure) : null,
-      badgeEcheance(f.Prochaine_echeance)),
+      badgeEcheance(f.Prochaine_echeance),
+      h("a", {
+        class: "btn btn-petit btn-secondaire",
+        href: "#/textes/" + partieTextes(f),
+        title: "Ouvrir les textes applicables à la voie de procédure",
+        style: "text-decoration:none",
+      }, "Textes applicables")),
     h("p", { style: "margin-top:0.5rem" },
       "Poursuivi : ", h("strong", {}, ctx.store.nomPersonne(f.Poursuivi)),
       f.Categorie_faits ? h("span", {}, " — motif : " + ctx.store.libelleCatalogue(f.Categorie_faits)) : null),

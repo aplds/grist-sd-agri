@@ -22,6 +22,9 @@ séances, décisions, documents et pièces, dans un document Grist.
   corbeille avec restauration, vidage définitif volontaire.
 - **Discussion du dossier** : messagerie interne au fil de chaque affaire,
   entre le secrétariat et la présidence de section.
+- **Textes applicables** : le droit de la discipline (code rural et code
+  de l'éducation rendu applicable par renvoi), présenté par thème avec
+  notes d'adaptation et recherche plein texte.
 - **Archives** par année, **rôles** : secrétaire, directeur, agent,
   président.
 

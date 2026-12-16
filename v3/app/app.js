@@ -16,6 +16,7 @@ import { renderAffaire } from "./views/affaire.js";
 import { renderSeances, renderSeance } from "./views/seance.js";
 import { renderArchives } from "./views/archives.js";
 import { renderCorbeille } from "./views/corbeille.js";
+import { renderTextes } from "./views/textes.js";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 const POLL_MS = 20000;
@@ -99,7 +100,8 @@ function construisCoquille(racine) {
       onglet("#/accueil", "Affaires", "accueil"),
       onglet("#/seances", "Séances", "seances"),
       onglet("#/archives", "Archives", "archives"),
-      onglet("#/corbeille", "Corbeille", "corbeille")),
+      onglet("#/corbeille", "Corbeille", "corbeille"),
+      onglet("#/textes", "Textes", "textes")),
     h("main", { id: "contenu", class: "contenu" }),
     h("footer", { class: "pied" },
       h("span", {}, "grist-sd-agri v3"),
@@ -150,6 +152,7 @@ function rend() {
   else if (route === "seances") renderSeances(cont, ctx);
   else if (route === "archives") renderArchives(cont, ctx);
   else if (route === "corbeille") renderCorbeille(cont, ctx);
+  else if (route === "textes") renderTextes(cont, ctx);
   else renderAccueil(cont, ctx);
   majOnglets(route === "affaire" ? "accueil" : route || "accueil");
   const pied = document.getElementById("pied-charge");
