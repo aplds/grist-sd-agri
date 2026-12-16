@@ -2,7 +2,7 @@
 // attendus, décisions et pièces — selon le rôle (l'agent ne voit que
 // l'état ; le président ne voit que les documents finalisés).
 
-import { h, badgeEtat, badgeEcheance, fmtDate, modal, alerte } from "../ui.js";
+import { h, badgeEtat, badgeEcheance, fmtDate, familleEtat, modal, alerte } from "../ui.js";
 import { roleActif } from "../roles.js";
 import { TYPES_ACTE } from "../../schema.js";
 
@@ -18,17 +18,17 @@ export function renderAffaire(cont, ctx) {
 
   cont.append(entete(affaire, ctx));
 
-  const grille = h("div", { style: "display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:1rem" });
+  const grille = h("div", { class: "grille-fiche" });
   const colonneGauche = h("div", {});
   const colonneDroite = h("div", {});
 
-  colonneGauche.append(h("h3", { style: "margin-bottom:0.5rem" }, "Chronologie des actes"));
+  colonneGauche.append(h("h3", { class: "titre-bloc" }, "Chronologie des actes"));
   const actes = store.actes(affaire.id);
   if (!actes.length) colonneGauche.append(h("p", { class: "vide" }, "Aucun acte enregistré."));
   else colonneGauche.append(h("ul", { class: "chrono" }, ...actes.map((a) => rangeeActe(a, ctx))));
 
   if (role.documents === true) {
-    colonneGauche.append(h("h3", { style: "margin:1rem 0 0.5rem" }, "Décisions"));
+    colonneGauche.append(h("h3", { class: "titre-bloc" }, "Décisions"));
     const decs = store.decisions(affaire.id);
     if (!decs.length) colonneGauche.append(h("p", { class: "vide" }, "Aucune décision rendue."));
     else colonneGauche.append(h("table", { class: "tableau" },
@@ -41,7 +41,7 @@ export function renderAffaire(cont, ctx) {
   }
 
   if (role.documents === true) {
-    colonneDroite.append(h("h3", { style: "margin-bottom:0.5rem" }, "Pièces du dossier"));
+    colonneDroite.append(h("h3", { class: "titre-bloc" }, "Pièces du dossier"));
     const pieces = store.pieces(affaire.id);
     if (!pieces.length) colonneDroite.append(h("p", { class: "vide" }, "Aucune pièce."));
     else colonneDroite.append(h("table", { class: "tableau" },
@@ -52,7 +52,7 @@ export function renderAffaire(cont, ctx) {
   }
 
   if (role.documents) {
-    colonneDroite.append(h("h3", { style: "margin:1rem 0 0.5rem" }, "Documents générés"));
+    colonneDroite.append(h("h3", { class: "titre-bloc" }, "Documents générés"));
     const docs = store.documents(affaire.id).filter((d) =>
       role.documents === "finalises" ? d.fields.Statut === "Signé" : true);
     if (!docs.length) colonneDroite.append(h("p", { class: "vide" }, "Aucun document" + (role.documents === "finalises" ? " signé" : "") + "."));
@@ -76,7 +76,7 @@ export function renderAffaire(cont, ctx) {
 function entete(affaire, ctx) {
   const f = affaire.fields;
   const role = roleActif();
-  return h("section", { class: "carte", style: "margin-bottom:1rem" },
+  return h("section", { class: "carte carte-entete etat-" + familleEtat(f.Etat) },
     h("div", { style: "display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center" },
       h("h1", { style: "margin-right:auto" }, f.Numero || "Affaire"),
       badgeEtat(f.Etat),

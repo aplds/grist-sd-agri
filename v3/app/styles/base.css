@@ -12,9 +12,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1 { font-size: 1.55rem; font-weight: 700; line-height: 1.25; }
-h2 { font-size: 1.2rem; font-weight: 700; }
-h3 { font-size: 1.02rem; font-weight: 700; }
+h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1rem; font-weight: 700; }
 
 a { color: var(--bleu); text-decoration: underline; }
 a:hover { color: var(--bleu-hover); }
@@ -25,6 +25,10 @@ a:hover { color: var(--bleu-hover); }
 
 /* Le widget vit dans un iframe : pas de scroll fantôme. */
 #app { min-height: 100vh; display: flex; flex-direction: column; }
+
+/* Titres de bloc dans les vues : rythme vertical homogène. */
+.titre-bloc { margin: 1.25rem 0 0.55rem; }
+.titre-bloc:first-child { margin-top: 0; }
 
 .muted { color: var(--texte-2); }
 .petit { font-size: 0.85rem; }

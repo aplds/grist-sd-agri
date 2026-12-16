@@ -12,15 +12,16 @@ export function renderAccueil(cont, ctx) {
     cont.append(h("p", { class: "vide" }, "Aucune section dans le périmètre de ce rôle."));
     return;
   }
-  const barre = h("div", { style: "display:flex;justify-content:flex-end;gap:0.4rem;margin-bottom:0.6rem" },
-    h("button", {
-      class: "btn btn-petit " + (modeAccueil() === "file" ? "" : "btn-secondaire"),
-      onclick: () => { setModeAccueil("file"); ctx.rend(); },
-    }, "File d'affaires"),
-    h("button", {
-      class: "btn btn-petit " + (modeAccueil() === "tableau" ? "" : "btn-secondaire"),
-      onclick: () => { setModeAccueil("tableau"); ctx.rend(); },
-    }, "Tableau de bord"));
+  const barre = h("div", { class: "barre-vue" },
+    h("div", { class: "segmente" },
+      h("button", {
+        class: "btn btn-petit " + (modeAccueil() === "file" ? "" : "btn-secondaire"),
+        onclick: () => { setModeAccueil("file"); ctx.rend(); },
+      }, "File d'affaires"),
+      h("button", {
+        class: "btn btn-petit " + (modeAccueil() === "tableau" ? "" : "btn-secondaire"),
+        onclick: () => { setModeAccueil("tableau"); ctx.rend(); },
+      }, "Tableau de bord")));
   cont.append(barre);
   for (const s of sections) cont.append(blocSection(store, s, ctx));
 }
@@ -65,14 +66,14 @@ function blocSection(store, section, ctx) {
           h("th", {}, "Prochaine action"), h("th", {}, "Échéance"))),
         h("tbody", {}, ...liste.map((a) => rangeeTableau(a, ctx))))));
   } else {
-    corps.append(h("div", {}, ...liste.map((a) => rangeeFile(a, ctx))));
+    corps.append(h("div", { class: "file" }, ...liste.map((a) => rangeeFile(a, ctx))));
   }
   return carte(section, corps);
 }
 
 function carte(section, corps) {
-  return h("section", { class: "carte", style: "margin-bottom:1rem" },
-    h("h2", { style: "margin-bottom:0.6rem" }, section.fields.Structure || "Section"),
+  return h("section", { class: "carte carte-section" },
+    h("h2", { class: "carte-titre" }, section.fields.Structure || "Section"),
     corps);
 }
 
@@ -87,7 +88,7 @@ function ouvre(a, ctx) { ctx.navigue("#/affaire/" + a.id); }
 function rangeeFile(a, ctx) {
   const f = a.fields;
   return h("div", {
-    class: "file-rangee carte-cliquable", style: "border-bottom:1px solid var(--bord);cursor:pointer",
+    class: "file-rangee carte-cliquable",
     onclick: () => ouvre(a, ctx), role: "link", tabindex: "0",
     onkeydown: (e) => { if (e.key === "Enter") ouvre(a, ctx); },
   },

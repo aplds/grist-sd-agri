@@ -8,6 +8,7 @@
   --bleu-hover: #1212ff;
   --bleu-fond: #f5f5fe;
   --rouge: #e1000f;
+  --rouge-fond: #ffe9e9;
   --vert: #18753c;
   --vert-fond: #b8fec9;
   --orange: #b34000;
@@ -26,15 +27,19 @@
 
   /* Typographie */
   --police: "Public Sans", system-ui, "Segoe UI", Roboto, sans-serif;
-  --taille: 14px;
+  --taille: 15px;
 
   /* Rythme */
   --espacement: 1rem;
-  --rayon: 0.25rem;
+  --rayon: 0.3rem;
+  --rayon-fort: 0.55rem;
   --ombre: 0 1px 3px rgba(0, 0, 0, 0.12);
+  --ombre-forte: 0 6px 18px rgba(0, 0, 0, 0.16);
+  --ombre-vive: 0 2px 6px rgba(0, 0, 0, 0.14);
 
   /* Composants */
   --focus: 2px solid #0a76ff;
+  --accent: var(--bleu);
 }
 
 [data-theme="sombre"] {
@@ -42,19 +47,22 @@
   --bleu-hover: #b1b1ff;
   --bleu-fond: #21213f;
   --rouge: #ff5655;
+  --rouge-fond: #3a1d20;
   --vert: #27a659;
   --vert-fond: #1c2e24;
   --orange: #ff7a55;
   --orange-fond: #33251d;
-  --fond: #1a1a1f;
+  --fond: #16161b;
   --fond-alt: #222228;
-  --fond-carte: #232329;
+  --fond-carte: #212127;
   --bord: #3a3a42;
   --bord-fort: #55555f;
   --texte: #f0f0f5;
   --texte-2: #a0a0ab;
   --texte-inv: #161616;
   --ombre: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --ombre-forte: 0 6px 18px rgba(0, 0, 0, 0.65);
+  --ombre-vive: 0 2px 6px rgba(0, 0, 0, 0.55);
 }
 
 @font-face {
