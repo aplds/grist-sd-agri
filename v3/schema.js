@@ -343,7 +343,7 @@ export const TABLES = [
         return "Enregistrer : " + (suivante.Acte_declencheur or "?") + " (" + suivante.Libelle + ")"
       `),
       fml("Archivee", "Archivée", "Bool", `
-        # Archivage (décision du rédacteur, 16 décembre 2026) : une affaire close
+        # Archivage (16 décembre 2026) : une affaire close
         # bascule en archives à la fin du délai d'appel — deux mois après la
         # notification — ou dès l'acte de clôture enregistré. Les archives
         # restent consultables par année.

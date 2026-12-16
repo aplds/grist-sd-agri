@@ -8,7 +8,7 @@ const ROOT = process.env.ROOT || "/var/home/lechat/Projects/grist-sd-agri";
 const RESULT = process.env.RESULT || "/tmp/grist-sd-v3-results.log";
 const PORT = Number(process.env.PORT || 8111);
 // Hôte d'écoute : 127.0.0.1 par défaut ; HOST=0.0.0.0 expose l'app sur le
-// LAN (consultation de la démo depuis le réseau local, à la demande du rédacteur).
+// LAN (consultation de la démo depuis le réseau local).
 const HOST = process.env.HOST || "127.0.0.1";
 let last = "";
 

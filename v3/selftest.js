@@ -317,7 +317,7 @@ export async function selfTest(api) {
   // route de suppression (ni /records/{id}, ni /data). Le jeu d'essai reste
   // donc dans le document de test ; les assertions étant fondées sur les ids
   // créés à chaque exécution, cela ne les fausse pas. Point ouvert phase 2 :
-  // vérifier si instance de test (version cible) expose les routes DELETE.
+  // vérifier si la version cible expose les routes DELETE.
   let cleaned = true;
   const ordre = ["Decisions", "Participations", "Actes", "Seances", "Affaires", "Personnes", "Membres", "Sections", "Secretaires"];
   for (const table of ordre) {

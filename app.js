@@ -5436,7 +5436,7 @@ function applyUserRole(user) {
  * pour qu'il puisse suivre les affaires et signer les courriers.
  *
  * Une fiche créée par une version antérieure de l'outil porte l'identifiant
- * Grist tel quel — « prenom.nom » — puisqu'on ne savait pas encore en tirer
+ * Grist tel quel — de forme « prenom.nom » — puisqu'on ne savait pas encore en tirer
  * un prénom et un nom. Comme ce nom figure sur les courriers, il est remis en
  * forme au passage : la réparation ne touche que la fiche dont le nom est
  * *exactement* cet identifiant, et elle est annoncée.

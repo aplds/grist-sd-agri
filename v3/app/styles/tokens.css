@@ -1,7 +1,7 @@
 /* Tokens v3 — repris du système de design de Scribae (src/css/app-base.css) :
    sobre, inspiré du DSFR, sans élément d'identité d'État. Le widget v3 adopte
    les jetons, l'échelle typographique (13-18 px, base 16) et le mode sombre
-   de Scribae-Actes, référentiel visuel choisi par le rédacteur (16/12/2026). */
+   de Scribae-Actes, référentiel visuel retenu (16/12/2026). */
 
 :root {
   --brand: #000091;

@@ -1,6 +1,6 @@
 // Écran d'accueil v3 : la file des affaires actives, section par
 // section, triée par prochaine échéance — plus le tableau de bord
-// (décision du rédacteur : les deux lectures).
+// (les deux lectures).
 
 import { h, badgeEtat, badgeEcheance, fmtDate } from "../ui.js";
 import { modeAccueil, setModeAccueil } from "../roles.js";

@@ -1,4 +1,4 @@
-// Framework des rôles v3 (décisions du rédacteur, 16 décembre 2026) :
+// Framework des rôles v3 (16 décembre 2026) :
 //  - le SECRÉTAIRE mène la procédure et voit tout ;
 //  - l'ADMINISTRATION se règle PAR SECTION (écoles internes comprises) :
 //    le DIRECTEUR voit l'avancement et les documents, l'AGENT ne voit que
