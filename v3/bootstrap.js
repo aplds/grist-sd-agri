@@ -1,0 +1,128 @@
+// Bootstrap v3 (phase 1) : crée sur un document Grist vierge (ou déjà
+// amorcé) les 16 tables du modèle, leurs colonnes, formules et données de
+// départ. C'est le moteur derrière « Initialiser l'établissement ».
+//
+// Connaissances du spike P0 (journal, 16/12/2026) :
+//  - le token du widget se passe en paramètre ?auth=, pas en Bearer ;
+//  - la formule va DANS fields d'une colonne : {columns:[{id, fields:{...}}]} ;
+//  - Grist renomme automatiquement en cas de conflit d'id : le bootstrap
+//    vérifie donc l'état existant (GET /tables) et ne crée que le manquant —
+//    il est idempotent et reprend un document déjà initialisé.
+//
+// L'argument api est un transport { get, post, patch, del } : widget (token)
+// en production, clé API en test. Le module ne dépend de rien d'autre.
+
+import { TABLES, passes } from "./schema.js";
+import { seedCatalogues } from "./seed-catalogues.js";
+import { seedFormats, seedTrames } from "./seed-trames.js";
+
+// Données de départ, en ordre de dépendance (Formats avant Trames).
+export const SEEDS = [
+  { table: "Etablissement", rows: [{}], key: null },
+  { table: "Formats", rows: seedFormats(), key: "Nom" },
+  { table: "Catalogues", rows: seedCatalogues(), key: "Libelle" },
+  { table: "Trames", rows: seedTrames(), key: "Nom" },
+];
+
+export async function bootstrapDoc(api, log = () => {}) {
+  const report = { createdTables: [], addedColumns: [], seeded: {}, errors: [] };
+  const { structure, references, formules } = passes();
+
+  // 1. État existant.
+  const existing = new Set((await api.get("/tables")).tables.map((t) => t.id));
+
+  // 2. Tables manquantes, créées avec leurs colonnes simples (ni références
+  //    — leur cible doit exister — ni formules, évaluées paresseusement).
+  const toCreate = TABLES.filter((t) => !existing.has(t.id));
+  if (toCreate.length) {
+    await api.post("/tables", {
+      tables: toCreate.map((t) => ({
+        id: t.id,
+        columns: t.columns
+          .filter((c) => !c.fields.isFormula && !String(c.fields.type || "").startsWith("Reference"))
+          .map((c) => ({ id: c.id, fields: c.fields })),
+      })),
+    });
+    report.createdTables = toCreate.map((t) => t.id);
+    log("tables créées : " + report.createdTables.join(", "));
+  }
+
+  // 3. Colonnes manquantes, en trois passes (structure, références, formules) :
+  //    chaque passe ne crée que ce qui manque — reprise sur document partiel.
+  for (const bucket of [
+    { name: "structure", cols: structure },
+    { name: "références", cols: references },
+    { name: "formules", cols: formules },
+  ]) {
+    const byTable = new Map();
+    for (const { table, column } of bucket.cols) {
+      if (!byTable.has(table)) byTable.set(table, []);
+      byTable.get(table).push({ id: column.id, fields: column.fields });
+    }
+    for (const [table, columns] of byTable) {
+      const have = new Set((await api.get("/tables/" + table + "/columns")).columns.map((c) => c.id));
+      const missing = columns.filter((c) => !have.has(c.id));
+      if (!missing.length) continue;
+      await api.post("/tables/" + table + "/columns", { columns: missing });
+      report.addedColumns.push(...missing.map((c) => table + "." + c.id));
+    }
+    log("pass " + bucket.name + " : +" + report.addedColumns.length + " colonnes (cumul)");
+  }
+
+  // 4. Données de départ. Idempotent : une table déjà remplie est ignorée
+  //    (reprise sur document initialisé).
+  const index = {}; // table -> Map(valeur de la clé -> rowId)
+  for (const seed of SEEDS) {
+    const existingRecords = (await api.get("/tables/" + seed.table + "/records")).records;
+    if (existingRecords.length) {
+      report.seeded[seed.table] = "déjà rempli (" + existingRecords.length + "), ignoré";
+      index[seed.table] = buildIndex(seed, existingRecords);
+      continue;
+    }
+    const created = [];
+    for (let i = 0; i < seed.rows.length; i += 10) {
+      const chunk = seed.rows.slice(i, i + 10).map((row) => ({ fields: resolveRefs(row, index) }));
+      const res = await api.post("/tables/" + seed.table + "/records", { records: chunk });
+      for (const rec of res.records || []) created.push(rec);
+    }
+    // La réponse de création ne contient que les ids : on relit pour indexer.
+    const fresh = (await api.get("/tables/" + seed.table + "/records")).records;
+    index[seed.table] = buildIndex(seed, fresh);
+    report.seeded[seed.table] = created.length + " lignes";
+    log("seed " + seed.table + " : " + created.length);
+  }
+
+  return report;
+}
+
+// Index des lignes créées pour résoudre les références des seeds suivants.
+function buildIndex(seed, records) {
+  const map = new Map();
+  if (!seed.key) {
+    for (const r of records) map.set(r.id, r.id);
+    return map;
+  }
+  for (const r of records) {
+    const v = r.fields ? r.fields[seed.key] : r[seed.key];
+    if (v != null && !map.has(v)) map.set(v, r.id);
+  }
+  return map;
+}
+
+// Remplace les { $ref, $match } par des rowIds déjà créés.
+function resolveRefs(row, index) {
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (v && typeof v === "object" && v.$ref) {
+      const idx = index[v.$ref];
+      if (!idx) throw new Error("référence non résolvable : " + v.$ref + " (table non encore créée)");
+      const matchValue = Object.values(v.$match)[0];
+      const id = idx.get(matchValue);
+      if (id == null) throw new Error("cible introuvable dans " + v.$ref + " : " + JSON.stringify(v.$match));
+      out[k] = id;
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
