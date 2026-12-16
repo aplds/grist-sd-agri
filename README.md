@@ -16,10 +16,13 @@ séances, décisions, documents et pièces, dans un document Grist.
   pièces du dossier.
 - **Séances** : préparation, quorum et effectifs légaux, commission par
   affaire.
-- **Génération documentaire** : trames (saisine, convocation, décision...),
-  aperçu en direct, champs libres, export Word, brouillons figés.
-- **Pièces jointes** : dépôt de fichiers dans le document, téléchargement,
-  corbeille avec restauration, vidage définitif volontaire.
+- **Génération documentaire** : trames (saisine, convocation, décision...)
+  filtrées par voie et public de l'affaire, aperçu en direct, champs libres,
+  éditeur du corps avant figage, rattachement à l'acte appelant, export Word,
+  brouillons figés.
+- **Pièces jointes** : dépôt de fichiers dans le document (bouton ou
+  glisser-déposer), nom et taille affichés, téléchargement, limite d'upload
+  configurable, corbeille avec restauration, vidage définitif volontaire.
 - **Discussion du dossier** : messagerie interne au fil de chaque affaire,
   entre le secrétariat et la présidence de section.
 - **Textes applicables** : le droit de la discipline (code rural et code
@@ -47,6 +50,20 @@ séances, décisions, documents et pièces, dans un document Grist.
   écrit ; le **directeur** voit l'avancement et les documents ; l'**agent**
   ne voit que l'état ; le **président** voit les documents finalisés de sa
   section.
+
+## Accessibilité et qualité
+
+- Conformité visée RGAA 4 / WCAG 2.1 AA : navigation clavier complète (onglets,
+  modales à focus piégé, Échap pour fermer), libellés explicites associés aux
+  champs, annonces d'état en région aria-live, icônes SVG monochromes
+  (`v3/app/icons.js`), contrastes calculés en thème clair et sombre, cibles
+  tactiles ≥ 24 px.
+- Limite d'upload des pièces : `GRIST_MAX_UPLOAD_ATTACHMENT_MB` côté serveur
+  Grist, pré-contrôlée côté widget avec un message clair au-delà.
+- Auto-audit du code source à chaque push (`.github/workflows/qa.yml` exécute
+  `node v3/audit.js`) : syntaxe et imports réels des modules, zéro information
+  personnelle, zéro document de développement, cohérence du schéma, aria-labels
+  des boutons, contrastes WCAG, taille du bundle.
 
 ## Limites
 
