@@ -338,7 +338,9 @@ export const CSS_DOCUMENT = [
   "@media print { body { max-width: none; padding: 0; } }",
 ].join("\n");
 
-export function rendDocument(store, affaireId, trameId, libres = {}) {
+// corpsSurcharge : corps du document retouché à la main dans l'éditeur avant
+// figage du brouillon ; il remplace alors le rendu de la trame.
+export function rendDocument(store, affaireId, trameId, libres = {}, corpsSurcharge = null) {
   const ctx = contexte(store, affaireId, trameId, libres);
   if (!ctx) return null;
   const format = store.parId("Formats", ctx.trame.fields.Format);
@@ -347,14 +349,17 @@ export function rendDocument(store, affaireId, trameId, libres = {}) {
 
   // L'ordre v1 : les variables du corps, puis ses balises ; la feuille ne
   // reçoit que ses variables, {{Corps}} survivant jusqu'ici.
-  const corps = rendBalises(rendVariables(ctx.trame.fields.Template_contenu || "", ctx.variables), ctx.scope);
+  const corps = (corpsSurcharge !== null && corpsSurcharge !== undefined && corpsSurcharge !== "")
+    ? corpsSurcharge
+    : rendBalises(rendVariables(ctx.trame.fields.Template_contenu || "", ctx.variables), ctx.scope);
   const habillee = rendVariables(feuille, ctx.variables);
-  const html = habillee.replace("{{Corps}}", corps);
+  // split/join plutôt que replace : le corps peut contenir des « $ ».
+  const html = habillee.split("{{Corps}}").join(corps);
 
   const complet = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" +
     echap(ctx.affaire.fields.Numero || "Document") + "</title><style>" + CSS_DOCUMENT + "</style></head><body>" +
     html + "</body></html>";
-  return { html: complet, corps: html, affaire: ctx.affaire, trame: ctx.trame };
+  return { html: complet, corps, affaire: ctx.affaire, trame: ctx.trame };
 }
 
 // Balises libres encore présentes dans un rendu : ce qu'il reste à saisir.

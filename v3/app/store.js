@@ -54,6 +54,8 @@ export class Store {
     }
     this.initialise = this.donnees.Affaires.length > 0 || this.donnees.Sections.length > 0;
     this.chargeLe = new Date();
+    // Métadonnées des pièces jointes (nom, taille) du document.
+    this.metaF = this.api.metaFichiers ? await this.api.metaFichiers() : {};
     return this;
   }
 
@@ -107,6 +109,10 @@ export class Store {
     const v = piece && piece.fields.Fichier;
     return Array.isArray(v) ? v.filter((x) => typeof x === "number") : [];
   }
+  // Métadonnées d'un fichier du document : { nom, taille } ou null.
+  metaFichier(id) { return (this.metaF || {})[id] || null; }
+  nomFichier(id) { const m = this.metaFichier(id); return m ? m.nom : null; }
+  tailleFichier(id) { const m = this.metaFichier(id); return m ? m.taille : null; }
   documents(affaireId) { return this.table("Documents").filter((d) => d.fields.Affaire === affaireId); }
   // Discussion du dossier : messages dans l'ordre chronologique.
   messages(affaireId) {

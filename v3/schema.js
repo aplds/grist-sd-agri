@@ -136,6 +136,8 @@ export const DESTINATAIRES_TRAME = [
   "Destinataire libre",
 ];
 export const PUBLICS = ["Usagers", "Enseignants-chercheurs", "Les deux"];
+// Voies de procédure auxquelles une trame peut être réservée ("Toutes" = sans restriction).
+export const VOIES_TRAME = ["Toutes", ...VOIES];
 export const CATEGORIES_CATALOGUE = [
   "Sanction usagers",
   "Sanction enseignants-chercheurs",
@@ -666,6 +668,7 @@ export const TABLES = [
       col("Auteur", "Auteur", { type: "Choice", widgetOptions: choice(AUTEURS_TRAME) }),
       col("Destinataire", "Destinataire", { type: "Choice", widgetOptions: choice(DESTINATAIRES_TRAME) }),
       col("Public", "Public", { type: "Choice", widgetOptions: choice(PUBLICS) }),
+      col("Voie", "Voie de procédure", { type: "Choice", widgetOptions: choice(VOIES_TRAME) }),
       col("Objet", "Objet", { type: "Text" }),
       col("Template_contenu", "Contenu", { type: "Text" }),
       col("Decision_definitive", "Décision définitive", { type: "Bool" }),

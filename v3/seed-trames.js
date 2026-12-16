@@ -21,6 +21,7 @@ export function seedTrames() {
     Auteur: t.Auteur,
     Destinataire: t.Destinataire,
     Public: normalisePublic(t.Public),
+    Voie: voieTrame(t.Nom),
     Objet: t.Objet,
     Template_contenu: t.Template_contenu,
     Decision_definitive: !!t.Decision_definitive,
@@ -37,4 +38,10 @@ function normalisePublic(pub) {
   if (pub === "Usagers") return "Usagers";
   if (pub === "Enseignants-chercheurs") return "Enseignants-chercheurs";
   return "Les deux";
+}
+
+// Les trames R. 811-40 (procédure simplifiée) sont réservées à la voie
+// simplifiée usagers ; les autres restent disponibles sur toutes les voies.
+function voieTrame(nom) {
+  return String(nom || "").indexOf("R.811-40") >= 0 ? "Usagers — Simplifiée (R. 811-40)" : "Toutes";
 }

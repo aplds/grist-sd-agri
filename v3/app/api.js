@@ -8,6 +8,30 @@
 import { roleActif } from "./roles.js";
 import { isoLocale } from "./ui.js";
 
+// ---- Limite d'upload des pièces jointes ----
+// Le serveur Grist applique GRIST_MAX_UPLOAD_ATTACHMENT_MB (réponse 413 si
+// dépassé) ; le widget pré-contrôle la même limite côté client pour un
+// message immédiat et clair. Une seule valeur à régler ici quand la limite
+// du serveur change.
+export const LIMITE_PIECE_MO = 50;
+
+// Taille lisible : « 512 o », « 1,5 Ko », « 12 Mo ».
+export function fmtTaille(octets) {
+  const n = Number(octets) || 0;
+  if (n < 1024) return n + " o";
+  if (n < 1048576) return (n / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " Ko";
+  return (n / 1048576).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " Mo";
+}
+
+// Lève une erreur claire si le fichier dépasse la limite d'upload.
+export function verifieTaille(fichier, limiteMo = LIMITE_PIECE_MO) {
+  if (fichier && typeof fichier.size === "number" && limiteMo > 0 && fichier.size > limiteMo * 1048576) {
+    throw new Error("Fichier trop volumineux : « " + fichier.name + " » fait " + fmtTaille(fichier.size) +
+      " — la limite d'upload est de " + limiteMo + " Mo (GRIST_MAX_UPLOAD_ATTACHMENT_MB sur le serveur).");
+  }
+  return true;
+}
+
 export class ApiGrist {
   constructor() {
     this.pret = false;
@@ -102,16 +126,38 @@ export class ApiGrist {
 
   // Envoie un fichier au document ; renvoie l'identifiant de la pièce,
   // à écrire dans une cellule de colonne Attachments au format ["L", id].
+  // Pré-contrôle de la taille (limite client) + message clair si le serveur
+  // répond 413 (GRIST_MAX_UPLOAD_ATTACHMENT_MB).
   async envoieFichier(fichier) {
+    verifieTaille(fichier);
     const fd = new FormData();
     fd.append("upload", fichier, fichier.name);
     // Piège anti-CSRF : sans cet en-tête, Grist répond 401 même avec jeton.
-    const j = await this._json(await fetch(this._url("/attachments"), {
+    const res = await fetch(this._url("/attachments"), {
       method: "POST",
       headers: { "X-Requested-With": "XMLHttpRequest" },
       body: fd,
-    }));
+    });
+    if (res.status === 413) {
+      throw new Error("Fichier trop volumineux : « " + fichier.name + " » dépasse la limite du serveur " +
+        "(GRIST_MAX_UPLOAD_ATTACHMENT_MB).");
+    }
+    const j = await this._json(res);
     return Array.isArray(j) ? j[0] : null;
+  }
+
+  // Métadonnées des pièces du document (nom, taille) : id -> { nom, taille }.
+  async metaFichiers() {
+    try {
+      const j = await this._json(await fetch(this._url("/attachments")));
+      const m = {};
+      for (const r of (j.records || [])) {
+        m[r.id] = { nom: r.fields.fileName, taille: r.fields.fileSize };
+      }
+      return m;
+    } catch {
+      return {};
+    }
   }
 
   // Adresse de téléchargement directe (lien href, jeton inclus).
@@ -139,6 +185,18 @@ export class ApiDemo {
     this.pret = true;
     this._seq = {};
     this._fichiers = new Map(); // id simulé -> { nom, blob }
+    // Pièces déjà référencées par la fixture : on leur donne un contenu
+    // fictif en mémoire pour que nom et taille s'affichent comme en prod.
+    for (const p of this._table("Pieces")) {
+      for (const id of p.fields.Fichier || []) {
+        if (typeof id === "number" && !this._fichiers.has(id)) {
+          this._fichiers.set(id, {
+            nom: "piece-" + id + ".pdf",
+            blob: new Blob(["contenu de démonstration de la pièce " + id], { type: "application/pdf" }),
+          });
+        }
+      }
+    }
   }
 
   async boot() {}
@@ -182,10 +240,19 @@ export class ApiDemo {
   }
 
   // Démo : le fichier vit en mémoire dans la page (aucun document Grist).
+  // Même pré-contrôle de taille qu'en production (message clair au-delà).
   async envoieFichier(fichier) {
+    verifieTaille(fichier);
     const id = (this._seq.fichiers = (this._seq.fichiers || 1000) + 1);
     this._fichiers.set(id, { nom: fichier.name, blob: fichier });
     return id;
+  }
+
+  // Démo : métadonnées des fichiers déposés en mémoire.
+  async metaFichiers() {
+    const m = {};
+    for (const [id, f] of this._fichiers) m[id] = { nom: f.nom, taille: f.blob.size };
+    return m;
   }
 
   urlFichier(idPiece) {

@@ -2,10 +2,12 @@
 // attendus, décisions et pièces — selon le rôle (l'agent ne voit que
 // l'état ; le président ne voit que les documents finalisés).
 
-import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, aujourdhui } from "../ui.js";
+import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif } from "../roles.js";
+import { icone } from "../icons.js";
 import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE } from "../../schema.js";
 import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge } from "../generation.js";
+import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 
 export function renderAffaire(cont, ctx) {
   const { store } = ctx;
@@ -46,28 +48,50 @@ export function renderAffaire(cont, ctx) {
   if (role.documents === true) {
     colonneDroite.append(h("h3", { class: "titre-bloc" }, "Pièces du dossier"));
     const pieces = store.pieces(affaire.id);
-    if (!pieces.length) colonneDroite.append(h("p", { class: "vide" }, "Aucune pièce."));
-    else colonneDroite.append(h("table", { class: "tableau" },
-      h("thead", {}, h("tr", {},
-        h("th", {}, "N°"), h("th", {}, "Désignation"), h("th", {}, "Nature"),
-        h("th", {}, "Date"), h("th", {}, "Fichier"), h("th", {}))),
-      h("tbody", {}, ...pieces.map((p) => h("tr", {},
-        h("td", { class: "mono" }, String(p.fields.Numero_bordereau || "—")),
-        h("td", {}, p.fields.Designation || "—"),
-        h("td", {}, p.fields.Nature || "—"),
-        h("td", {}, fmtDate(p.fields.Date_piece)),
-        h("td", { style: "white-space:nowrap" }, ...liensFichier(p, ctx)),
-        h("td", { style: "white-space:nowrap" },
-          role.ecriture ? h("button", {
-            class: "btn btn-petit btn-secondaire",
-            title: "Mettre à la corbeille (récupérable)",
-            onclick: async () => {
-              try {
-                await ctx.api.update("Pieces", p.id, { En_corbeille: true, Date_corbeille: aujourdhui() });
-                await ctx.recharge();
-              } catch (e) { alerte(document.body, String(e)); }
-            },
-          }, "Corbeille") : null))))));
+    const tableauPieces = pieces.length
+      ? h("table", { class: "tableau" },
+          h("thead", {}, h("tr", {},
+            h("th", {}, "N°"), h("th", {}, "Désignation"), h("th", {}, "Nature"),
+            h("th", {}, "Date"), h("th", {}, "Fichier"), h("th", {}))),
+          h("tbody", {}, ...pieces.map((p) => h("tr", {},
+            h("td", { class: "mono" }, String(p.fields.Numero_bordereau || "—")),
+            h("td", {}, p.fields.Designation || "—"),
+            h("td", {}, p.fields.Nature || "—"),
+            h("td", {}, fmtDate(p.fields.Date_piece)),
+            h("td", { style: "white-space:nowrap" }, ...liensFichier(p, ctx)),
+            h("td", { style: "white-space:nowrap" },
+              role.ecriture ? h("button", {
+                class: "btn btn-petit btn-secondaire",
+                title: "Mettre à la corbeille (récupérable)",
+                "aria-label": "Mettre la pièce « " + (p.fields.Designation || "") + " » à la corbeille (récupérable)",
+                onclick: async () => {
+                  try {
+                    await ctx.api.update("Pieces", p.id, { En_corbeille: true, Date_corbeille: aujourdhui() });
+                    await ctx.recharge();
+                  } catch (e) { alerte(document.body, String(e)); }
+                },
+              }, icone("corbeille"), "Corbeille") : null)))))
+      : h("p", { class: "vide" }, "Aucune pièce.");
+    if (role.ecriture) {
+      // Zone de dépôt : le glisser-déposer d'un fichier sur la fiche ouvre le
+      // formulaire de pièce pré-rempli (le bouton reste la voie clavier).
+      const zone = h("div", { class: "zone-depot", id: "zone-depot-pieces" },
+        tableauPieces,
+        h("p", { class: "zone-depot-hint" },
+          "Déposez un fichier ici pour l'ajouter au dossier — ou « Ajouter une pièce ». Limite : " +
+          LIMITE_PIECE_MO + " Mo par fichier."));
+      zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("survol"); });
+      zone.addEventListener("dragleave", () => zone.classList.remove("survol"));
+      zone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zone.classList.remove("survol");
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) formePiece(affaire, ctx, f);
+      });
+      colonneDroite.append(zone);
+    } else {
+      colonneDroite.append(tableauPieces);
+    }
   }
 
   if (role.documents) {
@@ -76,15 +100,21 @@ export function renderAffaire(cont, ctx) {
       role.documents === "finalises" ? d.fields.Statut === "Signé" : true);
     if (!docs.length) colonneDroite.append(h("p", { class: "vide" }, "Aucun document" + (role.documents === "finalises" ? " signé" : "") + "."));
     else colonneDroite.append(h("table", { class: "tableau" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Trame"), h("th", {}, "Statut"), h("th", {}, "Date"), h("th", {}))),
+      h("thead", {}, h("tr", {}, h("th", {}, "Trame"), h("th", {}, "Acte appelant"), h("th", {}, "Statut"), h("th", {}, "Date"), h("th", {}))),
       h("tbody", {}, ...docs.map((d) => h("tr", {},
         h("td", {}, d.fields.Trame ? store.champ("Trames", d.fields.Trame, "Nom") || "—" : "—"),
+        h("td", {}, d.fields.Acte ? (store.champ("Actes", d.fields.Acte, "Type") || "—") : "—"),
         h("td", {}, d.fields.Statut || "—"),
         h("td", {}, fmtDate(d.fields.Date)),
         h("td", { style: "white-space:nowrap" },
-          h("button", { class: "btn btn-petit btn-secondaire", onclick: () => telechargeDocument(d, affaire, ctx) }, "Télécharger"),
+          h("button", {
+            class: "btn btn-petit btn-secondaire",
+            "aria-label": "Télécharger le document",
+            onclick: () => telechargeDocument(d, affaire, ctx),
+          }, icone("telecharger"), "Télécharger"),
           role.ecriture ? h("select", {
             class: "select-petit",
+            "aria-label": "Statut du document",
             onchange: async (ev) => {
               try { await ctx.api.update("Documents", d.id, { Statut: ev.target.value }); await ctx.recharge(); }
               catch (e) { alerte(document.body, String(e)); }
@@ -97,9 +127,9 @@ export function renderAffaire(cont, ctx) {
 
   if (role.ecriture) {
     cont.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem" },
-      h("button", { class: "btn", onclick: () => formeActe(affaire, ctx) }, "Enregistrer un acte"),
-      h("button", { class: "btn btn-secondaire", onclick: () => formeDocument(affaire, ctx) }, "Générer un document"),
-      h("button", { class: "btn btn-secondaire", onclick: () => formePiece(affaire, ctx) }, "Ajouter une pièce")));
+      h("button", { class: "btn", onclick: () => formeActe(affaire, ctx) }, icone("doc"), "Enregistrer un acte"),
+      h("button", { class: "btn btn-secondaire", onclick: () => formeDocument(affaire, ctx) }, icone("doc"), "Générer un document"),
+      h("button", { class: "btn btn-secondaire", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce")));
   }
 }
 
@@ -125,7 +155,7 @@ function entete(affaire, ctx) {
         href: "#/textes/" + partieTextes(f),
         title: "Ouvrir les textes applicables à la voie de procédure",
         style: "text-decoration:none",
-      }, "Textes applicables")),
+      }, icone("textes"), "Textes applicables")),
     h("p", { style: "margin-top:0.5rem" },
       "Poursuivi : ", h("strong", {}, ctx.store.nomPersonne(f.Poursuivi)),
       f.Categorie_faits ? h("span", {}, " — motif : " + ctx.store.libelleCatalogue(f.Categorie_faits)) : null),
@@ -160,6 +190,7 @@ function discussion(affaire, ctx) {
   const zone = h("textarea", {
     rows: 2,
     placeholder: "Écrire au dossier…",
+    "aria-label": "Écrire un message au dossier",
     style: "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.6rem;resize:vertical",
   });
   const envoi = h("button", {
@@ -176,7 +207,7 @@ function discussion(affaire, ctx) {
         alerte(document.body, String(e));
       }
     },
-  }, "Envoyer");
+  }, icone("message"), "Envoyer");
   bloc.append(zone, envoi,
     h("p", { class: "muted petit", style: "margin:0.5rem 0 0" },
       "Discussion visible par le secrétariat et la présidence de la section, dans le périmètre du dossier."));
@@ -197,25 +228,52 @@ function rangeeActe(a, ctx) {
 
 // ---- Génération documentaire (P4) ----
 
+// Public de l'affaire déduit de sa voie de procédure.
+function publicAffaire(f) {
+  return String(f.Voie_procedure || "").startsWith("Enseignants") ? "Enseignants-chercheurs" : "Usagers";
+}
+
 function formeDocument(affaire, ctx) {
   const store = ctx.store;
-  const trames = store.table("Trames").filter((t) => t.fields.Active !== false && t.fields.Template_contenu);
+  const f = affaire.fields;
+  // Trames proposées : actives, avec contenu, et filtrées par voie et par
+  // public de l'affaire (une trame « Les deux » ou de la bonne voie ; une
+  // trame réservée à une autre voie de procédure est exclue).
+  const publicA = publicAffaire(f);
+  const trames = store.table("Trames").filter((t) =>
+    t.fields.Active !== false && t.fields.Template_contenu &&
+    (!t.fields.Public || t.fields.Public === "Les deux" || t.fields.Public === publicA) &&
+    (!t.fields.Voie || t.fields.Voie === "Toutes" || t.fields.Voie === f.Voie_procedure));
   if (!trames.length) {
-    alerte(document.body, "Aucune trame active n'a de contenu dans ce document.");
+    alerte(document.body, "Aucune trame active ne correspond à la voie et au public de cette affaire.");
     return;
   }
   const sel = h("select", {},
     ...trames.map((t) => h("option", { value: String(t.id) }, t.fields.Nom)));
+  const actes = store.actes(affaire.id);
+  const selActe = h("select", {},
+    h("option", { value: "" }, "— aucun —"),
+    ...actes.map((a) => h("option", { value: String(a.id) },
+      (a.fields.Type || "Acte") + (a.fields.Date ? " du " + fmtDate(a.fields.Date) : ""))));
   const zoneLibres = h("div", {});
   const cadre = h("iframe", {
     title: "Aperçu du document",
     style: "width:100%;height:380px;border:1px solid var(--border);border-radius:4px;background:#fff",
   });
   const libres = {};
+  let corpsEdite = null; // null = pas de retouche manuelle du corps
+  const editeurCorps = h("textarea", {
+    rows: 8,
+    "aria-label": "Corps du document, retouchable avant figage du brouillon",
+    style: "width:100%;font:inherit;min-height:36px;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);font-family:var(--font-mono);font-size:var(--t-xs)",
+  });
 
   const rendApercu = () => {
-    const r = rendDocument(store, affaire.id, Number(sel.value), libres);
-    if (r) cadre.srcdoc = r.html;
+    const r = rendDocument(store, affaire.id, Number(sel.value), libres, corpsEdite);
+    if (r) {
+      cadre.srcdoc = r.html;
+      if (corpsEdite === null) editeurCorps.value = r.corps;
+    }
   };
   const majChampsLibres = () => {
     const trame = store.parId("Trames", Number(sel.value));
@@ -225,21 +283,34 @@ function formeDocument(affaire, ctx) {
       const inp = spec.type === "date"
         ? h("input", { type: "date", value: aujourdhui() })
         : h("textarea", { rows: 4, style: "width:100%;font:inherit;min-height:36px;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink)" });
-      inp.addEventListener("input", () => { libres[cle] = inp.value; rendApercu(); });
-      zoneLibres.append(h("div", { class: "champ" }, h("label", {}, spec.label), inp));
+      inp.addEventListener("input", () => {
+        libres[cle] = inp.value;
+        // Un champ libre alimente le corps : la retouche manuelle est
+        // recalculée (le corps redevient le rendu de la trame).
+        corpsEdite = null;
+        rendApercu();
+      });
+      zoneLibres.append(champLibelle(spec.label, inp));
     }
   };
   sel.addEventListener("change", () => {
     for (const k of Object.keys(libres)) delete libres[k];
+    corpsEdite = null;
     majChampsLibres();
+    rendApercu();
+  });
+  editeurCorps.addEventListener("input", () => {
+    corpsEdite = editeurCorps.value;
     rendApercu();
   });
   majChampsLibres();
   rendApercu();
 
   const corps = h("form", {},
-    h("div", { class: "champ" }, h("label", {}, "Trame"), sel),
+    champLibelle("Trame", sel),
     zoneLibres,
+    champLibelle("Acte appelant (facultatif)", selActe),
+    champLibelle("Corps du document — retouchable avant figage", editeurCorps),
     h("div", { class: "champ" }, h("label", {}, "Aperçu"), cadre));
   modal("Générer un document — " + (affaire.fields.Numero || ""), corps, [
     {
@@ -247,17 +318,19 @@ function formeDocument(affaire, ctx) {
       secondaire: true,
       ferme: false,
       fait: async () => {
-        const r = rendDocument(store, affaire.id, Number(sel.value), libres);
+        const r = rendDocument(store, affaire.id, Number(sel.value), libres, corpsEdite);
         if (r) telecharge((affaire.fields.Numero || "document") + " — " + r.trame.fields.Nom, r.html);
       },
     },
     {
       libelle: "Enregistrer le brouillon",
       fait: async () => {
-        const r = rendDocument(store, affaire.id, Number(sel.value), libres);
+        const r = rendDocument(store, affaire.id, Number(sel.value), libres, corpsEdite);
         if (!r) throw new Error("Trame introuvable.");
         await ctx.api.create("Documents", {
-          Affaire: affaire.id, Trame: Number(sel.value), Statut: "Brouillon",
+          Affaire: affaire.id, Trame: Number(sel.value),
+          Acte: selActe.value ? Number(selActe.value) : null,
+          Statut: "Brouillon",
           Date: aujourdhui(), Contenu: r.html,
         });
         await ctx.recharge();
@@ -280,22 +353,32 @@ function telechargeDocument(doc, affaire, ctx) {
 
 // ---- Pièces jointes (P5) ----
 
-// Liens de téléchargement d'une pièce (un fichier par cellule en pratique ;
-// la colonne Attachments peut en porter plusieurs).
+// Nom, taille et lien de téléchargement d'une pièce (un fichier par cellule
+// en pratique ; la colonne Attachments peut en porter plusieurs). Le nom et
+// la taille viennent des métadonnées du document (table des pièces jointes).
 function liensFichier(p, ctx) {
   const ids = ctx.store.idsFichier(p);
   if (!ids.length) return [h("span", { class: "muted petit" }, "—")];
-  return ids.map((id) => h("a", {
-    class: "btn btn-petit btn-secondaire",
-    href: ctx.api.urlFichier(id), target: "_blank", rel: "noopener",
-    style: "margin-right:4px;text-decoration:none",
-  }, "Télécharger"));
+  return ids.map((id) => {
+    const nom = ctx.store.nomFichier(id);
+    const taille = ctx.store.tailleFichier(id);
+    return h("span", { style: "margin-right:8px;white-space:nowrap" },
+      nom ? h("span", { class: "nom-fichier" }, nom) : null,
+      (taille !== null && taille !== undefined) ? h("span", { class: "taille-fichier" }, "(" + fmtTaille(taille) + ")") : null,
+      h("a", {
+        class: "btn btn-petit btn-secondaire",
+        href: ctx.api.urlFichier(id), target: "_blank", rel: "noopener",
+        style: "text-decoration:none",
+        "aria-label": "Télécharger " + (nom || "le fichier de la pièce"),
+      }, icone("telecharger"), "Télécharger"));
+  });
 }
 
 // Dépôt d'une pièce : le fichier part dans le document Grist (table interne
 // des pièces), puis la ligne Pieces référence son identifiant. Sans fichier,
-// la ligne est simplement inscrite au bordereau.
-function formePiece(affaire, ctx) {
+// la ligne est simplement inscrite au bordereau. fichierInitial : pièce
+// déposée par glisser-déposer sur la fiche.
+function formePiece(affaire, ctx, fichierInitial = null) {
   const inpDesignation = h("input", { type: "text", required: true, placeholder: "Ex. : PV d'audition" });
   const selNature = h("select", {},
     h("option", { value: "" }, "—"),
@@ -303,15 +386,38 @@ function formePiece(affaire, ctx) {
   const inpNumero = h("input", { type: "number", min: "1", placeholder: "Facultatif" });
   const inpDate = h("input", { type: "date", value: aujourdhui() });
   const inpFichier = h("input", { type: "file" });
-  const zoneEtat = h("p", { class: "muted petit", style: "margin:0.4rem 0 0" },
-    "Le fichier est déposé dans le document Grist : la sauvegarde du document l'embarque.");
+  const zoneEtat = h("p", { class: "muted petit", role: "status", style: "margin:0.4rem 0 0" },
+    "Le fichier est déposé dans le document Grist : la sauvegarde du document l'embarque. " +
+    "Limite : " + LIMITE_PIECE_MO + " Mo par fichier (GRIST_MAX_UPLOAD_ATTACHMENT_MB sur le serveur).");
+
+  // Pré-contrôle de la taille dès la sélection : message clair immédiat.
+  // Le fichier reste sélectionné : si l'utilisateur tente quand même l'envoi,
+  // il est refusé avec le même message (et la modale reste ouverte).
+  const preCheck = (f) => {
+    try {
+      verifieTaille(f);
+      zoneEtat.textContent = f.name + " — " + fmtTaille(f.size) + ", prêt à être déposé.";
+    } catch (e) {
+      zoneEtat.textContent = String(e);
+    }
+  };
+  inpFichier.addEventListener("change", () => {
+    const f = inpFichier.files && inpFichier.files[0];
+    if (f) preCheck(f);
+  });
+  if (fichierInitial) {
+    const dt = new DataTransfer();
+    dt.items.add(fichierInitial);
+    inpFichier.files = dt.files;
+    preCheck(fichierInitial);
+  }
 
   const corps = h("form", {},
-    h("div", { class: "champ" }, h("label", {}, "Désignation"), inpDesignation),
-    h("div", { class: "champ" }, h("label", {}, "Nature"), selNature),
-    h("div", { class: "champ" }, h("label", {}, "N° au bordereau"), inpNumero),
-    h("div", { class: "champ" }, h("label", {}, "Date de la pièce"), inpDate),
-    h("div", { class: "champ" }, h("label", {}, "Fichier"), inpFichier),
+    champLibelle("Désignation", inpDesignation),
+    champLibelle("Nature", selNature),
+    champLibelle("N° au bordereau", inpNumero),
+    champLibelle("Date de la pièce", inpDate),
+    champLibelle("Fichier", inpFichier),
     zoneEtat);
   modal("Ajouter une pièce — " + (affaire.fields.Numero || ""), corps, [{
     libelle: "Ajouter",
@@ -321,6 +427,8 @@ function formePiece(affaire, ctx) {
       const f = inpFichier.files && inpFichier.files[0];
       if (f) {
         zoneEtat.textContent = "Dépôt du fichier en cours…";
+        // Lève une erreur claire si le fichier dépasse la limite (contrôle
+        // client, ou 413 du serveur : GRIST_MAX_UPLOAD_ATTACHMENT_MB).
         fichier = await ctx.api.envoieFichier(f);
       }
       await ctx.api.create("Pieces", {
@@ -344,9 +452,9 @@ function formeActe(affaire, ctx) {
   const inpDate = h("input", { type: "date", name: "date", required: true, value: new Date().toISOString().slice(0, 10) });
   const inpObjet = h("input", { type: "text", name: "objet", placeholder: "Objet (facultatif)" });
   corps.append(
-    h("div", { class: "champ" }, h("label", {}, "Type d'acte"), selType),
-    h("div", { class: "champ" }, h("label", {}, "Date"), inpDate),
-    h("div", { class: "champ" }, h("label", {}, "Objet"), inpObjet));
+    champLibelle("Type d'acte", selType),
+    champLibelle("Date", inpDate),
+    champLibelle("Objet", inpObjet));
   modal("Enregistrer un acte — " + (affaire.fields.Numero || ""), corps, [{
     libelle: "Enregistrer",
     fait: async () => {

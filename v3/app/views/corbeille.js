@@ -7,6 +7,8 @@
 
 import { h, modal, alerte, fmtDate, aujourdhui } from "../ui.js";
 import { roleActif } from "../roles.js";
+import { icone } from "../icons.js";
+import { fmtTaille } from "../api.js";
 
 export function renderCorbeille(cont, ctx) {
   const { store } = ctx;
@@ -23,7 +25,7 @@ export function renderCorbeille(cont, ctx) {
         class: "btn btn-danger", id: "btn-vider",
         disabled: !pieces.length || null,
         onclick: () => vider(store, ctx),
-      }, "Vider la corbeille"))));
+      }, icone("corbeille"), "Vider la corbeille"))));
 
   if (!role.ecriture) {
     cont.append(h("p", { class: "vide" }, "La corbeille est réservée au secrétaire."));
@@ -52,13 +54,14 @@ export function renderCorbeille(cont, ctx) {
       h("td", {},
         h("button", {
           class: "btn btn-petit btn-secondaire",
+          "aria-label": "Restaurer la pièce « " + (p.fields.Designation || "") + " » dans le dossier",
           onclick: async () => {
             try {
               await ctx.api.update("Pieces", p.id, { En_corbeille: false, Date_corbeille: null });
               await ctx.recharge();
             } catch (e) { alerte(document.body, String(e)); }
           },
-        }, "Restaurer")))))));
+        }, icone("restaurer"), "Restaurer")))))));
 
   cont.append(h("p", { class: "muted petit", style: "margin-top:0.8rem" },
     "Vider la corbeille supprime définitivement les fichiers de toutes les pièces ",
@@ -69,11 +72,19 @@ export function renderCorbeille(cont, ctx) {
 function liensFichier(p, ctx) {
   const ids = ctx.store.idsFichier(p);
   if (!ids.length) return [h("span", { class: "muted petit" }, "—")];
-  return ids.map((id) => h("a", {
-    class: "btn btn-petit btn-secondaire",
-    href: ctx.api.urlFichier(id), target: "_blank", rel: "noopener",
-    style: "margin-right:4px;text-decoration:none",
-  }, "Télécharger"));
+  return ids.map((id) => {
+    const nom = ctx.store.nomFichier(id);
+    const taille = ctx.store.tailleFichier(id);
+    return h("span", { style: "margin-right:8px;white-space:nowrap" },
+      nom ? h("span", { class: "nom-fichier" }, nom) : null,
+      (taille !== null && taille !== undefined) ? h("span", { class: "taille-fichier" }, "(" + fmtTaille(taille) + ")") : null,
+      h("a", {
+        class: "btn btn-petit btn-secondaire",
+        href: ctx.api.urlFichier(id), target: "_blank", rel: "noopener",
+        style: "text-decoration:none",
+        "aria-label": "Télécharger " + (nom || "le fichier de la pièce"),
+      }, icone("telecharger"), "Télécharger"));
+  });
 }
 
 // Vidage définitif : déréférencer chaque fichier (la ligne devient une
