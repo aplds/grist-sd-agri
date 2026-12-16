@@ -8,9 +8,11 @@ export function renderArchives(cont, ctx) {
   const archivees = store
     .affaires()
     .filter((a) => a.fields.Archivee && ctx.sectionsVisibles.some((s) => s.id === a.fields.Section));
-  cont.append(h("h1", { style: "margin-bottom:0.4rem" }, "Archives"));
-  cont.append(h("p", { class: "muted", style: "margin-bottom:0.8rem" },
-    "Une affaire bascule ici d'elle-même à la fin du délai d'appel, ou à l'enregistrement de l'acte de clôture."));
+  cont.append(h("div", { class: "page-head" },
+    h("div", {},
+      h("h1", {}, "Archives"),
+      h("p", { class: "muted" },
+        "Une affaire bascule ici d'elle-même à la fin du délai d'appel, ou à l'enregistrement de l'acte de clôture."))));
   if (!archivees.length) {
     cont.append(h("p", { class: "vide" }, "Aucune affaire archivée."));
     return;

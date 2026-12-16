@@ -9,7 +9,10 @@ import { ROLES_PARTICIPATION } from "../../schema.js";
 export function renderSeances(cont, ctx) {
   const { store } = ctx;
   const seances = store.seances().filter((s) => ctx.sectionsVisibles.some((x) => x.id === s.fields.Section));
-  cont.append(h("h1", { style: "margin-bottom:0.7rem" }, "Séances"));
+  cont.append(h("div", { class: "page-head" },
+    h("div", {},
+      h("h1", {}, "Séances"),
+      h("p", { class: "muted" }, "Préparation et tenue : compositions, quorum, convocations, participations."))));
   if (!seances.length) {
     cont.append(h("p", { class: "vide" }, "Aucune séance enregistrée."));
     return;
@@ -39,11 +42,13 @@ export function renderSeance(cont, ctx) {
   const role = roleActif();
   const affairesIds = (Array.isArray(seance.fields.Affaires) ? seance.fields.Affaires : []).filter((v) => typeof v === "number");
 
-  cont.append(h("h1", {}, "Séance du " + fmtDate(seance.fields.Date)));
-  cont.append(h("p", { class: "muted", style: "margin-bottom:0.8rem" },
-    (seance.fields.Type || "—") + " — " + store.structureSection(seance.fields.Section) +
-    (seance.fields.Heure ? ", " + seance.fields.Heure : "") +
-    (seance.fields.Lieu ? ", " + seance.fields.Lieu : "")));
+  cont.append(h("div", { class: "page-head" },
+    h("div", {},
+      h("h1", {}, "Séance du " + fmtDate(seance.fields.Date)),
+      h("p", { class: "muted" },
+        (seance.fields.Type || "—") + " — " + store.structureSection(seance.fields.Section) +
+        (seance.fields.Heure ? ", " + seance.fields.Heure : "") +
+        (seance.fields.Lieu ? ", " + seance.fields.Lieu : "")))));
 
   if (!affairesIds.length) {
     cont.append(h("p", { class: "vide" }, "Séance sans affaire (vie de la section : installation, élections)."));
