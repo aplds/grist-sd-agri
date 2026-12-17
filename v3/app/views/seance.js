@@ -3,7 +3,7 @@
 // convocations — puis la tenue (participations, présence).
 
 import { h, fmtDate, modal, champLibelle } from "../ui.js";
-import { roleActif } from "../roles.js";
+import { roleActif, moiId } from "../roles.js";
 import { icone } from "../icons.js";
 import { ROLES_PARTICIPATION } from "../../schema.js";
 
@@ -47,6 +47,8 @@ export function renderSeance(cont, ctx) {
   const role = roleActif();
   const affairesIds = (Array.isArray(seance.fields.Affaires) ? seance.fields.Affaires : []).filter((v) => typeof v === "number");
 
+  cont.append(h("a", { class: "btn-retour", href: "#/seances", "aria-label": "Revenir à la liste des séances" },
+    icone("retour"), "Séances"));
   cont.append(h("div", { class: "page-head" },
     h("div", {},
       h("h1", {}, "Séance du " + fmtDate(seance.fields.Date)),
@@ -111,6 +113,10 @@ function formeParticipation(seance, affaireId, ctx) {
     h("option", { value: "" }, "— choisir —"),
     ...membres.map((m) => h("option", { value: String(m.id) },
       (m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || ""))));
+  // Le profil déclaré dans Paramètres pré-sélectionne « moi » : en
+  // production, le compte Grist déterminera l’identité, sans choisir.
+  const moi = store.parId("Membres", moiId());
+  if (moi && membres.some((m) => m.id === moi.id)) selM.value = String(moi.id);
   const selR = h("select", { name: "role" },
     ...ROLES_PARTICIPATION.map((r) => h("option", { value: r }, r)));
   const chkP = h("input", { type: "checkbox", name: "present" });

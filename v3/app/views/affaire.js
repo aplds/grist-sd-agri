@@ -3,12 +3,11 @@
 // l'état ; le président ne voit que les documents finalisés).
 
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
-import { roleActif } from "../roles.js";
+import { roleActif, moiId } from "../roles.js";
 import { icone } from "../icons.js";
 import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE } from "../../schema.js";
 import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge } from "../generation.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
-import { litConfig, ecritConfig, configUtilisable, appelIA, messagesIA, testConnexion, URL_DEFAUT } from "../ia.js";
 
 export function renderAffaire(cont, ctx) {
   const { store } = ctx;
@@ -20,6 +19,9 @@ export function renderAffaire(cont, ctx) {
   const f = affaire.fields;
   const role = roleActif();
 
+  cont.append(
+    h("a", { class: "btn-retour", href: "#/accueil", "aria-label": "Revenir à la liste des affaires" },
+      icone("retour"), "Affaires"));
   cont.append(entete(affaire, ctx));
 
   const grille = h("div", { class: "grille-fiche" });
@@ -44,8 +46,6 @@ export function renderAffaire(cont, ctx) {
         h("td", {}, fmtDate(d.fields.Fin_delai_appel)))))));
   }
 
-  if (role.messages) colonneGauche.append(discussion(affaire, ctx));
-  if (role.ia) colonneGauche.append(assistantIA(affaire, ctx));
 
   if (role.documents === true) {
     colonneDroite.append(h("h3", { class: "titre-bloc" }, "Pièces du dossier"));
@@ -127,6 +127,8 @@ export function renderAffaire(cont, ctx) {
   grille.append(colonneGauche, colonneDroite);
   cont.append(grille);
 
+  if (role.messages) cont.append(panneauDiscussion(affaire, ctx));
+
   if (role.ecriture) {
     cont.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem" },
       h("button", { class: "btn", onclick: () => formeActe(affaire, ctx) }, icone("doc"), "Enregistrer un acte"),
@@ -168,35 +170,57 @@ function entete(affaire, ctx) {
       h("strong", {}, f.Prochaine_action && f.Prochaine_action !== "—" ? f.Prochaine_action : "voie parcourue — affaire à clôturer")));
 }
 
-// ---- Discussion du dossier (messagerie interne) ----
+// ---- Discussion du dossier : panneau latéral repliable, façon messagerie ----
 
-// Fil de discussion réservé au secrétariat et à la présidence de section
-// (rôles), dans le périmètre du dossier. L'auteur est inscrit par le
-// document Grist à l'écriture (compte réel via formule déclenchée) ;
-// en accès anonyme il reste vide et l'interface affiche « — ».
-function discussion(affaire, ctx) {
-  const bloc = h("div", {});
-  bloc.append(h("h3", { class: "titre-bloc" }, "Discussion du dossier"));
+// Bande à droite de la fiche : le fil du dossier s'y déroule en bulles, la
+// saisie reste en bas, le panneau se replie sur son onglet vertical.
+// Réservé au secrétariat et à la présidence de section (rôles), dans le
+// périmètre du dossier. L'auteur est inscrit par le document Grist à
+// l'écriture (compte réel via formule déclenchée) ; en accès anonyme il
+// reste vide et l'interface affiche « — ». En démo, le rôle actif signe
+// (api.js) et le profil déclaré dans Paramètres distingue « moi ».
+const CLE_DISC = "sd-disc-ouvert";
+
+function nomMembre(m) {
+  return ((m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || "")).trim();
+}
+
+function panneauDiscussion(affaire, ctx) {
+  const role = roleActif();
   const messages = ctx.store.messages(affaire.id);
+  const ouvert = localStorage.getItem(CLE_DISC) !== "0";
+  document.body.classList.toggle("disc-ouverte", ouvert);
+
+  // Le panneau commence sous le bandeau (sticky, hauteur variable).
+  const bandeau = document.querySelector(".bandeau");
+  const haut = bandeau ? Math.round(bandeau.getBoundingClientRect().bottom) : 0;
+
+  // « Moi » : le profil déclaré dans Paramètres, sinon le rôle actif
+  // (c'est lui qui signe en démo) — les bulles s'en distinguent.
+  const moi = ctx.store.parId("Membres", moiId());
+  const nomMoi = moi ? nomMembre(moi) : role.libelle;
+
+  const fil = h("div", { class: "disc-fil", role: "log", "aria-label": "Messages du dossier" });
   if (!messages.length) {
-    bloc.append(h("p", { class: "vide" }, "Aucun message pour l'instant."));
+    fil.append(h("p", { class: "vide disc-vide" }, "Aucun message pour l'instant."));
   } else {
     for (const m of messages) {
-      bloc.append(h("div", { class: "message" },
-        h("div", { class: "message-tete" },
+      fil.append(h("div", {
+        class: "disc-bulle" + (m.fields.Auteur && m.fields.Auteur === nomMoi ? " disc-mien" : ""),
+      },
+        h("div", { class: "disc-tete" },
           h("strong", {}, m.fields.Auteur || "—"),
           h("span", { class: "muted petit" }, fmtDateHeure(m.fields.Date))),
-        h("div", { class: "message-texte" }, m.fields.Texte || "")));
+        h("div", { class: "disc-texte" }, m.fields.Texte || "")));
     }
   }
+
   const zone = h("textarea", {
-    rows: 2,
-    placeholder: "Écrire au dossier…",
+    rows: 2, placeholder: "Écrire au dossier…",
     "aria-label": "Écrire un message au dossier",
-    style: "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.6rem;resize:vertical",
   });
   const envoi = h("button", {
-    class: "btn btn-petit", style: "margin-top:0.4rem",
+    class: "btn btn-petit",
     onclick: async () => {
       const texte = zone.value.trim();
       if (!texte) return;
@@ -210,12 +234,36 @@ function discussion(affaire, ctx) {
       }
     },
   }, icone("message"), "Envoyer");
-  bloc.append(zone, envoi,
-    h("p", { class: "muted petit", style: "margin:0.5rem 0 0" },
-      "Discussion visible par le secrétariat et la présidence de la section, dans le périmètre du dossier."));
-  return bloc;
-}
 
+  const aside = h("aside", {
+    class: "discussion" + (ouvert ? "" : " ferme"),
+    "aria-label": "Discussion du dossier",
+    style: "top:" + haut + "px",
+  });
+  const bascule = h("button", {
+    class: "disc-bascule",
+    "aria-expanded": ouvert ? "true" : "false",
+    "aria-controls": "disc-corps",
+    onclick: () => {
+      const ferme = aside.classList.toggle("ferme");
+      localStorage.setItem(CLE_DISC, ferme ? "0" : "1");
+      bascule.setAttribute("aria-expanded", ferme ? "false" : "true");
+      document.body.classList.toggle("disc-ouverte", !ferme);
+    },
+  },
+    icone("message"),
+    h("span", { class: "disc-bascule-texte" }, "Discussion du dossier"),
+    messages.length ? h("span", { class: "disc-compte" }, String(messages.length)) : null);
+
+  aside.append(bascule,
+    h("div", { class: "disc-corps", id: "disc-corps" },
+      h("p", { class: "disc-note muted petit" },
+        "Secrétariat et présidence de section, dans le périmètre du dossier."),
+      fil,
+      h("div", { class: "disc-composeur" }, zone, envoi)));
+  requestAnimationFrame(() => { fil.scrollTop = fil.scrollHeight; });
+  return aside;
+}
 function rangeeActe(a, ctx) {
   const f = a.fields;
   const role = roleActif();
@@ -469,106 +517,3 @@ function formeActe(affaire, ctx) {
   }]);
 }
 
-// ---- Assistant IA (moteur : ../ia.js ; configuration : GristHidden_IA) ----
-
-const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
-
-function boutonConfigurerIA(ctx) {
-  return h("button", { class: "btn btn-secondaire btn-petit", onclick: () => ouvreModaleConfigIA(ctx) },
-    icone("ia"), "Configurer l'assistant");
-}
-
-// Bloc de la fiche : question libre sur l'affaire, réponse du modèle.
-// Visible pour le secrétariat, l'administration et la présidence (rôles) ;
-// la configuration (clé comprise) pour le secrétariat et l'administration.
-function assistantIA(affaire, ctx) {
-  const bloc = h("div", {});
-  bloc.append(h("h3", { class: "titre-bloc" }, "Assistant IA"));
-  const etat = h("p", { class: "muted petit", style: "margin:0 0 0.4rem" }, "Lecture de la configuration…");
-  bloc.append(etat);
-  litConfig(ctx.api).then((cfg) => {
-    etat.remove();
-    if (!configUtilisable(cfg)) {
-      bloc.append(h("p", { class: "muted petit", style: "margin:0 0 0.4rem" },
-        "Assistant non configuré : renseignez une clé API puis activez l'assistant."));
-      if (roleActif().iaConfig) bloc.append(boutonConfigurerIA(ctx));
-      else bloc.append(h("p", { class: "muted petit", style: "margin:0" },
-        "Le secrétariat ou l'administration peut le configurer."));
-      return;
-    }
-    bloc.append(h("p", { class: "muted petit", style: "margin:0 0 0.4rem" }, "Modèle : " + cfg.modele));
-    if (roleActif().iaConfig) bloc.append(boutonConfigurerIA(ctx));
-    const zone = h("textarea", {
-      rows: 3, placeholder: "Poser une question sur cette affaire…",
-      "aria-label": "Question à l'assistant IA",
-      style: STYLE_CHAMP_IA + ";resize:vertical;margin-top:0.6rem",
-    });
-    const reponse = h("div", { class: "ia-reponse", role: "status", "aria-live": "polite" });
-    const btn = h("button", { class: "btn btn-petit", style: "margin-top:0.4rem", onclick: async () => {
-      const question = zone.value.trim();
-      if (!question) { zone.focus(); return; }
-      btn.disabled = true;
-      reponse.replaceChildren();
-      reponse.append(h("p", { class: "muted petit", style: "margin:0" }, "Interrogation du modèle…"));
-      try {
-        const texte = await appelIA(cfg, messagesIA(cfg, affaire, ctx, question));
-        reponse.replaceChildren();
-        reponse.append(texte);
-      } catch (e) {
-        reponse.replaceChildren();
-        reponse.append(h("p", { class: "muted petit", style: "margin:0" }, String(e.message || e)));
-      } finally {
-        btn.disabled = false;
-      }
-    } }, icone("ia"), "Demander");
-    bloc.append(zone, btn, reponse,
-      h("p", { class: "muted petit", style: "margin:0.4rem 0 0" },
-        "Réponse générée par IA, à relire et vérifier : elle ne remplace pas l'analyse juridique. " +
-        "Le contexte de l'affaire est envoyé à l'API configurée."));
-  }).catch((e) => {
-    etat.remove();
-    bloc.append(h("p", { class: "muted petit" }, "Configuration illisible : " + String(e.message || e)));
-  });
-  return bloc;
-}
-
-// Modale de configuration : URL, modèle, clé, instructions, drapeau actif.
-// Enregistrer écrit la ligne unique de GristHidden_IA : la configuration
-// persiste dans le document et sert tous ses utilisateurs.
-function ouvreModaleConfigIA(ctx) {
-  litConfig(ctx.api).then((cfg) => {
-    const c = cfg || { url: URL_DEFAUT, modele: "", cle: "", instructions: "", actif: false };
-    const inUrl = h("input", { type: "text", value: c.url, style: STYLE_CHAMP_IA });
-    const inModele = h("input", { type: "text", value: c.modele, placeholder: "ex. openweight-small", style: STYLE_CHAMP_IA });
-    const inCle = h("input", { type: "password", value: c.cle, placeholder: "sk-…", autocomplete: "off", style: STYLE_CHAMP_IA });
-    const inInstr = h("textarea", { rows: 3, value: c.instructions, style: STYLE_CHAMP_IA + ";resize:vertical" });
-    const inActif = h("input", { type: "checkbox" });
-    inActif.checked = !!c.actif;
-    const corps = h("div", {},
-      champLibelle("URL de base de l'API (compatible OpenAI)", inUrl),
-      champLibelle("Modèle", inModele),
-      champLibelle("Clé API (Bearer)", inCle),
-      champLibelle("Instructions système (facultatif)", inInstr),
-      champLibelle("Assistant activé", inActif),
-      h("p", { class: "muted petit", style: "margin-top:0.6rem" },
-        "La clé est enregistrée dans le document (table masquée de l'interface Grist) : " +
-        "elle persiste avec lui et sert tous ses utilisateurs. Préférez une clé à quota limité."));
-    const litChamps = () => ({
-      url: inUrl.value.trim(),
-      modele: inModele.value.trim(),
-      cle: inCle.value.trim(),
-      instructions: inInstr.value.trim(),
-      actif: inActif.checked,
-    });
-    modal("Assistant IA — configuration", corps, [
-      { libelle: "Tester la connexion", secondaire: true, ferme: false, fait: async () => {
-          const rep = await testConnexion(litChamps());
-          annonce("Connexion réussie : " + String(rep).slice(0, 120));
-        } },
-      { libelle: "Enregistrer", fait: async () => {
-          await ecritConfig(ctx.api, litChamps());
-          await ctx.recharge();
-        } },
-    ]);
-  }).catch((e) => alerte(document.body, String(e.message || e)));
-}

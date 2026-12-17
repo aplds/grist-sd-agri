@@ -369,3 +369,35 @@
   margin-top: 0.5rem;
   white-space: pre-wrap;
 }
+
+/* ---- Retour en arrière (fiche affaire, séance) ---- */
+.btn-retour { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: var(--t-sm); }
+.btn-retour:hover { color: var(--brand); text-decoration: underline; }
+.btn-retour svg { flex: none; }
+
+/* ---- Discussion du dossier : panneau latéral façon messagerie ---- */
+.discussion { position: fixed; right: 0; bottom: 0; z-index: 40; width: min(360px, 92vw); display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--border); box-shadow: var(--ombre-vive); }
+.disc-bascule { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: none; border-bottom: 1px solid var(--border); background: var(--brand-soft); color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.disc-bascule:hover { background: var(--bg-contrast); }
+.disc-compte { margin-left: auto; background: var(--brand); color: #fff; border-radius: 999px; min-width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-xs); padding: 0 6px; }
+.disc-corps { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.disc-note { margin: 0; padding: 8px 14px 0; }
+.disc-fil { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.disc-vide { margin: 0; }
+.disc-bulle { max-width: 86%; padding: 8px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-alt); align-self: flex-start; }
+.disc-mien { align-self: flex-end; background: var(--brand-soft); border-color: transparent; }
+.disc-tete { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+.disc-texte { margin-top: 0.15rem; white-space: pre-wrap; }
+.disc-composeur { padding: 10px 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: flex-end; }
+.disc-composeur textarea { flex: 1; font: inherit; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); color: var(--ink); resize: vertical; }
+
+/* Panneau replié : il ne reste que l’onglet vertical. */
+.discussion.ferme { width: auto; }
+.discussion.ferme .disc-corps { display: none; }
+.discussion.ferme .disc-bascule { writing-mode: vertical-rl; transform: rotate(180deg); padding: 14px 8px; border-bottom: none; border-radius: var(--radius) 0 0 var(--radius); box-shadow: var(--ombre-vive); }
+.discussion.ferme .disc-compte { margin-left: 0; margin-top: 8px; }
+
+/* Écran large : le panneau ouvert pousse le contenu au lieu de le couvrir. */
+@media (min-width: 1280px) {
+  body.disc-ouverte .contenu { margin-right: min(360px, 24vw); }
+}

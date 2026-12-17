@@ -23,16 +23,21 @@ séances, décisions, documents et pièces, dans un document Grist.
 - **Pièces jointes** : dépôt de fichiers dans le document (bouton ou
   glisser-déposer), nom et taille affichés, téléchargement, limite d'upload
   configurable, corbeille avec restauration, vidage définitif volontaire.
-- **Discussion du dossier** : messagerie interne au fil de chaque affaire,
-  entre le secrétariat et la présidence de section.
+- **Discussion du dossier** : messagerie interne du dossier, en panneau
+  latéral repliable sur la fiche de l'affaire, entre le secrétariat et la
+  présidence de section.
 - **Textes applicables** : le droit de la discipline (code rural et code
   de l'éducation rendu applicable par renvoi), présenté par thème avec
   notes d'adaptation et recherche plein texte.
+- **Paramètres** : réglages du document réservés à ses propriétaires —
+  le profil (« qui suis-je », qui pré-sélectionne les formulaires) et
+  l'Assistant IA.
 - **Assistant IA (optionnel)** : une question sur l'affaire, une réponse
   du modèle pour aider à préparer les actes. Branché sur toute API
   compatible OpenAI (Albert par défaut) ; la configuration et la clé sont
   enregistrées dans le document et servent tous ses utilisateurs, et le
-  contexte de l'affaire est envoyé à l'API configurée.
+  contexte de l'affaire est envoyé à l'API configurée. L'assistant vit
+  dans l'onglet **Paramètres**, réservé aux propriétaires du document.
 - **Archives** par année, **rôles** : secrétaire, directeur, agent,
   président.
 

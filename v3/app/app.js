@@ -18,6 +18,7 @@ import { renderSeances, renderSeance } from "./views/seance.js";
 import { renderArchives } from "./views/archives.js";
 import { renderCorbeille } from "./views/corbeille.js";
 import { renderTextes } from "./views/textes.js";
+import { renderParametres } from "./views/parametres.js";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 const POLL_MS = 20000;
@@ -103,7 +104,8 @@ function construisCoquille(racine) {
       onglet("#/seances", "Séances", "seances", "seances"),
       onglet("#/archives", "Archives", "archives", "archives"),
       onglet("#/corbeille", "Corbeille", "corbeille", "corbeille"),
-      onglet("#/textes", "Textes", "textes", "textes")),
+      onglet("#/textes", "Textes", "textes", "textes"),
+      onglet("#/parametres", "Paramètres", "parametres", "parametres")),
     h("main", { id: "contenu", class: "contenu" }),
     h("footer", { class: "pied" },
       h("span", {}, "grist-sd-agri v3"),
@@ -165,6 +167,7 @@ function rend() {
   const hash = location.hash || "#/accueil";
   const [route, param] = hash.replace(/^#\//, "").split("/");
   cont.replaceChildren();
+  document.body.classList.remove("disc-ouverte");
   ctx.params = { id: param ? Number(param) : null };
   if (route === "affaire" && param) renderAffaire(cont, ctx);
   else if (route === "seance" && param) renderSeance(cont, ctx);
@@ -172,9 +175,10 @@ function rend() {
   else if (route === "archives") renderArchives(cont, ctx);
   else if (route === "corbeille") renderCorbeille(cont, ctx);
   else if (route === "textes") renderTextes(cont, ctx);
+  else if (route === "parametres" && roleActif().parametres) renderParametres(cont, ctx);
   else renderAccueil(cont, ctx);
   majOnglets(route === "affaire" ? "accueil" : route || "accueil");
-  const noms = { accueil: "Affaires", seances: "Séances", archives: "Archives", corbeille: "Corbeille", textes: "Textes" };
+  const noms = { accueil: "Affaires", seances: "Séances", archives: "Archives", corbeille: "Corbeille", textes: "Textes", parametres: "Paramètres" };
   const libelleVue = route === "affaire" ? "Fiche de l'affaire"
     : route === "seance" ? "Détail de la séance"
     : noms[route] || "Affaires";
@@ -191,6 +195,7 @@ function majOnglets(cle) {
     o.setAttribute("aria-selected", actif ? "true" : "false");
     o.tabIndex = actif ? 0 : -1;
     if (o.dataset.vue === "corbeille") o.style.display = corbeilleAutorisee ? "" : "none";
+    if (o.dataset.vue === "parametres") o.style.display = roleActif().parametres ? "" : "none";
   }
 }
 
