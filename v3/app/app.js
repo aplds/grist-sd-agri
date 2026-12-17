@@ -37,6 +37,9 @@ async function main() {
   const racine = document.getElementById("app");
 
   if (DEMO) {
+    // Mode maquette : l'assistant IA répond sans réseau (voir ia.js),
+    // pour montrer la conversation sans clé API.
+    window.__SD_DEMO = true;
     const { demo } = await import("./demo/fixture.js");
     api = new ApiDemo(demo());
   } else {

@@ -35,7 +35,7 @@ export function demo() {
       Dirigeant: "Mme la directrice générale", Qualite_dirigeant: "Directrice générale",
     } }],
     Secretaires: [{ id: 1, fields: { Prenom: "Sylvie", NOM: "BERTRAND", Fonction: "Secrétaire de section" } }],
-    GristHidden_IA: [{ id: 1, fields: { Url: "https://albert.api.etalab.gouv.fr/v1", Modele: "openweight-small", Cle: "", Instructions: "", Actif: false } }],
+    GristHidden_IA: [{ id: 1, fields: { Url: "https://albert.api.etalab.gouv.fr/v1", Modele: "openweight-small", Cle: "demo", Instructions: "", Actif: true } }],
     Sections: [
       { id: 1, fields: { Structure: "Section disciplinaire des usagers", Type: "Usagers", Portee: "Établissement", Acronyme: "SDU", Active: true, Secretaires: ["L", 1], President: 1, Email: "section.disciplinaire@valmont.fr", Adresse_secreteriat: "1 place de l'Institut" } },
       { id: 2, fields: { Structure: "Section disciplinaire des enseignants-chercheurs", Type: "Enseignants-chercheurs", Portee: "Établissement", Acronyme: "SDEC", Active: true, President: 6 } },

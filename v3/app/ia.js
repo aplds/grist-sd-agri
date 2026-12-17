@@ -55,6 +55,16 @@ export function configUtilisable(cfg) {
 // ---- Appel à l'API (compatible OpenAI, sans streaming) ----
 
 export async function appelIA(cfg, messages, opts = {}) {
+  // Mode maquette : pas de réseau, une réponse de démonstration qui
+  // reprend la question posée — la conversation reste montrable.
+  if (typeof window !== "undefined" && window.__SD_DEMO) {
+    await new Promise((r) => setTimeout(r, 700));
+    const derniere = messages[messages.length - 1];
+    const question = String((derniere && derniere.content) || "").trim();
+    return "Réponse de démonstration : aucune clé API n'est appelée. " +
+      "Sur un document réel, l'assistant lirait le contexte de l'affaire et répondrait à : « " +
+      question.slice(0, 200) + " »";
+  }
   let base = String((cfg && cfg.url) || "").trim();
   while (base.endsWith("/")) base = base.slice(0, -1);
   if (!base) throw new Error("URL de l'API IA non renseignée.");
