@@ -97,17 +97,25 @@ export function renderDocument(cont, ctx) {
   let retouche = false;
   let trameChoisie = trameInitiale;
 
-  // En-tête d'établissement : le logo (accompagné du nom) quand la colonne
-  // Logo en fournit un ; la feuille de style de la trame suffit sinon.
+  // En-tête d'établissement, réglé dans Paramètres (colonne
+  // Entete_documents) : « Marianne et logo » (défaut), « Logo seul » ou
+  // « Texte seul ». La feuille de style de la trame suffit sans réglage.
   const appliquePage = (html) => {
     page.innerHTML = html;
-    if (etab.Logo && !page.querySelector("img")) {
-      const entete = document.createElement("div");
-      entete.className = "doc-entete";
-      entete.innerHTML = '<img src="' + echap(etab.Logo) + '" alt="" />' +
+    if (page.querySelector("img") || page.querySelector(".doc-entete")) return;
+    const mode = String(etab.Entete_documents || "Marianne et logo");
+    const entete = document.createElement("div");
+    entete.className = "doc-entete";
+    if (mode === "Marianne et logo") {
+      entete.innerHTML = '<div class="doc-marianne">République française</div>' +
+        (etab.Logo ? '<img src="' + echap(etab.Logo) + '" alt="" />' : "") +
         (etab.Denomination ? '<div><strong>' + echap(etab.Denomination) + '</strong></div>' : "");
-      page.prepend(entete);
+    } else if (mode === "Logo seul" && etab.Logo) {
+      entete.innerHTML = '<img src="' + echap(etab.Logo) + '" alt="" />';
+    } else if (mode === "Texte seul" && etab.Denomination) {
+      entete.innerHTML = '<div><strong>' + echap(etab.Denomination) + '</strong></div>';
     }
+    if (entete.innerHTML) page.prepend(entete);
   };
 
   const rendPage = () => {

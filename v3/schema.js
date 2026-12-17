@@ -89,6 +89,7 @@ export const NATURES_PIECE = [
   "Autre",
 ];
 export const SOURCES_PIECE = ["Dirigeant", "Poursuivi", "Victime", "Tiers", "Secrétariat"];
+export const ENTETES_DOCUMENT = ["Marianne et logo", "Logo seul", "Texte seul"];
 export const TYPES_SEANCE = [
   "Installation (section)",
   "Examen (usagers)",
@@ -194,6 +195,7 @@ export const TABLES = [
       col("Email", "Courriel", { type: "Text" }),
       col("Site_web", "Site web", { type: "Text" }),
       col("Logo", "Logo (chemin ou URL)", { type: "Text" }),
+      col("Entete_documents", "En-tête des documents", { type: "Choice", widgetOptions: choice(ENTETES_DOCUMENT) }),
       col("Dirigeant", "Dirigeant (nom)", { type: "Text" }),
       col("Qualite_dirigeant", "Qualité du dirigeant", { type: "Text" }),
     ],

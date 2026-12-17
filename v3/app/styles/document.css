@@ -68,6 +68,15 @@
   margin: 0 0 22px;
 }
 .doc-entete img { height: 2.2cm; width: auto; }
+.doc-marianne {
+  font-size: 11pt;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border-left: 4px solid #000;
+  padding-left: 10px;
+  align-self: center;
+}
 
 @media (max-width: 1000px) {
   .doc-editeur { grid-template-columns: 1fr; }
