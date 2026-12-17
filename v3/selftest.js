@@ -9,6 +9,7 @@
 // effacement — puis tente de nettoyer.
 
 import { META, PARTIES } from "./app/textes/discipline.js";
+import { litConfig, ecritConfig, appelIA, URL_DEFAUT } from "./app/ia.js";
 import { modal, h, annonce, champLibelle } from "./app/ui.js";
 import { icone, NOMS_ICONES } from "./app/icons.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "./app/api.js";
@@ -337,6 +338,58 @@ export async function selfTest(api) {
     check("Textes — date de mise à jour renseignée", typeof META.maj === "string" && META.maj.length === 10 && META.maj.charAt(4) === "-" && META.maj.charAt(7) === "-", "AAAA-MM-JJ", META.maj || "absent");
 
     // Configuration déclarative : les trois voies et l'inventaire complet.
+    // ---------- assistant IA (v3-ia : moteur et configuration) ----------
+    // La configuration vit dans GristHidden_IA : persistante avec le
+    // document, partagée à ses utilisateurs, masquée des listes Grist.
+    // Adaptateur REST : ia.js parle avec l'API du widget (list/update/create),
+    // la recette fullrun n'expose que get/post/patch. Le pont :
+    const apiIA = {
+      list: async (table) => (await api.get('/tables/' + table + '/records')).records,
+      update: async (table, id, champs) => api.patch('/tables/' + table + '/records', { records: [{ id, fields: champs }] }),
+      create: async (table, champs) => api.post('/tables/' + table + '/records', { records: [{ fields: champs }] }),
+    };
+    const colsIA = (await api.get("/tables/GristHidden_IA/columns")).columns;
+    check("IA — table GristHidden_IA (5 colonnes)", colsIA.length === 5, 5, colsIA.length);
+    const cfgIA = await litConfig(apiIA);
+    check("IA — ligne de configuration présente", !!cfgIA, "une ligne", cfgIA ? "ok" : "absente");
+    await ecritConfig(apiIA, { url: URL_DEFAUT, modele: "modele-test", cle: "cle-test", instructions: "instructions test", actif: true });
+    const cfgRelu = await litConfig(apiIA);
+    check("IA — configuration relue après écriture",
+      cfgRelu && cfgRelu.modele === "modele-test" && cfgRelu.cle === "cle-test" && cfgRelu.actif === true,
+      "valeurs relues", JSON.stringify(cfgRelu));
+    // Appel : fetch intercepté pour vérifier la forme exacte de la requête
+    // (URL jointe, clé en Bearer et nulle part ailleurs, modèle, messages).
+    const fetchVrai = globalThis.fetch;
+    let captee = null;
+    globalThis.fetch = async (url, opts) => {
+      captee = { url: String(url), opts };
+      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "réponse du modèle" } }] }) };
+    };
+    try {
+      const repIA = await appelIA(cfgRelu, [{ role: "user", content: "question" }]);
+      check("IA — appel : URL de base + chat/completions",
+        captee && captee.url === URL_DEFAUT + "/chat/completions",
+        URL_DEFAUT + "/chat/completions", captee && captee.url);
+      check("IA — appel : clé en Bearer, jamais dans le corps",
+        captee && captee.opts.headers.Authorization === "Bearer cle-test"
+          && !String(captee.opts.body).includes("cle-test"),
+        "Authorization seule", captee && captee.opts.headers.Authorization);
+      const corpsIA = captee ? JSON.parse(captee.opts.body) : null;
+      check("IA — appel : modèle et messages transmis",
+        corpsIA && corpsIA.model === "modele-test" && corpsIA.messages.length === 1,
+        "modele-test, 1 message", captee && captee.opts.body);
+      check("IA — appel : réponse extraite", repIA === "réponse du modèle",
+        "réponse du modèle", repIA);
+    } finally {
+      globalThis.fetch = fetchVrai;
+    }
+    let erreurIA = null;
+    try {
+      await appelIA({ url: "http://127.0.0.1:1/v1", modele: "m", cle: "k" }, [{ role: "user", content: "x" }], { delaiMs: 5000 });
+    } catch (e) { erreurIA = String(e.message || e); }
+    check("IA — API injoignable : message clair (URL, CORS)",
+      erreurIA && erreurIA.includes("injoignable"), "message « injoignable »", erreurIA);
+
     const etapes = (await api.get("/tables/Etapes/records")).records;
     check("Configuration — étapes des trois voies (11 + 8 + 11)", etapes.length === 30, 30, etapes.length);
     const docsActes = (await api.get("/tables/Documents_actes/records")).records;
