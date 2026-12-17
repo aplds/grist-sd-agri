@@ -544,3 +544,19 @@ body.disc-presente .contenu { padding-right: 52px; }
 .ia-fil { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin: 0.6rem 0; }
 .ia-bulle { padding: 8px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-alt); white-space: pre-wrap; }
 .ia-bulle.ia-question { background: var(--brand-soft); border-color: var(--brand); align-self: flex-end; max-width: 86%; }
+
+/* ---- Dossier unifié (lot 3C) : bascule liste/grille et vignettes ---- */
+.dossier-barre { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 4px; }
+.dossier-bascule { display: inline-flex; gap: 4px; }
+.dossier-bascule .btn.actif { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
+.btn-doc { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn-doc:hover { color: var(--brand); }
+.btn-doc svg { flex: none; }
+.dossier-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 8px 0 10px; }
+.vignette { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.vignette:hover { border-color: var(--brand); }
+.vignette-corps { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.vignette-corps svg { flex: none; }
+.vignette-nom { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.vignette-info { display: inline-flex; align-items: center; gap: 4px; }
+.vignette-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
