@@ -521,3 +521,21 @@ body.disc-presente .contenu { padding-right: 52px; }
 @media (min-width: 1280px) {
   body.disc-ouverte .contenu { margin-right: min(360px, 24vw); padding-right: 0; }
 }
+
+/* Dossier de l'affaire : arborescence des pièces (lot 3B). */
+.sous-titre { font-size: var(--t-sm); font-weight: 600; margin: 14px 0 8px; color: var(--ink-2); }
+.dossier-titre {
+  display: flex; align-items: center; gap: 6px;
+  font-weight: 600; font-size: var(--t-sm);
+  padding: 6px 0 2px; color: var(--ink-2);
+}
+.dossier-titre svg { flex: none; }
+.piece-rangee {
+  display: flex; align-items: center; gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.piece-rangee:last-child { border-bottom: none; }
+.piece-rangee .piece-nom { font-weight: 500; }
+.piece-rangee .piece-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }

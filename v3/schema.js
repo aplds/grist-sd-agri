@@ -530,6 +530,7 @@ export const TABLES = [
       col("Numero_bordereau", "N° au bordereau", { type: "Int" }),
       col("Designation", "Désignation", { type: "Text" }),
       col("Nature", "Nature", { type: "Choice", widgetOptions: choice(NATURES_PIECE) }),
+      col("Dossier", "Dossier", { type: "Text" }),
       col("Date_piece", "Date de la pièce", { type: "Date" }),
       col("Fichier", "Fichier", { type: "Attachments" }),
       col("Fournie_par", "Fournie par", { type: "Choice", widgetOptions: choice(SOURCES_PIECE) }),
@@ -656,6 +657,7 @@ export const TABLES = [
       ref("Destinataire_pers", "Destinataire (personne)", "Personnes", "NOM"),
       ref("Destinataire_inst", "Destinataire (institutionnel)", "Destinataires", "Nom_complet"),
       col("Contenu", "Contenu figé", { type: "Text" }),
+      col("Fichier", "Version signée", { type: "Attachments" }),
     ],
   },
 

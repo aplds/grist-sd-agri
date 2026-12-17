@@ -48,37 +48,17 @@ export function renderAffaire(cont, ctx) {
 
 
   if (role.documents === true) {
-    colonneDroite.append(h("h3", { class: "titre-bloc" }, "Pièces du dossier"));
+    colonneDroite.append(h("h3", { class: "titre-bloc" }, "Dossier de l'affaire"));
+    colonneDroite.append(h("h4", { class: "sous-titre" }, "Pièces"));
     const pieces = store.pieces(affaire.id);
-    const tableauPieces = pieces.length
-      ? h("table", { class: "tableau" },
-          h("thead", {}, h("tr", {},
-            h("th", {}, "N°"), h("th", {}, "Désignation"), h("th", {}, "Nature"),
-            h("th", {}, "Date"), h("th", {}, "Fichier"), h("th", {}))),
-          h("tbody", {}, ...pieces.map((p) => h("tr", {},
-            h("td", { class: "mono" }, String(p.fields.Numero_bordereau || "—")),
-            h("td", {}, p.fields.Designation || "—"),
-            h("td", {}, p.fields.Nature || "—"),
-            h("td", {}, fmtDate(p.fields.Date_piece)),
-            h("td", { style: "white-space:nowrap" }, ...liensFichier(p, ctx)),
-            h("td", { style: "white-space:nowrap" },
-              role.ecriture ? h("button", {
-                class: "btn btn-petit btn-secondaire btn-icone",
-                title: "Mettre à la corbeille (récupérable)",
-                "aria-label": "Mettre la pièce « " + (p.fields.Designation || "") + " » à la corbeille (récupérable)",
-                onclick: async () => {
-                  try {
-                    await ctx.api.update("Pieces", p.id, { En_corbeille: true, Date_corbeille: aujourdhui() });
-                    await ctx.recharge();
-                  } catch (e) { alerte(document.body, String(e)); }
-                },
-              }, icone("corbeille")) : null)))))
+    const vuePieces = pieces.length
+      ? rangeeDossier(arbrePieces(pieces), 0, affaire, ctx, role)
       : h("p", { class: "vide" }, "Aucune pièce.");
     if (role.ecriture) {
       // Zone de dépôt : le glisser-déposer d'un fichier sur la fiche ouvre le
       // formulaire de pièce pré-rempli (le bouton reste la voie clavier).
       const zone = h("div", { class: "zone-depot", id: "zone-depot-pieces" },
-        tableauPieces,
+        vuePieces,
         h("p", { class: "zone-depot-hint" },
           "Déposez un fichier ici pour l'ajouter au dossier — ou « Ajouter une pièce ». Limite : " +
           LIMITE_PIECE_MO + " Mo par fichier."));
@@ -92,12 +72,12 @@ export function renderAffaire(cont, ctx) {
       });
       colonneDroite.append(zone);
     } else {
-      colonneDroite.append(tableauPieces);
+      colonneDroite.append(vuePieces);
     }
   }
 
   if (role.documents) {
-    colonneDroite.append(h("h3", { class: "titre-bloc" }, "Documents générés"));
+    colonneDroite.append(h("h4", { class: "sous-titre" }, "Documents générés"));
     const docs = store.documents(affaire.id).filter((d) =>
       role.documents === "finalises" ? d.fields.Statut === "Signé" : true);
     if (!docs.length) colonneDroite.append(h("p", { class: "vide" }, "Aucun document" + (role.documents === "finalises" ? " signé" : "") + "."));
@@ -121,6 +101,7 @@ export function renderAffaire(cont, ctx) {
             "aria-label": "Télécharger le document " + (d.fields.Trame ? store.champ("Trames", d.fields.Trame, "Nom") || "" : ""),
             onclick: () => telechargeDocument(d, affaire, ctx),
           }, icone("telecharger")),
+          boutonVersionSignee(d, ctx, role),
           role.ecriture ? h("select", {
             class: "select-petit",
             "aria-label": "Statut du document",
@@ -323,6 +304,91 @@ function liensFichier(p, ctx) {
   });
 }
 
+
+// Arborescence des pièces : chaque pièce porte un chemin de dossier libre
+// (« Dirigeant/Rapports ») ; les niveaux s'imbriquent et les pièces sans
+// chemin restent à la racine, dans l'ordre du bordereau.
+function arbrePieces(pieces) {
+  const racine = { nom: "", enfants: new Map(), pieces: [] };
+  for (const p of pieces) {
+    const chemin = String(p.fields.Dossier || "").trim();
+    if (!chemin) { racine.pieces.push(p); continue; }
+    let noeud = racine;
+    for (const part of chemin.split("/").map((s) => s.trim()).filter(Boolean)) {
+      if (!noeud.enfants.has(part)) noeud.enfants.set(part, { nom: part, enfants: new Map(), pieces: [] });
+      noeud = noeud.enfants.get(part);
+    }
+    noeud.pieces.push(p);
+  }
+  return racine;
+}
+
+function rangeeDossier(noeud, profondeur, affaire, ctx, role) {
+  const cont = h("div", { class: "dossier" });
+  if (noeud.nom) cont.append(h("div", {
+    class: "dossier-titre",
+    style: "padding-left:" + (profondeur * 16) + "px",
+  }, icone("dossier"), noeud.nom));
+  const retrait = profondeur + (noeud.nom ? 1 : 0);
+  for (const enfant of [...noeud.enfants.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr")))
+    cont.append(rangeeDossier(enfant, retrait, affaire, ctx, role));
+  for (const p of noeud.pieces) cont.append(rangeePiece(p, retrait, affaire, ctx, role));
+  return cont;
+}
+
+function rangeePiece(p, profondeur, affaire, ctx, role) {
+  return h("div", { class: "piece-rangee", style: "padding-left:" + (profondeur * 16) + "px" },
+    h("span", { class: "mono petit muted" }, String(p.fields.Numero_bordereau || "—")),
+    h("span", { class: "piece-nom" }, p.fields.Designation || "—"),
+    h("span", { class: "muted petit" },
+      [p.fields.Nature, p.fields.Date_piece ? fmtDate(p.fields.Date_piece) : null].filter(Boolean).join(" · ") || "—"),
+    h("span", { class: "piece-actions" },
+      ...liensFichier(p, ctx),
+      role.ecriture ? h("button", {
+        class: "btn btn-petit btn-secondaire btn-icone",
+        title: "Mettre à la corbeille (récupérable)",
+        "aria-label": "Mettre la pièce « " + (p.fields.Designation || "") + " » à la corbeille (récupérable)",
+        onclick: async () => {
+          try {
+            await ctx.api.update("Pieces", p.id, { En_corbeille: true, Date_corbeille: aujourdhui() });
+            await ctx.recharge();
+          } catch (e) { alerte(document.body, String(e)); }
+        },
+      }, icone("corbeille")) : null));
+}
+
+// Version signée d'un document : le PDF signé se redépose sur la ligne du
+// document (téléchargé, signé, redéposé) ; le statut passe à Signé et le
+// fichier se télécharge depuis la même ligne.
+function boutonVersionSignee(d, ctx, role) {
+  const ids = ctx.store.idsFichier(d);
+  const inp = h("input", { type: "file", accept: "application/pdf", style: "display:none" });
+  inp.addEventListener("change", async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    try {
+      const id = await ctx.api.envoieFichier(f);
+      await ctx.api.update("Documents", d.id, { Fichier: ["L", id], Statut: "Signé" });
+      await ctx.recharge();
+    } catch (e) { alerte(document.body, String(e)); }
+  });
+  return h("span", { style: "white-space:nowrap" },
+    ids.length ? h("a", {
+      class: "btn btn-petit btn-secondaire btn-icone",
+      href: ctx.api.urlFichier(ids[0]), target: "_blank", rel: "noopener",
+      style: "text-decoration:none",
+      title: "Télécharger la version signée",
+      "aria-label": "Télécharger la version signée du document",
+    }, icone("telecharger")) : null,
+    role.ecriture ? h("button", {
+      class: "btn btn-petit btn-secondaire btn-icone",
+      title: "Déposer la version signée (PDF)",
+      "aria-label": "Déposer la version signée du document",
+      onclick: () => inp.click(),
+    }, icone("depose")) : null,
+    inp);
+}
+
 // Dépôt d'une pièce : le fichier part dans le document Grist (table interne
 // des pièces), puis la ligne Pieces référence son identifiant. Sans fichier,
 // la ligne est simplement inscrite au bordereau. fichierInitial : pièce
@@ -335,6 +401,12 @@ function formePiece(affaire, ctx, fichierInitial = null) {
   const inpNumero = h("input", { type: "number", min: "1", placeholder: "Facultatif" });
   const inpDate = h("input", { type: "date", value: aujourdhui() });
   const inpFichier = h("input", { type: "file" });
+  const dossiersConnus = [...new Set(ctx.store.table("Pieces")
+    .map((p) => String(p.fields.Dossier || "").trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "fr"));
+  const inpDossier = h("input", { type: "text", list: "liste-dossiers", placeholder: "Ex. : Dirigeant/Rapports" });
+  const listeDossiers = h("datalist", { id: "liste-dossiers" },
+    ...dossiersConnus.map((d) => h("option", { value: d })));
   const zoneEtat = h("p", { class: "muted petit", role: "status", style: "margin:0.4rem 0 0" },
     "Le fichier est déposé dans le document Grist : la sauvegarde du document l'embarque. " +
     "Limite : " + LIMITE_PIECE_MO + " Mo par fichier (GRIST_MAX_UPLOAD_ATTACHMENT_MB sur le serveur).");
@@ -364,6 +436,8 @@ function formePiece(affaire, ctx, fichierInitial = null) {
   const corps = h("form", {},
     champLibelle("Désignation", inpDesignation),
     champLibelle("Nature", selNature),
+    champLibelle("Dossier (chemin libre, « / » pour un sous-dossier)", inpDossier),
+    listeDossiers,
     champLibelle("N° au bordereau", inpNumero),
     champLibelle("Date de la pièce", inpDate),
     champLibelle("Fichier", inpFichier),
@@ -384,6 +458,7 @@ function formePiece(affaire, ctx, fichierInitial = null) {
         Affaire: affaire.id,
         Designation: inpDesignation.value.trim(),
         Nature: selNature.value || null,
+        Dossier: inpDossier.value.trim() || null,
         Numero_bordereau: inpNumero.value ? Number(inpNumero.value) : null,
         Date_piece: inpDate.value || null,
         Fichier: fichier ? ["L", fichier] : null,

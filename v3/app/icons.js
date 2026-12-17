@@ -37,6 +37,7 @@ const CHEMINS = {
   "aligner-centre": "M3 4h10 M4.7 8h6.6 M3.8 12h8.4",
   "aligner-droite": "M3 4h10 M6.4 8h6.6 M4.6 12h8.4",
   "aligner-justifie": "M3 4h10 M3 8h10 M3 12h10",
+  dossier: "M2.5 4.5h4l1.2 1.6h5.8v6.4h-11z",
 };
 
 export const NOMS_ICONES = Object.keys(CHEMINS);

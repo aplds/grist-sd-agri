@@ -40,12 +40,13 @@ export function renderCorbeille(cont, ctx) {
   cont.append(h("table", { class: "tableau" },
     h("thead", {}, h("tr", {},
       h("th", {}, "N°"), h("th", {}, "Désignation"), h("th", {}, "Nature"),
-      h("th", {}, "Affaire"), h("th", {}, "Fichier"),
+      h("th", {}, "Dossier"), h("th", {}, "Affaire"), h("th", {}, "Fichier"),
       h("th", {}, "Mise de côté le"), h("th", {}))),
     h("tbody", {}, ...pieces.map((p) => h("tr", {},
       h("td", { class: "mono" }, String(p.fields.Numero_bordereau || "—")),
       h("td", {}, p.fields.Designation || "—"),
       h("td", {}, p.fields.Nature || "—"),
+      h("td", {}, p.fields.Dossier || "—"),
       h("td", {}, p.fields.Affaire
         ? h("a", { href: "#/affaire/" + p.fields.Affaire }, store.champ("Affaires", p.fields.Affaire, "Numero") || "Affaire")
         : "—"),

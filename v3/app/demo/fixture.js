@@ -126,9 +126,9 @@ export function demo() {
       { id: 2, fields: { Affaire: 1, Trame: 1, Statut: "Brouillon", Date: jour(-30) } },
     ],
     Pieces: [
-      { id: 1, fields: { Affaire: 1, Numero_bordereau: 1, Designation: "PV de fraude", Nature: "PV", Fichier: ["L", 9001] } },
-      { id: 2, fields: { Affaire: 1, Numero_bordereau: 2, Designation: "Copie du mémoire", Nature: "Pièce du dirigeant" } },
-      { id: 3, fields: { Affaire: 1, Numero_bordereau: 3, Designation: "Rapport retiré du dossier", Nature: "Rapport", En_corbeille: true, Date_corbeille: jour(-3), Fichier: ["L", 9003] } },
+      { id: 1, fields: { Affaire: 1, Numero_bordereau: 1, Designation: "PV de fraude", Nature: "PV", Dossier: "Dirigeant/PV", Fichier: ["L", 9001] } },
+      { id: 2, fields: { Affaire: 1, Numero_bordereau: 2, Designation: "Copie du mémoire", Nature: "Pièce du dirigeant", Dossier: "Dirigeant/Mémoire" } },
+      { id: 3, fields: { Affaire: 1, Numero_bordereau: 3, Designation: "Rapport retiré du dossier", Nature: "Rapport", Dossier: "Usager/Rapports", En_corbeille: true, Date_corbeille: jour(-3), Fichier: ["L", 9003] } },
     ],
     Messages: [
       { id: 1, fields: { Affaire: 1, Texte: "Le dossier est complet, la convocation de la commission part demain.", Auteur: "Secrétaire", Date: jourHeure(-2, 10, 15) } },
