@@ -576,3 +576,14 @@ body.disc-presente .contenu { padding-right: 52px; }
 .liste-reglage-ligne:last-child { border-bottom: none; }
 .liste-reglage-principal { font-weight: 600; }
 .liste-reglage-actions { margin-left: auto; display: flex; gap: 6px; }
+
+/* Textes applicables : termes substitués aux mentions d'origine du code de
+   l'éducation pour l'enseignement supérieur agricole (surlignage visible). */
+.textes-sub {
+  background: #fff1a8;
+  color: inherit;
+  padding: 0 0.12em;
+  border-radius: 0.2em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}

@@ -26,6 +26,13 @@ let requete = "";
 const SANS_DIACRITIQUES = new RegExp("[" + String.fromCharCode(0x0300) + "-" + String.fromCharCode(0x036f) + "]", "g");
 const SAUT = String.fromCharCode(10);
 
+// Marqueurs de substitution : dans les textes étendus du code de l'éducation,
+// ils encadrent les termes propres à l'enseignement supérieur agricole qui
+// remplacent les mentions d'origine. Le rendu les affiche surlignés.
+const SUB_OUV = String.fromCharCode(0x27e6);
+const SUB_FER = String.fromCharCode(0x27e7);
+const sansMarqueurs = (s) => String(s || "").split(SUB_OUV).join("").split(SUB_FER).join("");
+
 const norm = (s) => String(s || "").normalize("NFD").replace(SANS_DIACRITIQUES, "").toLowerCase();
 
 export function renderTextes(cont, ctx) {
@@ -51,6 +58,10 @@ export function renderTextes(cont, ctx) {
         "Le droit de la discipline dans l'enseignement supérieur agricole public, présenté par thème. ",
         "Versions en vigueur au " + fmtDate(META.maj) + ", source " + META.source + ".")),
     h("div", { class: "page-head-actions" }, champ)));
+
+  cont.append(h("p", { class: "muted petit", style: "margin:0 0 0.9rem" },
+    "Les termes ", h("mark", { class: "textes-sub" }, "surlignés"),
+    " remplacent les mentions d'origine du code de l'éducation (recteur, président d'université, ministre chargé de l'enseignement supérieur) pour l'application à l'enseignement supérieur agricole."));
 
   const vaVers = (id) => {
     requete = "";
@@ -122,7 +133,7 @@ function dessineRecherche(zone) {
   for (const p of PARTIES_TRIEES) {
     for (const g of p.groupes) {
       for (const a of g.articles) {
-        if (norm(a.ref + " " + a.texte + " " + (a.note || "")).includes(q)) resultats.push([p, a]);
+        if (norm(sansMarqueurs(a.ref + " " + a.texte + " " + (a.note || ""))).includes(q)) resultats.push([p, a]);
       }
     }
   }
@@ -135,6 +146,23 @@ function dessineRecherche(zone) {
       : [h("p", { class: "vide" }, "Aucun texte ne correspond.")]));
 }
 
+// Découpe un paragraphe au niveau des marqueurs de substitution : les
+// segments substitués sont rendus surlignés, le reste en texte brut.
+function fragments(p) {
+  return String(p).split(SUB_OUV).flatMap((seg, i) => {
+    if (i === 0) return seg ? [seg] : [];
+    const fin = seg.indexOf(SUB_FER);
+    const sub = fin >= 0 ? seg.slice(0, fin) : seg;
+    const reste = fin >= 0 ? seg.slice(fin + 1) : "";
+    const out = [h("mark", {
+      class: "textes-sub",
+      title: "Terme substitué pour l'enseignement supérieur agricole",
+    }, sub)];
+    if (reste) out.push(reste);
+    return out;
+  });
+}
+
 // Carte d'article : badge de code, référence, étiquette de section source,
 // texte intégral paragraphe par paragraphe, note d'adaptation le cas échéant.
 function carte(a, etiquette) {
@@ -145,6 +173,6 @@ function carte(a, etiquette) {
       a.section ? h("span", { class: "muted petit" }, a.section) : null,
       etiquette ? h("span", { class: "muted petit", style: "margin-left:auto" }, etiquette) : null),
     h("div", { class: "textes-texte" },
-      ...a.texte.split(SAUT).filter(Boolean).map((p) => h("p", {}, p))),
+      ...a.texte.split(SAUT).filter(Boolean).map((p) => h("p", {}, ...fragments(p)))),
     a.note ? h("p", { class: "textes-note" }, h("strong", {}, "Note. "), a.note) : null);
 }
