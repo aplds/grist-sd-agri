@@ -24,9 +24,11 @@ celui de l'établissement dès qu'une colonne `Logo` de la table
   date de naissance), crée l'acte de saisine et, si un fichier est fourni,
   le range dans le dossier Saisine ; la fiche s'ouvre aussitôt.
 - **Fiche d'affaire** : chronologie des actes, décisions, et le dossier de
-  l'affaire : pièces rangées en dossiers et sous-dossiers (chemin libre,
-  suggestions des dossiers connus), documents générés avec dépôt de la
-  version signée (PDF) qui passe le statut à Signé.
+  l'affaire : pièces et documents générés réunis dans une seule arborescence
+  de dossiers et sous-dossiers (chemin libre, suggestions des dossiers
+  connus), affichée en liste ou en grille au choix ; le dépôt de la version
+  signée (PDF) passe le statut à Signé, et le nom d'un document rouvre
+  l'éditeur.
 - **Séances** : préparation, quorum et effectifs légaux, commission par
   affaire ; vue agenda (mois ou semaine) ou liste, programmation d'une
   séance en un clic, impression de la feuille de séance, export
@@ -36,8 +38,13 @@ celui de l'établissement dès qu'une colonne `Logo` de la table
   l'acte appelant. L'éditeur est une vue entière : le document se rédige
   sur une feuille A4, directement dans la page (barre d'outils de mise en
   forme, raccourcis du clavier), sans jamais montrer sa mécanique ; les
-  retouches ne sont jamais écrasées en silence. Export PDF (impression) et
-  Word ; les brouillons figés se reprennent au crayon depuis la fiche.
+  retouches ne sont jamais écrasées en silence. Une palette dépose les
+  données de l'affaire au curseur (recherche comprise) ; un assistant de
+  relecture signale les fautes et répond aux questions sans quitter le
+  document. Export PDF (impression, sauts de page maîtrisés) et Word ; les
+  brouillons figés se reprennent au crayon depuis la fiche. L'éditeur de
+  trames, réservé aux propriétaires, reprend le même système (page A4,
+  balises au curseur) pour écrire les modèles.
 - **Pièces jointes** : dépôt de fichiers dans le document (bouton ou
   glisser-déposer), nom et taille affichés, téléchargement, limite d'upload
   configurable, corbeille avec restauration, vidage définitif volontaire.
@@ -46,16 +53,18 @@ celui de l'établissement dès qu'une colonne `Logo` de la table
   présidence de section.
 - **Textes applicables** : le droit de la discipline (code rural et code
   de l'éducation rendu applicable par renvoi), présenté par thème avec
-  notes d'adaptation et recherche plein texte ; la procédure d'appel est
-  marquée « pour mémoire » : l'outil sert l'instruction en première
-  instance.
-- **Paramètres** : réglages du document réservés à ses propriétaires —
-  l'établissement (dont l'en-tête des documents : Marianne et logo, logo
-  seul, ou texte seul), les sections et leurs membres, les secrétaires,
-  les personnes, les destinataires, le suivi des décisions, les
-  statistiques (par état, année, section), l'export des données (JSON
-  complet ou CSV des affaires), le profil (« qui suis-je », qui
-  pré-sélectionne les formulaires) et l'Assistant IA.
+  recherche plein texte ; les adaptations à l'enseignement supérieur
+  agricole (ministre chargé de l'agriculture, directeur de l'établissement)
+  sont surlignées dans le texte même. Seule l'instruction en première
+  instance est couverte.
+- **Paramètres** : réglages du document en sous-navigation (Section :
+  établissement, sections et membres, secrétaires, personnes,
+  destinataires ; Bibliothèque : catalogues, trames, formats ; Outil :
+  identité, assistant IA, suivi des décisions, statistiques, export des
+  données). Une page à la fois, sans tableau ; les destinataires et le
+  profil sont à la main de tous les secrétaires, le reste des
+  propriétaires. L'en-tête des documents se règle côté établissement
+  (logo et nom, logo seul, ou texte seul).
 - **Assistant IA (optionnel)** : une question sur l'affaire, une réponse
   du modèle pour aider à préparer les actes. Branché sur toute API
   compatible OpenAI (Albert par défaut) ; la configuration et la clé sont
