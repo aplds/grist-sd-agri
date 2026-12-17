@@ -54,6 +54,19 @@ export function basculeTheme() {
 export function modeAccueil() { return localStorage.getItem(CLE_MODE) || "file"; }
 export function setModeAccueil(m) { localStorage.setItem(CLE_MODE, m); }
 
+// Densité de la file d'affaires : nombre de colonnes de sections (1 à 3).
+const CLE_COLONNES = "sd-colonnes";
+export function colonnesAccueil() {
+  const v = Number(localStorage.getItem(CLE_COLONNES));
+  return [1, 2, 3].includes(v) ? v : 1;
+}
+export function setColonnesAccueil(n) { localStorage.setItem(CLE_COLONNES, String(n)); }
+
+// Vue de l'onglet Séances : grille d'agenda ou liste.
+const CLE_VUE_SEANCES = "sd-vue-seances";
+export function vueSeances() { return localStorage.getItem(CLE_VUE_SEANCES) || "agenda"; }
+export function setVueSeances(v) { localStorage.setItem(CLE_VUE_SEANCES, v === "liste" ? "liste" : "agenda"); }
+
 export function sectionsChoisies() {
   try { return JSON.parse(localStorage.getItem(CLE_SECTIONS) || "null"); } catch { return null; }
 }

@@ -5,7 +5,7 @@
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId } from "../roles.js";
 import { icone } from "../icons.js";
-import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE } from "../../schema.js";
+import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE, AUTEURS_POURSUITES, PROCEDURES } from "../../schema.js";
 import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge } from "../generation.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 
@@ -517,3 +517,104 @@ function formeActe(affaire, ctx) {
   }]);
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Enregistrement d'une affaire (bouton « Nouvelle affaire » du bandeau) */
+/* ------------------------------------------------------------------ */
+
+export function modalNouvelleAffaire(ctx) {
+  const { store } = ctx;
+  const sections = ctx.sectionsVisibles.length ? ctx.sectionsVisibles : store.sections();
+  if (!sections.length) { annonce("Aucune section dans le périmètre de ce rôle."); return; }
+
+  const selSection = h("select", { id: "na-section" },
+    ...sections.map((s) => h("option", { value: String(s.id) }, s.fields.Structure || "Section")));
+  const selPoursuivi = h("select", { id: "na-poursuivi" },
+    h("option", { value: "__nouvelle" }, "Nouvelle personne"),
+    ...store.table("Personnes").map((p) =>
+      h("option", { value: String(p.id) }, (p.fields.Prenom || "") + " " + (p.fields.NOM || ""))));
+  const selCivilite = h("select", { id: "na-civilite" },
+    h("option", { value: "M." }, "M."), h("option", { value: "Mme" }, "Mme"));
+  const inpPrenom = h("input", { type: "text", id: "na-prenom", autocomplete: "off" });
+  const inpNOM = h("input", { type: "text", id: "na-nom", autocomplete: "off" });
+  const inpINE = h("input", { type: "text", id: "na-ine", autocomplete: "off" });
+  const selAuteur = h("select", { id: "na-auteur" },
+    ...AUTEURS_POURSUITES.map((a) => h("option", { value: a }, a)));
+  const selProcedure = h("select", { id: "na-procedure" },
+    ...PROCEDURES.map((p) => h("option", { value: p }, p)));
+  const motifs = store.table("Catalogues").filter((c) => c.fields.Categorie === "Motif");
+  const selMotif = h("select", { id: "na-motif" },
+    h("option", { value: "" }, "À déterminer"),
+    ...motifs.map((m) => h("option", { value: String(m.id) }, m.fields.Libelle || "Motif")));
+  const inpResume = h("textarea", { id: "na-resume", rows: "3", style: "width:100%" });
+
+  const zonePersonne = h("div", { id: "na-personne", hidden: true },
+    champLibelle("Civilité", selCivilite),
+    champLibelle("Prénom", inpPrenom),
+    champLibelle("Nom", inpNOM),
+    champLibelle("INE (usagers)", inpINE));
+  selPoursuivi.addEventListener("change", () => {
+    zonePersonne.hidden = selPoursuivi.value !== "__nouvelle";
+  });
+
+  const corps = h("div", { style: "display:grid;gap:0.7rem" },
+    champLibelle("Section compétente", selSection),
+    champLibelle("Personne poursuivie", selPoursuivi),
+    zonePersonne,
+    champLibelle("Auteur des poursuites", selAuteur),
+    champLibelle("Procédure", selProcedure),
+    champLibelle("Catégorie de faits", selMotif),
+    champLibelle("Résumé des faits", inpResume));
+
+  modal("Enregistrer une nouvelle affaire", corps, [{
+    libelle: "Enregistrer",
+    fait: async () => {
+      const section = sections.find((s) => s.id === Number(selSection.value)) || sections[0];
+      const usagers = (section.fields.Type || "Usagers") !== "Enseignants-chercheurs";
+      let poursuiviId = selPoursuivi.value === "__nouvelle" ? null : Number(selPoursuivi.value);
+      if (poursuiviId === null) {
+        if (!inpPrenom.value.trim() || !inpNOM.value.trim()) {
+          throw new Error("Prénom et nom de la personne poursuivie sont requis.");
+        }
+        poursuiviId = await ctx.api.create("Personnes", {
+          Type: usagers ? "Usager" : "Personnel",
+          Civilite: selCivilite.value,
+          Prenom: inpPrenom.value.trim(),
+          NOM: inpNOM.value.trim().toUpperCase(),
+          INE: usagers ? inpINE.value.trim() : "",
+        });
+      }
+      const procedure = selProcedure.value;
+      const etab = store.etablissement();
+      const prefixe = (etab && etab.fields.Acronyme) || section.fields.Acronyme || "SD";
+      const annee = new Date().getFullYear();
+      // Numéro = plus grand suffixe de l'année + 1 (robuste aux trous de
+      // numérotation : archives, reprises d'historique).
+      const deja = store.affaires()
+        .map((a) => parseInt(String(a.fields.Numero || "").split(prefixe + "-" + annee + "-")[1], 10))
+        .filter((n) => Number.isFinite(n));
+      const numero = prefixe + "-" + annee + "-" + String((deja.length ? Math.max(...deja) : 0) + 1).padStart(3, "0");
+      const id = await ctx.api.create("Affaires", {
+        Numero: numero,
+        Section: section.id,
+        Procedure: procedure,
+        Poursuivi: poursuiviId,
+        Auteur_poursuites: selAuteur.value,
+        Categorie_faits: selMotif.value ? Number(selMotif.value) : null,
+        Resume_faits: inpResume.value.trim(),
+        Date_enregistrement: aujourdhui(),
+        Annee: annee,
+        Voie_procedure: (usagers ? "Usagers" : "Enseignants-chercheurs") + " — " + procedure,
+        Archivee: false,
+      });
+      await ctx.api.create("Actes", {
+        Affaire: id, Type: "Saisine", Date: aujourdhui(),
+        Objet: "Saisine du président de section",
+        Documents_attendus: "Lettre de saisine",
+      });
+      await ctx.recharge();
+      annonce("Affaire " + numero + " enregistrée.");
+      ctx.navigue("#/affaire/" + id);
+    },
+  }]);
+}

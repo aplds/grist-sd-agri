@@ -401,3 +401,99 @@
 @media (min-width: 1280px) {
   body.disc-ouverte .contenu { margin-right: min(360px, 24vw); }
 }
+
+/* ---- Barre de filtres (affaires) : chips d'état + recherche ---- */
+.barre-filtres { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 4px 12px;
+  min-height: 28px;
+  font: inherit;
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+.chip:hover { background: var(--bg-alt); color: var(--ink); }
+.chip.actif { background: var(--brand-soft); color: var(--brand); border-color: transparent; font-weight: 600; }
+.barre-filtres input[type="search"] {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-sm);
+  min-width: 16rem;
+}
+
+/* ---- File d'affaires : sections en 1 à 3 colonnes ---- */
+.sections-colonnes { display: grid; gap: 16px; align-items: start; }
+.sections-colonnes.colonnes-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sections-colonnes.colonnes-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1200px) { .sections-colonnes.colonnes-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 820px) { .sections-colonnes.colonnes-2, .sections-colonnes.colonnes-3 { grid-template-columns: 1fr; } }
+
+/* ---- Tableau de bord : indicateurs et listes ---- */
+.tdb-indicateurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 12px; }
+.tdb-deux-colonnes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+@media (max-width: 900px) { .tdb-deux-colonnes { grid-template-columns: 1fr; } }
+.tdb-liste { list-style: none; margin: 0; padding: 0; }
+.tdb-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.tdb-item:last-child { border-bottom: none; }
+.tdb-date { min-width: 5.5rem; }
+
+/* ---- Agenda (séances) : grille du mois ---- */
+.agenda-tete { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.agenda-titre { font-size: var(--t-md); margin: 0 6px; }
+.agenda-tete .btn:last-child { margin-left: auto; }
+.agenda-legende { display: flex; gap: 10px; margin-bottom: 10px; font-size: var(--t-xs); color: var(--ink-muted); }
+.agenda-grille { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.agenda-grille th {
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+  font-weight: 600;
+  padding: 4px 6px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.agenda-jour { vertical-align: top; border: 1px solid var(--border); padding: 6px; height: 96px; }
+.agenda-jour.hors-mois { opacity: 0.45; }
+.agenda-jour.aujourdhui { background: var(--brand-soft); }
+.agenda-num { display: block; font-weight: 700; font-size: var(--t-sm); margin-bottom: 4px; }
+.agenda-ev {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: 4px;
+  padding: 2px 6px;
+  margin-bottom: 3px;
+  font: inherit;
+  font-size: var(--t-xs);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agenda-ev:hover { text-decoration: underline; }
+.agenda-ev-seance { background: var(--brand-soft); color: var(--brand); }
+.agenda-ev-echeance { background: var(--bg-alt); color: var(--ink-2); }
+.agenda-surplus { font-size: var(--t-xs); color: var(--ink-muted); }
+
+/* ---- Textes : sommaire en grille, recours en retrait ---- */
+.textes-sommaire-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .textes-sommaire-grille { grid-template-columns: 1fr; } }
+.textes-secondaire { border-style: dashed; }
+.textes-nav-secondaire { color: var(--ink-muted); }
+.textes-nav-secondaire.actif { color: var(--brand); }

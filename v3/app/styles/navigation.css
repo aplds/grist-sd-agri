@@ -15,12 +15,12 @@
 }
 
 .bandeau-marque { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
-.bandeau-marque img { width: 40px; height: 40px; display: block; }
+.bandeau-marque img { width: 34px; height: 34px; display: block; }
+.bandeau-titre { display: flex; flex-direction: column; line-height: 1.2; }
 .bandeau-nom { font-size: var(--t-lg); font-weight: 700; line-height: 1.2; }
 .bandeau-sous { font-size: var(--t-xs); color: var(--ink-muted); line-height: 1.3; }
 
 .bandeau-outils {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -54,25 +54,27 @@
 }
 .bandeau-lien:hover { text-decoration: underline; }
 
-/* Onglets : pilules sur le fond gris de la page, actif bleu doux. */
+/* Onglets : pilules dans le bandeau, à droite, actif bleu doux. */
 .onglets {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   flex-wrap: wrap;
-  padding: 8px 20px 0;
+  align-items: center;
+  margin-left: auto;
+  padding: 0;
 }
 
 .onglet {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
-  min-height: 32px;
+  padding: 5px 10px;
+  min-height: 30px;
   border: none;
   border-radius: var(--radius);
   background: transparent;
   font: inherit;
-  font-size: var(--t-md);
+  font-size: var(--t-sm);
   font-weight: 500;
   color: var(--ink-2);
   cursor: pointer;

@@ -1,11 +1,22 @@
 // Textes applicables v3 : le droit de la discipline dans l'enseignement
 // supérieur agricole public, présenté par thème (parties), avec chapeaux
-// explicatifs, notes d'adaptation et recherche plein texte. Les textes
-// sont vendus avec l'outil (textes/discipline.js) : textes consolidés
-// à titre documentaire, seuls font foi ceux publiés au Journal officiel.
+// explicatifs, notes d'adaptation et recherche plein texte. La première
+// instance d'abord : les voies de recours (CNESERAAV) restent consultables
+// mais en retrait — la section instruit avant le tribunal administratif
+// et avant le conseil national.
 
 import { h, fmtDate } from "../ui.js";
 import { META, PARTIES } from "../textes/discipline.js";
+
+// Ordre de lecture : ce dont la section vit chaque jour d'abord (cadre,
+// procédures, sanctions), les voies de recours en dernier.
+const ORDRE = ["cadre", "usagers", "ec", "sanctions", "appel"];
+// Parties utiles pour mémoire seulement : compétence d'une autre
+// juridiction (le CNESERAAV statuant en matière disciplinaire).
+const SECONDAIRES = new Set(["appel"]);
+const PARTIES_TRIEES = [...PARTIES].sort(
+  (a, b) => ORDRE.indexOf(a.id) - ORDRE.indexOf(b.id)
+);
 
 // La requête survit aux navigations entre parties (elle vit dans le module).
 let requete = "";
@@ -16,14 +27,13 @@ const SANS_DIACRITIQUES = new RegExp("[" + String.fromCharCode(0x0300) + "-" + S
 const SAUT = String.fromCharCode(10);
 
 const norm = (s) => String(s || "").normalize("NFD").replace(SANS_DIACRITIQUES, "").toLowerCase();
-const nbArticles = (p) => p.groupes.reduce((n, g) => n + g.articles.length, 0);
 
 export function renderTextes(cont, ctx) {
   // Toute navigation (changement de hash) repart d'une liste complète :
   // la requête ne survit qu'au fil de la saisie, sans re-rendu global.
   requete = "";
   const idPartie = (location.hash.split("/")[2] || "").split("?")[0];
-  const partie = PARTIES.find((p) => p.id === idPartie) || null;
+  const partie = PARTIES_TRIEES.find((p) => p.id === idPartie) || null;
 
   const champ = h("input", {
     type: "search",
@@ -54,11 +64,11 @@ export function renderTextes(cont, ctx) {
       "aria-current": !partie ? "page" : null,
       onclick: () => vaVers(null),
     }, "Sommaire"),
-    ...PARTIES.map((p) => h("button", {
-      class: "textes-nav-item" + (partie && partie.id === p.id ? " actif" : ""),
+    ...PARTIES_TRIEES.map((p) => h("button", {
+      class: "textes-nav-item" + (partie && partie.id === p.id ? " actif" : "") + (SECONDAIRES.has(p.id) ? " textes-nav-secondaire" : ""),
       "aria-current": partie && partie.id === p.id ? "page" : null,
       onclick: () => vaVers(p.id),
-    }, p.titre, h("small", { class: "muted" }, nbArticles(p) + " articles"))));
+    }, p.titre, SECONDAIRES.has(p.id) ? h("small", { class: "muted" }, "pour mémoire") : null)));
 
   const zone = h("div", { id: "textes-zone" });
   cont.append(h("div", { class: "textes-layout" }, nav, zone));
@@ -74,20 +84,30 @@ export function renderTextes(cont, ctx) {
 function dessineSommaire(zone) {
   zone.replaceChildren(
     h("p", { class: "muted petit" }, META.avertissement),
-    ...PARTIES.map((p) => h("section", { class: "carte textes-sommaire" },
-      h("div", { style: "display:flex;gap:0.6rem;align-items:baseline;flex-wrap:wrap" },
-        h("h2", { style: "margin:0" }, p.titre),
-        h("span", { class: "muted petit" }, nbArticles(p) + " articles")),
-      h("p", { class: "textes-chapeau" }, p.chapeau),
-      h("button", {
-        class: "btn btn-secondaire btn-petit",
-        onclick: () => { location.hash = "#/textes/" + p.id; },
-      }, "Ouvrir"))));
+    h("div", { class: "textes-sommaire-grille" },
+      ...PARTIES_TRIEES.map((p) => h("section", {
+        class: "carte textes-sommaire" + (SECONDAIRES.has(p.id) ? " textes-secondaire" : ""),
+      },
+        h("div", { style: "display:flex;gap:0.6rem;align-items:baseline;flex-wrap:wrap" },
+          h("h2", { style: "margin:0" }, p.titre),
+          SECONDAIRES.has(p.id)
+            ? h("span", { class: "badge badge-neutre" }, "pour mémoire")
+            : null),
+        h("p", { class: "textes-chapeau" }, p.chapeau),
+        h("button", {
+          class: "btn btn-secondaire btn-petit",
+          onclick: () => { location.hash = "#/textes/" + p.id; },
+        }, "Ouvrir")))));
 }
 
 function dessinePartie(zone, partie) {
   zone.replaceChildren(
     h("h2", { class: "textes-titre" }, partie.titre),
+    SECONDAIRES.has(partie.id)
+      ? h("p", { class: "textes-chapeau" },
+          "Pour mémoire : cette partie décrit une compétence exercée par une autre juridiction. ",
+          "Elle est consultable mais ne concerne pas l'instruction en première instance.")
+      : null,
     h("p", { class: "textes-chapeau" }, partie.chapeau),
     h("p", { class: "muted petit" }, META.avertissement),
     ...partie.groupes.flatMap((g) => [
@@ -99,7 +119,7 @@ function dessinePartie(zone, partie) {
 function dessineRecherche(zone) {
   const q = norm(requete);
   const resultats = [];
-  for (const p of PARTIES) {
+  for (const p of PARTIES_TRIEES) {
     for (const g of p.groupes) {
       for (const a of g.articles) {
         if (norm(a.ref + " " + a.texte + " " + (a.note || "")).includes(q)) resultats.push([p, a]);

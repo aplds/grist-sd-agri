@@ -5,17 +5,28 @@ agricole public (R. 812-24-1 et s. du code rural et de la pêche maritime,
 R. 811-11 et s. du code de l'éducation, R. 712-11 et s.) : affaires, actes,
 séances, décisions, documents et pièces, dans un document Grist.
 
+L'outil s'appelle **Cérès**. Son logo (un épi de blé) est remplacé par
+celui de l'établissement dès qu'une colonne `Logo` de la table
+`Etablissement` contient une URL d'image.
+
 > **Version 3, en développement, sur cette branche.** La version 2, en usage
 > au quotidien, vit sur la branche `main`.
 
 ## Ce qu'il fait
 
-- **File des affaires** par section, triée par prochaine échéance ; l'état
-  d'une affaire n'est jamais saisi à la main, il découle des actes.
+- **File des affaires** par section, triée par prochaine échéance, en une à
+  trois colonnes au choix ; ou **tableau de bord** (indicateurs, prochaines
+  séances, échéances approchant, table du périmètre). Filtres d'état en un
+  clic, recherche par numéro, nom ou INE. L'état d'une affaire n'est jamais
+  saisi à la main, il découle des actes.
+- **Nouvelle affaire** : un bouton du bandeau enregistre l'affaire (numéro
+  automatique, personne poursuivie existante ou nouvelle avec son INE) et
+  crée l'acte de saisine.
 - **Fiche d'affaire** : chronologie des actes, décisions, documents générés,
   pièces du dossier.
 - **Séances** : préparation, quorum et effectifs légaux, commission par
-  affaire.
+  affaire ; vue agenda du mois (séances et échéances) ou liste, export
+  calendrier `.ics`.
 - **Génération documentaire** : trames (saisine, convocation, décision...)
   filtrées par voie et public de l'affaire, aperçu en direct, champs libres,
   éditeur du corps avant figage, rattachement à l'acte appelant, export Word,
@@ -28,7 +39,9 @@ séances, décisions, documents et pièces, dans un document Grist.
   présidence de section.
 - **Textes applicables** : le droit de la discipline (code rural et code
   de l'éducation rendu applicable par renvoi), présenté par thème avec
-  notes d'adaptation et recherche plein texte.
+  notes d'adaptation et recherche plein texte ; la procédure d'appel est
+  marquée « pour mémoire » : l'outil sert l'instruction en première
+  instance.
 - **Paramètres** : réglages du document réservés à ses propriétaires —
   le profil (« qui suis-je », qui pré-sélectionne les formulaires) et
   l'Assistant IA.
@@ -39,7 +52,8 @@ séances, décisions, documents et pièces, dans un document Grist.
   contexte de l'affaire est envoyé à l'API configurée. L'assistant vit
   dans l'onglet **Paramètres**, réservé aux propriétaires du document.
 - **Archives** par année, **rôles** : secrétaire, directeur, agent,
-  président.
+  président. La navigation (onglets, bouton nouvelle affaire) vit dans le
+  bandeau ; la marque « Cérès » cède la place au logo de l'établissement.
 
 ## Installation
 

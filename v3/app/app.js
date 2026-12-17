@@ -13,7 +13,7 @@ import {
   sectionsChoisies, setSectionsChoisies, sectionsVisibles,
 } from "./roles.js";
 import { renderAccueil } from "./views/accueil.js";
-import { renderAffaire } from "./views/affaire.js";
+import { renderAffaire, modalNouvelleAffaire } from "./views/affaire.js";
 import { renderSeances, renderSeance } from "./views/seance.js";
 import { renderArchives } from "./views/archives.js";
 import { renderCorbeille } from "./views/corbeille.js";
@@ -91,24 +91,38 @@ function construisCoquille(racine) {
     onclick: () => ctx.recharge(),
   }, icone("rafraichir"), "Rafraîchir");
 
+  // Marque : Cérès par défaut ; le logo de l'établissement le remplace
+  // s'il est déclaré (colonne Logo de la table Etablissement).
+  const logo = (etab && etab.fields.Logo) || "../../../assets/logo-ceres.svg";
+  const marque = h("div", { class: "bandeau-marque" },
+    h("img", { src: logo, alt: "Cérès", height: "34" }),
+    h("div", { class: "bandeau-titre" },
+      h("span", { class: "bandeau-nom" }, "Cérès"),
+      h("small", { class: "bandeau-sous" },
+        ((etab && etab.fields.Denomination) || "Sections disciplinaires") + (DEMO ? " — démonstration" : ""))));
+
+  // Enregistrement d'une affaire : un geste depuis n'importe quelle vue,
+  // réservé aux rôles qui écrivent (visibilité réglée dans majOnglets).
+  const btnNouvelle = h("button", {
+    class: "btn btn-petit", id: "btn-nouvelle-affaire",
+    onclick: () => modalNouvelleAffaire(ctx),
+  }, icone("plus"), "Nouvelle affaire");
+
   racine.append(
     h("header", { class: "bandeau" },
-      h("div", { class: "bandeau-marque" },
-        h("img", { src: "../../../assets/bloc-marque.svg", alt: "Bloc marque Marianne", height: "40" }),
-        h("div", { class: "bandeau-titre" },
-          (etab && etab.fields.Denomination) || "Sections disciplinaires",
-          h("small", {}, "Enseignement supérieur agricole public" + (DEMO ? " — démonstration" : "")))),
+      marque,
+      h("nav", { class: "onglets", role: "tablist", "aria-label": "Navigation principale" },
+        onglet("#/accueil", "Affaires", "accueil", "accueil"),
+        onglet("#/seances", "Séances", "seances", "seances"),
+        onglet("#/archives", "Archives", "archives", "archives"),
+        onglet("#/corbeille", "Corbeille", "corbeille", "corbeille"),
+        onglet("#/textes", "Textes", "textes", "textes"),
+        onglet("#/parametres", "Paramètres", "parametres", "parametres")),
+      btnNouvelle,
       h("div", { class: "bandeau-outils" }, selRole, perimetre(), btnTheme, btnRafraichit)),
-    h("nav", { class: "onglets", role: "tablist", "aria-label": "Navigation principale" },
-      onglet("#/accueil", "Affaires", "accueil", "accueil"),
-      onglet("#/seances", "Séances", "seances", "seances"),
-      onglet("#/archives", "Archives", "archives", "archives"),
-      onglet("#/corbeille", "Corbeille", "corbeille", "corbeille"),
-      onglet("#/textes", "Textes", "textes", "textes"),
-      onglet("#/parametres", "Paramètres", "parametres", "parametres")),
     h("main", { id: "contenu", class: "contenu" }),
     h("footer", { class: "pied" },
-      h("span", {}, "grist-sd-agri v3"),
+      h("span", {}, "Cérès — grist-sd-agri v3"),
       h("span", { id: "pied-charge" }, "")));
 }
 
@@ -197,6 +211,8 @@ function majOnglets(cle) {
     if (o.dataset.vue === "corbeille") o.style.display = corbeilleAutorisee ? "" : "none";
     if (o.dataset.vue === "parametres") o.style.display = roleActif().parametres ? "" : "none";
   }
+  const btnNouvelle = document.getElementById("btn-nouvelle-affaire");
+  if (btnNouvelle) btnNouvelle.style.display = roleActif().ecriture ? "" : "none";
 }
 
 function panelInitialisation() {
