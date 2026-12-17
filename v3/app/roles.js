@@ -8,15 +8,18 @@
 //  - la DISCUSSION du dossier (messagerie interne) est réservée au
 //    secrétariat et à la présidence de section, en lecture et en
 //    écriture : l'administration (directeur, agent) n'y a pas accès.
+//  - l'ASSISTANT IA (optionnel) aide le secrétariat, l'administration
+//    et la présidence ; sa configuration (clé API comprise) est réservée
+//    au secrétariat et à l'administration.
 //
 // Le rôle actif et le périmètre sont mémorisés localement (localStorage) :
 // le branchement sur les comptes Grist viendra avec la stabilisation.
 
 export const ROLES = {
-  secretaire: { libelle: "Secrétaire", ecriture: true, documents: true, perimetre: "tout", messages: true },
-  directeur: { libelle: "Administration — directeur", ecriture: false, documents: true, perimetre: "sections", messages: false },
+  secretaire: { libelle: "Secrétaire", ecriture: true, documents: true, perimetre: "tout", messages: true, ia: true, iaConfig: true },
+  directeur: { libelle: "Administration — directeur", ecriture: false, documents: true, perimetre: "sections", messages: false, ia: true, iaConfig: true },
   agent: { libelle: "Administration — agent", ecriture: false, documents: false, perimetre: "sections", messages: false },
-  president: { libelle: "Président", ecriture: false, documents: "finalises", perimetre: "sections", messages: true },
+  president: { libelle: "Président", ecriture: false, documents: "finalises", perimetre: "sections", messages: true, ia: true },
 };
 
 const CLE_ROLE = "sd-role";

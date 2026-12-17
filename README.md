@@ -28,6 +28,11 @@ séances, décisions, documents et pièces, dans un document Grist.
 - **Textes applicables** : le droit de la discipline (code rural et code
   de l'éducation rendu applicable par renvoi), présenté par thème avec
   notes d'adaptation et recherche plein texte.
+- **Assistant IA (optionnel)** : une question sur l'affaire, une réponse
+  du modèle pour aider à préparer les actes. Branché sur toute API
+  compatible OpenAI (Albert par défaut) ; la configuration et la clé sont
+  enregistrées dans le document et servent tous ses utilisateurs, et le
+  contexte de l'affaire est envoyé à l'API configurée.
 - **Archives** par année, **rôles** : secrétaire, directeur, agent,
   président.
 

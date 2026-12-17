@@ -22,6 +22,7 @@ const CHEMINS = {
   restaurer: "M3 7.2h5.8a3 3 0 1 1 0 6H6 M3 7.2 5.4 4.8 M3 7.2l2.4 2.4",
   alerte: "M8 2.6 14.2 13H1.8z M8 6.4v3 M8 11.2v.4",
   depose: "M8 13.5V6.3 M5 9.2l3-3 3 3 M3 11.5v2h10v-2",
+  ia: "M8 2.4l1.5 3.9 3.9 1.5-3.9 1.5L8 13.2 6.5 9.3 2.6 7.8l3.9-1.5z M12.3 10.7l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z",
 };
 
 export const NOMS_ICONES = Object.keys(CHEMINS);

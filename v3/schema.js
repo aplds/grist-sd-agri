@@ -788,6 +788,21 @@ export const TABLES = [
       col("Date", "Date", { type: "DateTime" }),
     ],
   },
+
+  // 20. GristHidden_IA : configuration de l'assistant IA. Le préfixe
+  // GristHidden_ retire la table des listes de l'interface Grist, mais
+  // elle vit dans le document : configuration et clé API persistent
+  // avec lui et se partagent à tous ses utilisateurs. Une seule ligne.
+  {
+    id: "GristHidden_IA",
+    columns: [
+      col("Url", "URL de base de l'API", { type: "Text" }),
+      col("Modele", "Modèle", { type: "Text" }),
+      col("Cle", "Clé API", { type: "Text" }),
+      col("Instructions", "Instructions système", { type: "Text" }),
+      col("Actif", "Assistant activé", { type: "Bool" }),
+    ],
+  },
 ];
 
 // Graphe de création : les références ne peuvent viser une table absente,

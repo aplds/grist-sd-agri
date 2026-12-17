@@ -1,0 +1,152 @@
+// Moteur IA v3 : assistant branché sur toute API compatible OpenAI
+// (route unique /chat/completions, authentification Bearer). La
+// configuration — URL de base, modèle, clé API, instructions système,
+// drapeau actif — vit dans la table GristHidden_IA du document : le
+// préfixe la retire des listes de l'interface Grist, mais elle persiste
+// avec le document et se partage à tous ses utilisateurs.
+//
+// Choix assumés (documentés au README) :
+//  - la clé API est stockée DANS le document : quiconque accède au
+//    document peut la lire ; à réserver à une clé à quota limité, en
+//    connaissance de cause ;
+//  - les appels partent du NAVIGATEUR vers l'API configurée : le
+//    contexte de l'affaire quitte le document, et l'API doit autoriser
+//    les appels navigateur (CORS) ;
+//  - la clé ne s'affiche jamais dans l'interface, les messages d'erreur
+//    ni les journaux.
+
+const NL = String.fromCharCode(10);
+
+export const URL_DEFAUT = "https://albert.api.etalab.gouv.fr/v1";
+
+// ---- Configuration (table GristHidden_IA, ligne unique) ----
+
+export async function litConfig(api) {
+  const lignes = await api.list("GristHidden_IA");
+  if (!lignes.length) return null;
+  const f = lignes[0].fields || {};
+  return {
+    id: lignes[0].id,
+    url: String(f.Url || "").trim() || URL_DEFAUT,
+    modele: String(f.Modele || "").trim(),
+    cle: String(f.Cle || "").trim(),
+    instructions: String(f.Instructions || "").trim(),
+    actif: !!f.Actif,
+  };
+}
+
+export async function ecritConfig(api, cfg) {
+  const actuelle = await litConfig(api);
+  const champs = {
+    Url: cfg.url,
+    Modele: cfg.modele,
+    Cle: cfg.cle,
+    Instructions: cfg.instructions,
+    Actif: !!cfg.actif,
+  };
+  if (actuelle) await api.update("GristHidden_IA", actuelle.id, champs);
+  else await api.create("GristHidden_IA", champs);
+}
+
+export function configUtilisable(cfg) {
+  return !!(cfg && cfg.actif && cfg.url && cfg.modele && cfg.cle);
+}
+
+// ---- Appel à l'API (compatible OpenAI, sans streaming) ----
+
+export async function appelIA(cfg, messages, opts = {}) {
+  let base = String((cfg && cfg.url) || "").trim();
+  while (base.endsWith("/")) base = base.slice(0, -1);
+  if (!base) throw new Error("URL de l'API IA non renseignée.");
+  if (!cfg.cle) throw new Error("Clé API non renseignée.");
+  if (!cfg.modele) throw new Error("Modèle non renseigné.");
+  const controle = new AbortController();
+  const minuteur = setTimeout(() => controle.abort(), opts.delaiMs || 90000);
+  let reponse;
+  try {
+    reponse = await fetch(base + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + cfg.cle },
+      body: JSON.stringify({
+        model: cfg.modele,
+        messages,
+        temperature: opts.temperature == null ? 0.2 : opts.temperature,
+      }),
+      signal: controle.signal,
+    });
+  } catch (e) {
+    throw new Error("API IA injoignable (" + base + ") : vérifiez l'URL, la connexion, et que l'API autorise les appels depuis le navigateur (CORS).");
+  } finally {
+    clearTimeout(minuteur);
+  }
+  if (!reponse.ok) {
+    let detail = "HTTP " + reponse.status;
+    try {
+      const j = await reponse.json();
+      if (j && j.error && j.error.message) detail += " : " + j.error.message;
+    } catch (e) { /* corps non JSON : le code HTTP suffit */ }
+    if (reponse.status === 401 || reponse.status === 403) throw new Error("Clé API refusée (" + detail + ").");
+    if (reponse.status === 429) throw new Error("Quota ou limite de débit atteint sur l'API IA (" + detail + ").");
+    throw new Error("Erreur de l'API IA (" + detail + ").");
+  }
+  let j = null;
+  try { j = await reponse.json(); } catch (e) { /* format inattendu */ }
+  const texte = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+  if (!texte) throw new Error("Réponse de l'API IA dans un format inattendu.");
+  return typeof texte === "string" ? texte : String(texte);
+}
+
+// Test de connexion : toute petite demande, réponse courte attendue.
+export async function testConnexion(cfg) {
+  return appelIA(cfg, [
+    { role: "system", content: "Réponds exactement : connexion réussie." },
+    { role: "user", content: "Test de connexion." },
+  ], { delaiMs: 30000, temperature: 0 });
+}
+
+// ---- Contexte d'affaire envoyé au modèle ----
+
+// Résumé factuel et compact : le modèle aide sur un dossier précis sans
+// en recevoir plus que nécessaire (minimisation des données).
+export function contexteAffaire(affaire, ctx) {
+  const f = affaire.fields || {};
+  const store = ctx.store;
+  const lignes = [];
+  lignes.push("Dossier disciplinaire n° " + (f.Numero || "?") + ".");
+  if (f.Voie_procedure) lignes.push("Voie : " + f.Voie_procedure + ".");
+  if (f.Etat) lignes.push("État de la procédure : " + f.Etat + ".");
+  if (f.Prochaine_action) lignes.push("Prochaine action attendue : " + f.Prochaine_action + ".");
+  const poursuivi = f.Poursuivi ? store.personne(f.Poursuivi) : null;
+  if (poursuivi && poursuivi.fields) {
+    const identite = [poursuivi.fields.Civilite, poursuivi.fields.Prenom, poursuivi.fields.NOM].filter(Boolean).join(" ");
+    if (identite) lignes.push("Personne poursuivie : " + identite + ".");
+  }
+  const categorie = f.Categorie_faits ? store.champ("Catalogues", f.Categorie_faits, "Libelle") : null;
+  if (categorie) lignes.push("Catégorie de faits : " + categorie + ".");
+  if (f.Resume_faits) lignes.push("Résumé des faits : " + f.Resume_faits);
+  const actes = store.actes(affaire.id);
+  if (actes && actes.length) {
+    lignes.push("Actes enregistrés (plus récents en dernier) :");
+    for (const a of actes.slice(-8)) {
+      const af = a.fields || {};
+      lignes.push("- " + (af.Type || "acte") + " (" + (af.Date || af.Date_acte || "date inconnue") + ").");
+    }
+  }
+  return lignes.join(NL);
+}
+
+// Messages complets pour un appel sur une affaire : instructions du
+// document (configurables) puis garde-fou fixe puis contexte factuel.
+export function messagesIA(cfg, affaire, ctx, question) {
+  const systeme = [
+    cfg.instructions || "",
+    "Tu assistes le secrétariat d'une section disciplinaire d'un établissement public d'enseignement supérieur agricole. " +
+      "Réponds en français, de façon factuelle et prudente. " +
+      "Ta réponse est une aide à la réflexion : elle ne remplace pas l'analyse juridique ni la décision de la section.",
+    "Contexte du dossier :" + NL + contexteAffaire(affaire, ctx),
+  ].filter(Boolean).join(NL + NL);
+  return [
+    { role: "system", content: systeme },
+    { role: "user", content: question },
+  ];
+}

@@ -357,3 +357,15 @@
   .textes-nav { position: static; flex-direction: row; flex-wrap: wrap; }
   #textes-recherche { min-width: 10rem; }
 }
+
+/* ---- Assistant IA (table GristHidden_IA) ---- */
+.ia-reponse {
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--bleu);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 8px 10px;
+  margin-top: 0.5rem;
+  white-space: pre-wrap;
+}

@@ -27,6 +27,10 @@ export const SEEDS = [
   { table: "Trames", rows: seedTrames(), key: "Nom" },
   { table: "Etapes", rows: seedEtapes(), key: null },
   { table: "Documents_actes", rows: seedDocumentsActes(), key: null },
+  // Assistant IA : une ligne de configuration, masquée dans l'interface
+  // Grist (préfixe GristHidden_), Albert par défaut, inactif tant que
+  // la clé n'est pas renseignée.
+  { table: "GristHidden_IA", rows: [{ Url: "https://albert.api.etalab.gouv.fr/v1", Actif: false }], key: null },
 ];
 
 export async function bootstrapDoc(api, log = () => {}) {

@@ -8,7 +8,7 @@ const TABLES = [
   "Etablissement", "Sections", "Secretaires", "Membres", "Personnes",
   "Affaires", "Actes", "Pieces", "Seances", "Participations",
   "Decisions", "Documents", "Catalogues", "Etapes", "Documents_actes",
-  "Trames", "Formats", "Destinataires", "Messages",
+  "Trames", "Formats", "Destinataires", "Messages", "GristHidden_IA",
 ];
 
 const COLONNES_DATE = new Set([
