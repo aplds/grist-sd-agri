@@ -6,7 +6,7 @@ import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal,
 import { roleActif, moiId } from "../roles.js";
 import { icone } from "../icons.js";
 import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE, AUTEURS_POURSUITES, PROCEDURES } from "../../schema.js";
-import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge } from "../generation.js";
+import { rendDocument, telecharge } from "../generation.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 
 export function renderAffaire(cont, ctx) {
@@ -111,6 +111,12 @@ export function renderAffaire(cont, ctx) {
         h("td", { style: "white-space:nowrap" },
           h("button", {
             class: "btn btn-petit btn-secondaire btn-icone",
+            title: "Modifier dans l'éditeur",
+            "aria-label": "Modifier le document " + (d.fields.Trame ? store.champ("Trames", d.fields.Trame, "Nom") || "" : "") + " dans l'éditeur",
+            onclick: () => ctx.navigue("#/document/" + affaire.id + "/" + d.id),
+          }, icone("crayon")),
+          h("button", {
+            class: "btn btn-petit btn-secondaire btn-icone",
             title: "Télécharger le document",
             "aria-label": "Télécharger le document " + (d.fields.Trame ? store.champ("Trames", d.fields.Trame, "Nom") || "" : ""),
             onclick: () => telechargeDocument(d, affaire, ctx),
@@ -133,7 +139,7 @@ export function renderAffaire(cont, ctx) {
   if (role.ecriture) {
     cont.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem" },
       h("button", { class: "btn", onclick: () => formeActe(affaire, ctx) }, icone("doc"), "Enregistrer un acte"),
-      h("button", { class: "btn btn-secondaire", onclick: () => formeDocument(affaire, ctx) }, icone("doc"), "Générer un document"),
+      h("button", { class: "btn btn-secondaire", onclick: () => ctx.navigue("#/document/" + affaire.id) }, icone("doc"), "Générer un document"),
       h("button", { class: "btn btn-secondaire", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce")));
   }
 }
@@ -280,117 +286,6 @@ function rangeeActe(a, ctx) {
 }
 
 // ---- Génération documentaire (P4) ----
-
-// Public de l'affaire déduit de sa voie de procédure.
-function publicAffaire(f) {
-  return String(f.Voie_procedure || "").startsWith("Enseignants") ? "Enseignants-chercheurs" : "Usagers";
-}
-
-function formeDocument(affaire, ctx) {
-  const store = ctx.store;
-  const f = affaire.fields;
-  // Trames proposées : actives, avec contenu, et filtrées par voie et par
-  // public de l'affaire (une trame « Les deux » ou de la bonne voie ; une
-  // trame réservée à une autre voie de procédure est exclue).
-  const publicA = publicAffaire(f);
-  const trames = store.table("Trames").filter((t) =>
-    t.fields.Active !== false && t.fields.Template_contenu &&
-    (!t.fields.Public || t.fields.Public === "Les deux" || t.fields.Public === publicA) &&
-    (!t.fields.Voie || t.fields.Voie === "Toutes" || t.fields.Voie === f.Voie_procedure));
-  if (!trames.length) {
-    alerte(document.body, "Aucune trame active ne correspond à la voie et au public de cette affaire.");
-    return;
-  }
-  const sel = h("select", {},
-    ...trames.map((t) => h("option", { value: String(t.id) }, t.fields.Nom)));
-  const actes = store.actes(affaire.id);
-  const selActe = h("select", {},
-    h("option", { value: "" }, "— aucun —"),
-    ...actes.map((a) => h("option", { value: String(a.id) },
-      (a.fields.Type || "Acte") + (a.fields.Date ? " du " + fmtDate(a.fields.Date) : ""))));
-  const zoneLibres = h("div", {});
-  const cadre = h("iframe", {
-    title: "Aperçu du document",
-    style: "width:100%;height:380px;border:1px solid var(--border);border-radius:4px;background:#fff",
-  });
-  const libres = {};
-  let corpsEdite = null; // null = pas de retouche manuelle du corps
-  const editeurCorps = h("textarea", {
-    rows: 8,
-    "aria-label": "Corps du document, retouchable avant figage du brouillon",
-    style: "width:100%;font:inherit;min-height:36px;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);font-family:var(--font-mono);font-size:var(--t-xs)",
-  });
-
-  const rendApercu = () => {
-    const r = rendDocument(store, affaire.id, Number(sel.value), libres, corpsEdite);
-    if (r) {
-      cadre.srcdoc = r.html;
-      if (corpsEdite === null) editeurCorps.value = r.corps;
-    }
-  };
-  const majChampsLibres = () => {
-    const trame = store.parId("Trames", Number(sel.value));
-    zoneLibres.replaceChildren();
-    for (const cle of balisesLibres(String((trame && trame.fields.Template_contenu) || ""))) {
-      const spec = CHAMPS_LIBRES[cle];
-      const inp = spec.type === "date"
-        ? h("input", { type: "date", value: aujourdhui() })
-        : h("textarea", { rows: 4, style: "width:100%;font:inherit;min-height:36px;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink)" });
-      inp.addEventListener("input", () => {
-        libres[cle] = inp.value;
-        // Un champ libre alimente le corps : la retouche manuelle est
-        // recalculée (le corps redevient le rendu de la trame).
-        corpsEdite = null;
-        rendApercu();
-      });
-      zoneLibres.append(champLibelle(spec.label, inp));
-    }
-  };
-  sel.addEventListener("change", () => {
-    for (const k of Object.keys(libres)) delete libres[k];
-    corpsEdite = null;
-    majChampsLibres();
-    rendApercu();
-  });
-  editeurCorps.addEventListener("input", () => {
-    corpsEdite = editeurCorps.value;
-    rendApercu();
-  });
-  majChampsLibres();
-  rendApercu();
-
-  const corps = h("form", {},
-    champLibelle("Trame", sel),
-    zoneLibres,
-    champLibelle("Acte appelant (facultatif)", selActe),
-    champLibelle("Corps du document — retouchable avant figage", editeurCorps),
-    h("div", { class: "champ" }, h("label", {}, "Aperçu"), cadre));
-  modal("Générer un document — " + (affaire.fields.Numero || ""), corps, [
-    {
-      libelle: "Télécharger",
-      secondaire: true,
-      ferme: false,
-      fait: async () => {
-        const r = rendDocument(store, affaire.id, Number(sel.value), libres, corpsEdite);
-        if (r) telecharge((affaire.fields.Numero || "document") + " — " + r.trame.fields.Nom, r.html);
-      },
-    },
-    {
-      libelle: "Enregistrer le brouillon",
-      fait: async () => {
-        const r = rendDocument(store, affaire.id, Number(sel.value), libres, corpsEdite);
-        if (!r) throw new Error("Trame introuvable.");
-        await ctx.api.create("Documents", {
-          Affaire: affaire.id, Trame: Number(sel.value),
-          Acte: selActe.value ? Number(selActe.value) : null,
-          Statut: "Brouillon",
-          Date: aujourdhui(), Contenu: r.html,
-        });
-        await ctx.recharge();
-      },
-    },
-  ]);
-}
 
 function telechargeDocument(doc, affaire, ctx) {
   const store = ctx.store;

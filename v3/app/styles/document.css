@@ -1,0 +1,94 @@
+/* Éditeur de documents (lot 3B) : la feuille A4, la barre d'outils,
+   les réglages. La page reste du papier blanc, quel que soit le thème. */
+
+.doc-editeur {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.doc-reglages { position: sticky; top: 12px; }
+.doc-reglages .carte { display: grid; gap: 12px; }
+.doc-libres { display: grid; gap: 10px; }
+
+.doc-barre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-alt);
+  margin-bottom: 14px;
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+}
+
+.doc-feuille {
+  background: var(--bg-alt);
+  border-radius: 8px;
+  padding: 22px 10px 46px;
+}
+
+/* La page : du papier. Largeur A4, typographie du document final,
+   ombre légère pour le relief, anneau discret au focus. */
+.doc-page {
+  width: 21cm;
+  max-width: 100%;
+  min-height: 29.7cm;
+  margin: 0 auto;
+  padding: 1.6cm 1.7cm;
+  background: #fff;
+  color: #161616;
+  font-family: "Marianne", "Segoe UI", system-ui, Arial, sans-serif;
+  font-size: 11.5pt;
+  line-height: 1.45;
+  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.22);
+  border-radius: 2px;
+  overflow-wrap: break-word;
+}
+
+.doc-page:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(10, 118, 246, 0.35), 0 2px 16px rgba(0, 0, 0, 0.22);
+}
+
+.doc-page p { margin: 0 0 8px; }
+.doc-page table { border-collapse: collapse; }
+.doc-page td, .doc-page th { border: 1px solid #929292; padding: 4px 8px; }
+.doc-page img { max-width: 100%; }
+
+/* En-tête d'établissement (logo, colonne Logo de la table). */
+.doc-entete {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 22px;
+}
+.doc-entete img { height: 2.2cm; width: auto; }
+
+@media (max-width: 1000px) {
+  .doc-editeur { grid-template-columns: 1fr; }
+  .doc-reglages { position: static; }
+}
+
+/* Impression : la page seule, sans l'application autour. */
+@media print {
+  body.vue-document .page-head,
+  body.vue-document .doc-reglages,
+  body.vue-document .doc-barre { display: none !important; }
+  body.vue-document .contenu { padding: 0 !important; }
+  body.vue-document .doc-editeur { display: block; }
+  body.vue-document .doc-feuille { background: none; padding: 0; }
+  body.vue-document .doc-page {
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    border-radius: 0;
+  }
+}

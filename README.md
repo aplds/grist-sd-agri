@@ -29,9 +29,12 @@ celui de l'établissement dès qu'une colonne `Logo` de la table
   séance en un clic, impression de la feuille de séance, export
   calendrier `.ics`.
 - **Génération documentaire** : trames (saisine, convocation, décision...)
-  filtrées par voie et public de l'affaire, aperçu en direct, champs libres,
-  éditeur du corps avant figage, rattachement à l'acte appelant, export Word,
-  brouillons figés.
+  filtrées par voie et public de l'affaire, champs libres, rattachement à
+  l'acte appelant. L'éditeur est une vue entière : le document se rédige
+  sur une feuille A4, directement dans la page (barre d'outils de mise en
+  forme, raccourcis du clavier), sans jamais montrer sa mécanique ; les
+  retouches ne sont jamais écrasées en silence. Export PDF (impression) et
+  Word ; les brouillons figés se reprennent au crayon depuis la fiche.
 - **Pièces jointes** : dépôt de fichiers dans le document (bouton ou
   glisser-déposer), nom et taille affichés, téléchargement, limite d'upload
   configurable, corbeille avec restauration, vidage définitif volontaire.

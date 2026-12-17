@@ -20,6 +20,7 @@ import { renderArchives } from "./views/archives.js";
 import { renderCorbeille } from "./views/corbeille.js";
 import { renderTextes } from "./views/textes.js";
 import { renderParametres } from "./views/parametres.js";
+import { renderDocument } from "./views/document.js";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 const POLL_MS = 20000;
@@ -185,22 +186,26 @@ function rend() {
     return;
   }
   const hash = location.hash || "#/accueil";
-  const [route, param] = hash.replace(/^#\//, "").split("/");
+  const parties = hash.replace(/^#\//, "").split("/");
+  const route = parties[0];
+  const param = parties[1];
   cont.replaceChildren();
-  document.body.classList.remove("disc-ouverte", "disc-presente");
+  document.body.classList.remove("disc-ouverte", "disc-presente", "vue-document");
   majIdentite();
-  ctx.params = { id: param ? Number(param) : null };
+  ctx.params = { id: param ? Number(param) : null, second: parties[2] ? Number(parties[2]) : null };
   if (route === "affaire" && param) renderAffaire(cont, ctx);
   else if (route === "seance" && param) renderSeance(cont, ctx);
+  else if (route === "document" && param) renderDocument(cont, ctx);
   else if (route === "seances") renderSeances(cont, ctx);
   else if (route === "archives") renderArchives(cont, ctx);
   else if (route === "corbeille") renderCorbeille(cont, ctx);
   else if (route === "textes") renderTextes(cont, ctx);
   else if (route === "parametres" && roleActif().parametres) renderParametres(cont, ctx);
   else renderAccueil(cont, ctx);
-  majOnglets(route === "affaire" ? "accueil" : route || "accueil");
+  majOnglets(route === "affaire" || route === "document" ? "accueil" : route || "accueil");
   const noms = { accueil: "Affaires", seances: "Séances", archives: "Archives", corbeille: "Corbeille", textes: "Textes", parametres: "Paramètres" };
   const libelleVue = route === "affaire" ? "Fiche de l'affaire"
+    : route === "document" ? "Éditeur de document"
     : route === "seance" ? "Détail de la séance"
     : noms[route] || "Affaires";
   annonce("Vue « " + libelleVue + " » affichée.");

@@ -356,10 +356,25 @@ export function rendDocument(store, affaireId, trameId, libres = {}, corpsSurcha
   // split/join plutôt que replace : le corps peut contenir des « $ ».
   const html = habillee.split("{{Corps}}").join(corps);
 
-  const complet = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" +
-    echap(ctx.affaire.fields.Numero || "Document") + "</title><style>" + CSS_DOCUMENT + "</style></head><body>" +
-    html + "</body></html>";
+  const complet = habille(html, ctx.affaire.fields.Numero || "Document");
   return { html: complet, corps, affaire: ctx.affaire, trame: ctx.trame };
+}
+
+// Habillage autonome : un fragment de page devient un document HTML
+// complet, ouvrable tel quel (export Word, enregistrement, impression).
+export function habille(bodyHtml, titre) {
+  return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" +
+    echap(titre || "Document") + "</title><style>" + CSS_DOCUMENT + "</style></head><body>" +
+    bodyHtml + "</body></html>";
+}
+
+// Corps de page d'un rendu complet : le fragment entre <body> et </body>,
+// tel que l'éditeur l'affiche sur la feuille.
+export function corpsDe(html) {
+  const source = String(html || "");
+  const debut = source.indexOf("<body>");
+  const fin = source.lastIndexOf("</body>");
+  return debut >= 0 && fin > debut ? source.slice(debut + 6, fin) : source;
 }
 
 // Balises libres encore présentes dans un rendu : ce qu'il reste à saisir.
