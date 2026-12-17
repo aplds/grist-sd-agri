@@ -53,7 +53,8 @@ export function renderCorbeille(cont, ctx) {
       h("td", {}, fmtDate(p.fields.Date_corbeille)),
       h("td", {},
         h("button", {
-          class: "btn btn-petit btn-secondaire",
+          class: "btn btn-petit btn-secondaire btn-icone",
+          title: "Restaurer dans le dossier",
           "aria-label": "Restaurer la pièce « " + (p.fields.Designation || "") + " » dans le dossier",
           onclick: async () => {
             try {
@@ -61,7 +62,7 @@ export function renderCorbeille(cont, ctx) {
               await ctx.recharge();
             } catch (e) { alerte(document.body, String(e)); }
           },
-        }, icone("restaurer"), "Restaurer")))))));
+        }, icone("restaurer"))))))));
 
   cont.append(h("p", { class: "muted petit", style: "margin-top:0.8rem" },
     "Vider la corbeille supprime définitivement les fichiers de toutes les pièces ",
@@ -79,11 +80,12 @@ function liensFichier(p, ctx) {
       nom ? h("span", { class: "nom-fichier" }, nom) : null,
       (taille !== null && taille !== undefined) ? h("span", { class: "taille-fichier" }, "(" + fmtTaille(taille) + ")") : null,
       h("a", {
-        class: "btn btn-petit btn-secondaire",
+        class: "btn btn-petit btn-secondaire btn-icone",
         href: ctx.api.urlFichier(id), target: "_blank", rel: "noopener",
         style: "text-decoration:none",
+        title: "Télécharger " + (nom || "le fichier de la pièce"),
         "aria-label": "Télécharger " + (nom || "le fichier de la pièce"),
-      }, icone("telecharger"), "Télécharger"));
+      }, icone("telecharger")));
   });
 }
 

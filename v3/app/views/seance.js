@@ -3,7 +3,7 @@
 // convocations — puis la tenue (participations, présence).
 
 import { h, fmtDate, modal, champLibelle, annonce } from "../ui.js";
-import { roleActif, moiId, vueSeances, setVueSeances } from "../roles.js";
+import { roleActif, moiId, vueSeances, setVueSeances, vueAgendaMode, setVueAgendaMode } from "../roles.js";
 import { construitIcs } from "../ics.js";
 import { icone } from "../icons.js";
 import { ROLES_PARTICIPATION } from "../../schema.js";
@@ -28,16 +28,31 @@ export function renderSeances(cont, ctx) {
       class: "btn btn-petit " + (vueSeances() === "liste" ? "actif" : "btn-secondaire"),
       onclick: () => { setVueSeances("liste"); ctx.rend(); },
     }, "Liste"));
+  // Granularité de l'agenda : le mois pour voir loin, la semaine pour
+  // préparer ses audiences.
+  const granulo = h("div", { class: "segmente", role: "group", "aria-label": "Granularité de l'agenda" },
+    h("button", {
+      class: "btn btn-petit " + (vueAgendaMode() === "mois" ? "actif" : "btn-secondaire"),
+      onclick: () => { setVueAgendaMode("mois"); ctx.rend(); },
+    }, "Mois"),
+    h("button", {
+      class: "btn btn-petit " + (vueAgendaMode() === "semaine" ? "actif" : "btn-secondaire"),
+      onclick: () => { setVueAgendaMode("semaine"); ctx.rend(); },
+    }, "Semaine"));
   const btnIcs = h("button", {
     class: "btn btn-secondaire btn-petit", title: "Exporter séances et échéances au format agenda (.ics)",
     onclick: () => exporteIcs(ctx),
   }, icone("telecharger"), "Agenda (.ics)");
+  const btnNouvelle = roleActif().ecriture ? h("button", {
+    class: "btn btn-petit", id: "btn-nouvelle-seance",
+    onclick: () => modalNouvelleSeance(ctx),
+  }, icone("plus"), "Nouvelle séance") : null;
 
   cont.append(h("div", { class: "page-head" },
     h("div", {},
       h("h1", {}, "Séances"),
-      h("p", { class: "muted" }, "Séances programmées et échéances des affaires : la grille du mois, la liste, l'export d'agenda.")),
-    h("div", { class: "page-head-actions" }, bascule, btnIcs)));
+      h("p", { class: "muted" }, "Séances programmées et échéances des affaires : l'agenda du mois ou de la semaine, la liste, l'export d'agenda.")),
+    h("div", { class: "page-head-actions" }, bascule, vueSeances() === "agenda" ? granulo : null, btnIcs, btnNouvelle)));
 
   if (!seances.length && vueSeances() === "liste") {
     cont.append(h("p", { class: "vide" }, "Aucune séance enregistrée."));
@@ -84,6 +99,8 @@ function evenementsDuMois(ctx) {
     ajoute(String(s.fields.Date).slice(0, 10), {
       sorte: "seance", id: s.id,
       titre: s.fields.Type || "Séance",
+      heure: s.fields.Heure || "",
+      lieu: s.fields.Lieu || "",
       sous: store.structureSection(s.fields.Section),
     });
   }
@@ -99,6 +116,10 @@ function evenementsDuMois(ctx) {
 }
 
 function vueAgenda(ctx) {
+  return vueAgendaMode() === "semaine" ? vueSemaine(ctx) : vueMois(ctx);
+}
+
+function vueMois(ctx) {
   const now = new Date();
   if (!curseurMois) curseurMois = { annee: now.getFullYear(), mois: now.getMonth() };
   const evts = evenementsDuMois(ctx);
@@ -172,6 +193,121 @@ function vueAgenda(ctx) {
     h("span", { class: "agenda-ev agenda-ev-echeance" }, "Échéance d'affaire")), grille);
 }
 
+/* ---- Agenda : la semaine, pour préparer ses audiences ---- */
+
+let curseurSemaine = null; // lundi de la semaine affichée
+
+function vueSemaine(ctx) {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  if (!curseurSemaine) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    curseurSemaine = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
+  }
+  const evts = evenementsDuMois(ctx);
+  const cleAujourdhui = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+  const decale = (n) => {
+    const d = new Date(curseurSemaine);
+    d.setDate(d.getDate() + 7 * n);
+    curseurSemaine = d;
+    ctx.rend();
+  };
+  const fin = new Date(curseurSemaine);
+  fin.setDate(fin.getDate() + 6);
+
+  const nav = h("div", { class: "agenda-tete" },
+    h("button", {
+      class: "btn btn-secondaire btn-petit", "aria-label": "Semaine précédente",
+      onclick: () => decale(-1),
+    }, "‹"),
+    h("strong", { class: "agenda-titre" },
+      "Semaine du " + curseurSemaine.getDate() + " " + MOIS[curseurSemaine.getMonth()] + " " + curseurSemaine.getFullYear()),
+    h("button", {
+      class: "btn btn-secondaire btn-petit", "aria-label": "Semaine suivante",
+      onclick: () => decale(1),
+    }, "›"),
+    h("button", {
+      class: "btn btn-secondaire btn-petit",
+      onclick: () => { curseurSemaine = null; ctx.rend(); },
+    }, "Cette semaine"));
+
+  const jours = [];
+  const c = new Date(curseurSemaine);
+  for (let i = 0; i < 7; i++) {
+    const cle = c.getFullYear() + "-" + pad(c.getMonth() + 1) + "-" + pad(c.getDate());
+    jours.push({ date: new Date(c), nom: JOURS[i], cle, evts: evts.get(cle) || [] });
+    c.setDate(c.getDate() + 1);
+  }
+
+  const grille = h("div", { class: "agenda-semaine", role: "list", "aria-label": "Agenda de la semaine" },
+    ...jours.map((j) => h("section", {
+      class: "agenda-semaine-jour" + (j.cle === cleAujourdhui ? " aujourdhui" : ""),
+      role: "listitem", "aria-label": j.nom + " " + j.date.getDate(),
+    },
+      h("div", { class: "agenda-semaine-tete" },
+        h("span", { class: "muted" }, j.nom),
+        h("span", { class: "agenda-num" }, String(j.date.getDate())),
+        j.cle === cleAujourdhui ? h("span", { class: "badge badge-neutre" }, "aujourd'hui") : null),
+      j.evts.length
+        ? h("ul", { class: "agenda-semaine-evts" }, ...j.evts.map((e) => h("li", {},
+            h("button", {
+              class: "agenda-ev " + (e.sorte === "seance" ? "agenda-ev-seance" : "agenda-ev-echeance"),
+              "aria-label": (e.sorte === "seance" ? "Séance : " : "Échéance : ") + e.titre + ", " + e.sous,
+              onclick: () => ctx.navigue((e.sorte === "seance" ? "#/seance/" : "#/affaire/") + e.id),
+            },
+              h("strong", {}, e.titre),
+              e.sorte === "seance" && (e.heure || e.lieu)
+                ? h("span", { class: "agenda-ev-detail" }, [e.heure, e.lieu].filter(Boolean).join(" · ")) : null,
+              h("span", { class: "agenda-ev-detail" }, e.sous)))))
+        : h("p", { class: "vide petit" }, "—"))));
+
+  return h("div", { class: "carte agenda" }, nav,
+    h("div", { class: "agenda-legende" },
+      h("span", { class: "agenda-ev agenda-ev-seance" }, "Séance"),
+      h("span", { class: "agenda-ev agenda-ev-echeance" }, "Échéance d'affaire")),
+    grille);
+}
+
+/* ---- Nouvelle séance : programmée par le secrétariat ---- */
+
+function modalNouvelleSeance(ctx) {
+  const { store } = ctx;
+  const sections = ctx.sectionsVisibles.length ? ctx.sectionsVisibles : store.sections();
+  if (!sections.length) { annonce("Aucune section dans le périmètre de ce rôle."); return; }
+  const selSection = h("select", {},
+    ...sections.map((s) => h("option", { value: String(s.id) }, s.fields.Structure || "Section")));
+  const types = [...new Set(store.seances().map((s) => s.fields.Type).filter(Boolean))].sort();
+  const inpType = h("input", { type: "text", list: "ns-types", autocomplete: "off" });
+  const dlTypes = h("datalist", { id: "ns-types" }, ...types.map((t) => h("option", { value: t })));
+  const inpDate = h("input", { type: "date", required: true });
+  const inpHeure = h("input", { type: "time" });
+  const inpLieu = h("input", { type: "text", autocomplete: "off" });
+  const corps = h("div", { style: "display:grid;gap:0.7rem" },
+    champLibelle("Section", selSection),
+    champLibelle("Type de séance", inpType),
+    dlTypes,
+    champLibelle("Date", inpDate),
+    champLibelle("Heure", inpHeure),
+    champLibelle("Lieu", inpLieu));
+  modal("Programmer une séance", corps, [{
+    libelle: "Enregistrer",
+    fait: async () => {
+      if (!inpDate.value) throw new Error("La date de la séance est requise.");
+      await ctx.api.create("Seances", {
+        Section: Number(selSection.value),
+        Type: inpType.value.trim(),
+        Date: inpDate.value,
+        Heure: inpHeure.value,
+        Lieu: inpLieu.value.trim(),
+        // Champ Affaires omis, colonne dérivée par formule (ReferenceList),
+        // jamais écrite à la main, au même titre que Etat pour les affaires.
+      });
+      await ctx.recharge();
+      annonce("Séance du " + inpDate.value + " enregistrée.");
+    },
+  }]);
+}
+
 /* ---- Export .ics : séances et échéances du périmètre ---- */
 
 function exporteIcs(ctx) {
@@ -228,7 +364,12 @@ export function renderSeance(cont, ctx) {
       h("p", { class: "muted" },
         (seance.fields.Type || "—") + " — " + store.structureSection(seance.fields.Section) +
         (seance.fields.Heure ? ", " + seance.fields.Heure : "") +
-        (seance.fields.Lieu ? ", " + seance.fields.Lieu : "")))));
+        (seance.fields.Lieu ? ", " + seance.fields.Lieu : ""))),
+    h("div", { class: "page-head-actions" },
+      h("button", {
+        class: "btn btn-secondaire btn-petit", title: "Imprimer la feuille de séance",
+        onclick: () => window.print(),
+      }, icone("imprimer"), "Imprimer"))));
 
   if (!affairesIds.length) {
     cont.append(h("p", { class: "vide" }, "Séance sans affaire (vie de la section : installation, élections)."));

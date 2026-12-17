@@ -64,8 +64,13 @@ export function setColonnesAccueil(n) { localStorage.setItem(CLE_COLONNES, Strin
 
 // Vue de l'onglet Séances : grille d'agenda ou liste.
 const CLE_VUE_SEANCES = "sd-vue-seances";
+const CLE_VUE_AGENDA = "sd-agenda-vue";
 export function vueSeances() { return localStorage.getItem(CLE_VUE_SEANCES) || "agenda"; }
 export function setVueSeances(v) { localStorage.setItem(CLE_VUE_SEANCES, v === "liste" ? "liste" : "agenda"); }
+
+// Granularité de l'agenda : mois (défaut) ou semaine.
+export function vueAgendaMode() { return localStorage.getItem(CLE_VUE_AGENDA) || "mois"; }
+export function setVueAgendaMode(v) { localStorage.setItem(CLE_VUE_AGENDA, v === "semaine" ? "semaine" : "mois"); }
 
 export function sectionsChoisies() {
   try { return JSON.parse(localStorage.getItem(CLE_SECTIONS) || "null"); } catch { return null; }

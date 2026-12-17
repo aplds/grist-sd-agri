@@ -10,8 +10,9 @@ import { h, annonce } from "./ui.js";
 import { icone } from "./icons.js";
 import {
   ROLES, roleCourant, setRole, roleActif, appliqueTheme, basculeTheme, themeCourant,
-  sectionsChoisies, setSectionsChoisies, sectionsVisibles,
+  sectionsChoisies, setSectionsChoisies, sectionsVisibles, moiId,
 } from "./roles.js";
+import { logoCeres } from "./logo.js";
 import { renderAccueil } from "./views/accueil.js";
 import { renderAffaire, modalNouvelleAffaire } from "./views/affaire.js";
 import { renderSeances, renderSeance } from "./views/seance.js";
@@ -87,19 +88,24 @@ function construisCoquille(racine) {
   }, icone(themeCourant() === "sombre" ? "soleil" : "lune"), themeCourant() === "sombre" ? "Clair" : "Sombre");
 
   const btnRafraichit = h("button", {
-    class: "btn btn-secondaire btn-petit", id: "btn-rafraichit", title: "Rafraîchir les données",
+    class: "btn btn-secondaire btn-petit", id: "btn-rafraichit", title: "Recharger les données du document Grist",
     onclick: () => ctx.recharge(),
   }, icone("rafraichir"), "Rafraîchir");
 
   // Marque : Cérès par défaut ; le logo de l'établissement le remplace
-  // s'il est déclaré (colonne Logo de la table Etablissement).
-  const logo = (etab && etab.fields.Logo) || "../../../assets/logo-ceres.svg";
+  // s'il est déclaré (colonne Logo de la table Etablissement). Le logo par
+  // défaut est inline (currentColor) pour suivre le thème sombre.
   const marque = h("div", { class: "bandeau-marque" },
-    h("img", { src: logo, alt: "Cérès", height: "34" }),
+    (etab && etab.fields.Logo)
+      ? h("img", { src: etab.fields.Logo, alt: "Logo de l'établissement", height: "34" })
+      : logoCeres(34),
     h("div", { class: "bandeau-titre" },
       h("span", { class: "bandeau-nom" }, "Cérès"),
-      h("small", { class: "bandeau-sous" },
-        ((etab && etab.fields.Denomination) || "Sections disciplinaires") + (DEMO ? " — démonstration" : ""))));
+      h("small", { class: "bandeau-sous" }, "Gestion des sections disciplinaires")));
+
+  // Identité : qui suis-je (profil déclaré) et sous quel rôle — toujours
+  // visible, même quand le sélecteur de rôle est masqué (mode widget).
+  const identite = h("span", { class: "bandeau-identite", id: "bandeau-identite" });
 
   // Enregistrement d'une affaire : un geste depuis n'importe quelle vue,
   // réservé aux rôles qui écrivent (visibilité réglée dans majOnglets).
@@ -119,7 +125,7 @@ function construisCoquille(racine) {
         onglet("#/textes", "Textes", "textes", "textes"),
         onglet("#/parametres", "Paramètres", "parametres", "parametres")),
       btnNouvelle,
-      h("div", { class: "bandeau-outils" }, selRole, perimetre(), btnTheme, btnRafraichit)),
+      h("div", { class: "bandeau-outils" }, identite, selRole, perimetre(), btnTheme, btnRafraichit)),
     h("main", { id: "contenu", class: "contenu" }),
     h("footer", { class: "pied" },
       h("span", {}, "Cérès — grist-sd-agri v3"),
@@ -181,7 +187,8 @@ function rend() {
   const hash = location.hash || "#/accueil";
   const [route, param] = hash.replace(/^#\//, "").split("/");
   cont.replaceChildren();
-  document.body.classList.remove("disc-ouverte");
+  document.body.classList.remove("disc-ouverte", "disc-presente");
+  majIdentite();
   ctx.params = { id: param ? Number(param) : null };
   if (route === "affaire" && param) renderAffaire(cont, ctx);
   else if (route === "seance" && param) renderSeance(cont, ctx);
@@ -199,6 +206,19 @@ function rend() {
   annonce("Vue « " + libelleVue + " » affichée.");
   const pied = document.getElementById("pied-charge");
   if (pied) pied.textContent = "données du " + (store.chargeLe || new Date()).toLocaleTimeString("fr-FR");
+}
+
+// Identité du bandeau : nom du profil déclaré (« qui suis-je ») et rôle
+// actif. Rester visible même sans sélecteur de rôle (mode widget).
+function majIdentite() {
+  const boite = document.getElementById("bandeau-identite");
+  if (!boite) return;
+  const role = roleActif();
+  const moi = store.parId("Membres", moiId());
+  const nom = moi ? ((moi.fields.Civilite || "") + " " + (moi.fields.Prenom || "") + " " + (moi.fields.NOM || "")).trim() : "";
+  boite.replaceChildren(
+    nom ? h("strong", {}, nom) : null,
+    h("span", { class: "muted" }, (nom ? " · " : "") + role.libelle));
 }
 
 function majOnglets(cle) {

@@ -63,7 +63,7 @@ export function renderAffaire(cont, ctx) {
             h("td", { style: "white-space:nowrap" }, ...liensFichier(p, ctx)),
             h("td", { style: "white-space:nowrap" },
               role.ecriture ? h("button", {
-                class: "btn btn-petit btn-secondaire",
+                class: "btn btn-petit btn-secondaire btn-icone",
                 title: "Mettre à la corbeille (récupérable)",
                 "aria-label": "Mettre la pièce « " + (p.fields.Designation || "") + " » à la corbeille (récupérable)",
                 onclick: async () => {
@@ -72,7 +72,7 @@ export function renderAffaire(cont, ctx) {
                     await ctx.recharge();
                   } catch (e) { alerte(document.body, String(e)); }
                 },
-              }, icone("corbeille"), "Corbeille") : null)))))
+              }, icone("corbeille")) : null)))))
       : h("p", { class: "vide" }, "Aucune pièce.");
     if (role.ecriture) {
       // Zone de dépôt : le glisser-déposer d'un fichier sur la fiche ouvre le
@@ -110,10 +110,11 @@ export function renderAffaire(cont, ctx) {
         h("td", {}, fmtDate(d.fields.Date)),
         h("td", { style: "white-space:nowrap" },
           h("button", {
-            class: "btn btn-petit btn-secondaire",
-            "aria-label": "Télécharger le document",
+            class: "btn btn-petit btn-secondaire btn-icone",
+            title: "Télécharger le document",
+            "aria-label": "Télécharger le document " + (d.fields.Trame ? store.champ("Trames", d.fields.Trame, "Nom") || "" : ""),
             onclick: () => telechargeDocument(d, affaire, ctx),
-          }, icone("telecharger"), "Télécharger"),
+          }, icone("telecharger")),
           role.ecriture ? h("select", {
             class: "select-petit",
             "aria-label": "Statut du document",
@@ -190,6 +191,8 @@ function panneauDiscussion(affaire, ctx) {
   const messages = ctx.store.messages(affaire.id);
   const ouvert = localStorage.getItem(CLE_DISC) !== "0";
   document.body.classList.toggle("disc-ouverte", ouvert);
+  // Le panneau existe (ouvert ou replié) : le contenu se dégage du rail.
+  document.body.classList.add("disc-presente");
 
   // Le panneau commence sous le bandeau (sticky, hauteur variable).
   const bandeau = document.querySelector(".bandeau");
@@ -416,11 +419,12 @@ function liensFichier(p, ctx) {
       nom ? h("span", { class: "nom-fichier" }, nom) : null,
       (taille !== null && taille !== undefined) ? h("span", { class: "taille-fichier" }, "(" + fmtTaille(taille) + ")") : null,
       h("a", {
-        class: "btn btn-petit btn-secondaire",
+        class: "btn btn-petit btn-secondaire btn-icone",
         href: ctx.api.urlFichier(id), target: "_blank", rel: "noopener",
         style: "text-decoration:none",
+        title: "Télécharger " + (nom || "le fichier de la pièce"),
         "aria-label": "Télécharger " + (nom || "le fichier de la pièce"),
-      }, icone("telecharger"), "Télécharger"));
+      }, icone("telecharger")));
   });
 }
 

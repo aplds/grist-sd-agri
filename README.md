@@ -25,7 +25,8 @@ celui de l'établissement dès qu'une colonne `Logo` de la table
 - **Fiche d'affaire** : chronologie des actes, décisions, documents générés,
   pièces du dossier.
 - **Séances** : préparation, quorum et effectifs légaux, commission par
-  affaire ; vue agenda du mois (séances et échéances) ou liste, export
+  affaire ; vue agenda (mois ou semaine) ou liste, programmation d'une
+  séance en un clic, impression de la feuille de séance, export
   calendrier `.ics`.
 - **Génération documentaire** : trames (saisine, convocation, décision...)
   filtrées par voie et public de l'affaire, aperçu en direct, champs libres,
@@ -54,6 +55,9 @@ celui de l'établissement dès qu'une colonne `Logo` de la table
 - **Archives** par année, **rôles** : secrétaire, directeur, agent,
   président. La navigation (onglets, bouton nouvelle affaire) vit dans le
   bandeau ; la marque « Cérès » cède la place au logo de l'établissement.
+  Le bandeau affiche en permanence le nom et le rôle de l'utilisateur, et
+  les actions des tables (télécharger, corbeille, restaurer) sont des
+  icônes seules, libellées au survol.
 
 ## Installation
 

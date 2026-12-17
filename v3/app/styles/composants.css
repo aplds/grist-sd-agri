@@ -497,3 +497,27 @@
 .textes-secondaire { border-style: dashed; }
 .textes-nav-secondaire { color: var(--ink-muted); }
 .textes-nav-secondaire.actif { color: var(--brand); }
+
+/* ---- Thème sombre : les boutons secondaires et de danger gardent leur
+   couleur (la règle sombre générique des .btn ne doit pas les noircir) ---- */
+[data-theme="sombre"] .btn-secondaire { color: var(--brand); }
+[data-theme="sombre"] .btn-danger { color: var(--error); }
+
+/* ---- Agenda : vue semaine (préparer ses audiences) ---- */
+.agenda-semaine { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.agenda-semaine-jour { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px; min-height: 92px; background: var(--bg-alt); display: flex; flex-direction: column; gap: 4px; }
+.agenda-semaine-jour.aujourdhui { border-color: var(--brand); background: var(--brand-soft); }
+.agenda-semaine-tete { display: flex; gap: 6px; align-items: baseline; }
+.agenda-semaine-evts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.agenda-semaine-evts .agenda-ev { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; }
+.agenda-ev-detail { font-size: var(--t-xs); color: var(--ink-muted); font-weight: 400; }
+@media (max-width: 900px) { .agenda-semaine { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .agenda-semaine { grid-template-columns: 1fr; } }
+
+/* ---- Panneau discussion replié : rail discret, et le contenu se
+   dégage du rail pour ne plus être couvert (boutons de table compris) ---- */
+.discussion.ferme .disc-bascule { padding: 10px 6px; font-size: var(--t-xs); }
+body.disc-presente .contenu { padding-right: 52px; }
+@media (min-width: 1280px) {
+  body.disc-ouverte .contenu { margin-right: min(360px, 24vw); padding-right: 0; }
+}
