@@ -539,3 +539,8 @@ body.disc-presente .contenu { padding-right: 52px; }
 .piece-rangee:last-child { border-bottom: none; }
 .piece-rangee .piece-nom { font-weight: 500; }
 .piece-rangee .piece-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+
+/* Assistant IA contextuel (fiche affaire, lot 3B). */
+.ia-fil { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin: 0.6rem 0; }
+.ia-bulle { padding: 8px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-alt); white-space: pre-wrap; }
+.ia-bulle.ia-question { background: var(--brand-soft); border-color: var(--brand); align-self: flex-end; max-width: 86%; }

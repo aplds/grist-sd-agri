@@ -7,6 +7,7 @@ import { roleActif, moiId } from "../roles.js";
 import { icone } from "../icons.js";
 import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE } from "../../schema.js";
 import { rendDocument, telecharge } from "../generation.js";
+import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 
 export function renderAffaire(cont, ctx) {
@@ -110,6 +111,15 @@ export function renderAffaire(cont, ctx) {
               catch (e) { alerte(document.body, String(e)); }
             },
           }, ...STATUTS_DOCUMENT.map((s) => h("option", { value: s, selected: s === d.fields.Statut }, s))) : null))))));
+  }
+
+  // Assistant IA contextuel : proposé sur la fiche quand l'assistant est
+  // activé dans les réglages (secrétariat et présidence, comme la
+  // discussion) ; la conversation vit le temps de la fiche ouverte.
+  if (role.messages) {
+    litConfig(ctx.api).then((cfg) => {
+      if (configUtilisable(cfg)) colonneDroite.append(carteAssistantIA(affaire, ctx, cfg));
+    }).catch(() => { /* silencieux : l'assistant est un complément */ });
   }
 
   grille.append(colonneGauche, colonneDroite);
@@ -387,6 +397,44 @@ function boutonVersionSignee(d, ctx, role) {
       onclick: () => inp.click(),
     }, icone("depose")) : null,
     inp);
+}
+
+// Assistant IA contextuel (fiche affaire) : fil de conversation en
+// session, le contexte est celui de l'affaire ouverte. La configuration
+// (clé comprise) reste dans les réglages.
+function carteAssistantIA(affaire, ctx, cfg) {
+  const fil = h("div", { class: "ia-fil", role: "log", "aria-label": "Conversation avec l'assistant" });
+  const zone = h("textarea", {
+    rows: 2, placeholder: "Poser une question sur cette affaire…",
+    "aria-label": "Question à l'assistant IA",
+  });
+  const btn = h("button", { class: "btn btn-petit", onclick: async () => {
+    const question = zone.value.trim();
+    if (!question) { zone.focus(); return; }
+    btn.disabled = true;
+    zone.value = "";
+    fil.append(h("div", { class: "ia-bulle ia-question" }, question));
+    const attente = h("div", { class: "ia-bulle muted" }, "L'assistant prépare sa réponse…");
+    fil.append(attente);
+    fil.scrollTop = fil.scrollHeight;
+    try {
+      const texte = await appelIA(cfg, messagesIA(cfg, affaire, ctx, question));
+      attente.replaceChildren(texte);
+      attente.classList.remove("muted");
+    } catch (e) {
+      attente.replaceChildren(String(e.message || e));
+    } finally {
+      btn.disabled = false;
+      fil.scrollTop = fil.scrollHeight;
+    }
+  } }, icone("ia"), "Demander");
+  return h("section", { class: "carte", id: "carte-assistant-ia" },
+    h("h2", { class: "carte-titre" }, "Assistant IA"),
+    h("p", { class: "muted petit" },
+      "Question libre sur cette affaire ; réponse à relire et vérifier, " +
+      "elle ne remplace pas l'analyse juridique."),
+    fil,
+    h("div", { class: "disc-composeur" }, zone, btn));
 }
 
 // Dépôt d'une pièce : le fichier part dans le document Grist (table interne
