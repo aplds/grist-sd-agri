@@ -19,11 +19,14 @@ celui de l'établissement dès qu'une colonne `Logo` de la table
   séances, échéances approchant, table du périmètre). Filtres d'état en un
   clic, recherche par numéro, nom ou INE. L'état d'une affaire n'est jamais
   saisi à la main, il découle des actes.
-- **Nouvelle affaire** : un bouton du bandeau enregistre l'affaire (numéro
-  automatique, personne poursuivie existante ou nouvelle avec son INE) et
-  crée l'acte de saisine.
-- **Fiche d'affaire** : chronologie des actes, décisions, documents générés,
-  pièces du dossier.
+- **Nouvelle affaire** : une vue entière enregistre l'affaire (numéro
+  automatique, personne poursuivie existante ou nouvelle avec son INE et sa
+  date de naissance), crée l'acte de saisine et, si un fichier est fourni,
+  le range dans le dossier Saisine ; la fiche s'ouvre aussitôt.
+- **Fiche d'affaire** : chronologie des actes, décisions, et le dossier de
+  l'affaire : pièces rangées en dossiers et sous-dossiers (chemin libre,
+  suggestions des dossiers connus), documents générés avec dépôt de la
+  version signée (PDF) qui passe le statut à Signé.
 - **Séances** : préparation, quorum et effectifs légaux, commission par
   affaire ; vue agenda (mois ou semaine) ou liste, programmation d'une
   séance en un clic, impression de la feuille de séance, export
@@ -47,14 +50,21 @@ celui de l'établissement dès qu'une colonne `Logo` de la table
   marquée « pour mémoire » : l'outil sert l'instruction en première
   instance.
 - **Paramètres** : réglages du document réservés à ses propriétaires —
-  le profil (« qui suis-je », qui pré-sélectionne les formulaires) et
-  l'Assistant IA.
+  l'établissement (dont l'en-tête des documents : Marianne et logo, logo
+  seul, ou texte seul), les sections et leurs membres, les secrétaires,
+  les personnes, les destinataires, le suivi des décisions, les
+  statistiques (par état, année, section), l'export des données (JSON
+  complet ou CSV des affaires), le profil (« qui suis-je », qui
+  pré-sélectionne les formulaires) et l'Assistant IA.
 - **Assistant IA (optionnel)** : une question sur l'affaire, une réponse
   du modèle pour aider à préparer les actes. Branché sur toute API
   compatible OpenAI (Albert par défaut) ; la configuration et la clé sont
   enregistrées dans le document et servent tous ses utilisateurs, et le
   contexte de l'affaire est envoyé à l'API configurée. L'assistant vit
-  dans l'onglet **Paramètres**, réservé aux propriétaires du document.
+  dans l'onglet **Paramètres**, réservé aux propriétaires du document ;
+  une fois activé, il apparaît aussi comme carte conversationnelle sur la
+  fiche de l'affaire ouverte (secrétariat et présidence), l'historique de
+  la conversation vivant le temps de la fiche.
 - **Archives** par année, **rôles** : secrétaire, directeur, agent,
   président. La navigation (onglets, bouton nouvelle affaire) vit dans le
   bandeau ; la marque « Cérès » cède la place au logo de l'établissement.
