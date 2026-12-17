@@ -560,3 +560,19 @@ body.disc-presente .contenu { padding-right: 52px; }
 .vignette-nom { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .vignette-info { display: inline-flex; align-items: center; gap: 4px; }
 .vignette-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* ---- Paramètres (lot 3C) : sous-navigation groupée, pages sans tableau ---- */
+.sous-nav { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 1.2rem; }
+.sous-nav-groupe { display: flex; flex-direction: column; gap: 5px; }
+.sous-nav-nom { font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); }
+.sous-nav-liste { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; }
+.sous-nav-lien { display: inline-block; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; color: var(--ink-2); font-size: var(--t-sm); }
+.sous-nav-lien:hover { border-color: var(--brand); color: var(--brand); }
+.sous-nav-lien.actif { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.reglage-panneau { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem 1.4rem; max-width: 780px; }
+.reglage-titre { font-size: var(--t-lg); margin-bottom: 0.3rem; }
+.liste-reglage { list-style: none; display: flex; flex-direction: column; }
+.liste-reglage-ligne { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.liste-reglage-ligne:last-child { border-bottom: none; }
+.liste-reglage-principal { font-weight: 600; }
+.liste-reglage-actions { margin-left: auto; display: flex; gap: 6px; }

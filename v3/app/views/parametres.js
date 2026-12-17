@@ -1,9 +1,10 @@
-// Onglet Paramètres v3 : les réglages du document, réservés à ses
-// propriétaires (rôle SECRÉTAIRE en simulation ; le branchement aux
-// comptes Grist lira user.Access et comparera à « owners »).
-// Cartes : établissement (dont l'en-tête des documents), sections,
-// membres, secrétaires, personnes, destinataires, suivi des décisions,
-// statistiques, export des données, mon profil, assistant IA.
+// Onglet Paramètres v3 : les réglages du document, une page à la fois.
+// Sous-navigation groupée en trois familles, sur le modèle de la v1 : ce qui
+// décrit la section et ses gens (Section), la bibliothèque des modèles
+// (Bibliothèque), et l'outil lui-même (Outil). Réservé aux propriétaires du
+// document (rôle SECRÉTAIRE en simulation ; le branchement aux comptes Grist
+// lira user.Access et comparera à « owners »), sauf les pages Destinataires
+// et Mon profil, qui reviendront à tous les secrétaires.
 
 import { h, modal, alerte, annonce, champLibelle, fmtDate } from "../ui.js";
 import { icone } from "../icons.js";
@@ -13,25 +14,222 @@ import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, 
 
 const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
 
+// Les pages des réglages, rangées en trois groupes : la section et ses gens,
+// la bibliothèque des modèles, l'outil lui-même.
+const SOUS_PAGES = [
+  { id: "sections", label: "Sections et membres", groupe: "Section" },
+  { id: "personnes", label: "Personnes", groupe: "Section" },
+  { id: "secretaires", label: "Secrétaires", groupe: "Section" },
+  { id: "destinataires", label: "Destinataires", groupe: "Section" },
+  { id: "decisions", label: "Suivi des décisions", groupe: "Bibliothèque" },
+  { id: "trames", label: "Trames", groupe: "Bibliothèque" },
+  { id: "etablissement", label: "Établissement", groupe: "Outil" },
+  { id: "assistant", label: "Assistant IA", groupe: "Outil" },
+  { id: "stats", label: "Statistiques", groupe: "Outil" },
+  { id: "donnees", label: "Données", groupe: "Outil" },
+  { id: "profil", label: "Mon profil", groupe: "Outil" },
+];
+
+// En production, ces pages reviennent à tous les secrétaires du document, pas
+// à ses seuls propriétaires : les destinataires des courriers se tiennent à
+// jour au fil des affaires, et l'identité suivra le compte Grist.
+const PARTAGE_SECRETAIRES = new Set(["destinataires", "profil"]);
+
+const PAGES = {
+  sections: pageSections,
+  personnes: pagePersonnes,
+  secretaires: pageSecretaires,
+  destinataires: pageDestinataires,
+  decisions: pageDecisions,
+  trames: pageTrames,
+  etablissement: pageEtablissement,
+  assistant: pageAssistant,
+  stats: pageStats,
+  donnees: pageDonnees,
+  profil: pageProfil,
+};
+
 export function renderParametres(cont, ctx) {
+  const demande = location.hash.replace(/^#\//, "").split("/")[1] || "";
+  const page = SOUS_PAGES.some((p) => p.id === demande) ? demande : "sections";
   cont.append(h("div", { class: "page-head" },
     h("div", {},
       h("h1", {}, "Paramètres"),
-      h("p", { class: "muted" }, "Réglages du document, réservés à ses propriétaires."))));
-  cont.append(carteEtablissement(ctx));
-  cont.append(carteSections(ctx));
-  cont.append(carteMembres(ctx));
-  cont.append(carteSecretaires(ctx));
-  cont.append(cartePersonnes(ctx));
-  cont.append(carteDestinataires(ctx));
-  cont.append(carteDecisions(ctx));
-  cont.append(carteStats(ctx));
-  cont.append(carteExport(ctx));
-  cont.append(carteProfil(ctx));
-  cont.append(carteAssistant(ctx));
+      h("p", { class: "muted" }, "Les réglages du document, une page à la fois."))));
+  cont.append(sousNav(page));
+  cont.append(h("div", { class: "reglage-panneau" }, PAGES[page](ctx)));
 }
 
-// ---- Établissement ----
+// Sous-navigation : les pastilles se rangent sous l'intitulé de leur groupe,
+// comme la v1 le faisait pour ses onze entrées de réglages.
+function sousNav(active) {
+  const groupes = ["Section", "Bibliothèque", "Outil"];
+  return h("nav", { class: "sous-nav", "aria-label": "Pages des réglages" },
+    ...groupes.map((g) => h("div", { class: "sous-nav-groupe" },
+      h("span", { class: "sous-nav-nom" }, g),
+      h("ul", { class: "sous-nav-liste" },
+        ...SOUS_PAGES.filter((p) => p.groupe === g).map((p) =>
+          h("li", {}, h("a", {
+            class: "sous-nav-lien" + (p.id === active ? " actif" : ""),
+            href: "#/parametres/" + p.id,
+            "aria-current": p.id === active ? "page" : null,
+          }, p.label)))))));
+}
+
+// Chaque page : un titre, une phrase, puis le contenu. Pas de tableau : les
+// listes se lisent comme des lignes d'un registre.
+function panneau(titre, texte, ...corps) {
+  return h("section", {},
+    h("h2", { class: "reglage-titre" }, titre),
+    texte ? h("p", { class: "muted" }, texte) : null,
+    ...corps);
+}
+
+function listeReglage(entrees) {
+  if (!entrees.length) return h("p", { class: "muted petit" }, "Aucune ligne pour l'instant.");
+  return h("ul", { class: "liste-reglage" }, ...entrees.map((e) =>
+    h("li", { class: "liste-reglage-ligne" },
+      h("span", { class: "liste-reglage-principal" }, e.principal),
+      e.secondaire ? h("span", { class: "muted petit" }, e.secondaire) : null,
+      e.actions ? h("span", { class: "liste-reglage-actions" }, ...e.actions) : null)));
+}
+
+// ---- Section : sections et membres ----
+
+function pageSections(ctx) {
+  const { store } = ctx;
+  const btnSection = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une section", [
+    { cle: "Structure", libelle: "Libellé de la section", requis: true },
+    { cle: "Type", libelle: "Type", type: "select", options: TYPES_SECTION.map((t) => [t, t]) },
+    { cle: "Portee", libelle: "Portée", type: "select", options: PORTEES_SECTION.map((t) => [t, t]) },
+    { cle: "Acronyme", libelle: "Acronyme (numérotation)" },
+    { cle: "Active", libelle: "Active", type: "checkbox", defaut: true },
+  ], async (v) => { await ctx.api.create("Sections", v); annonce("Section enregistrée."); }) },
+    icone("plus"), "Ajouter une section");
+  const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
+  const btnMembre = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un membre", [
+    { cle: "Section", libelle: "Section", type: "select", options: optionsSections, requis: true },
+    { cle: "Civilite", libelle: "Civilité", type: "select", options: CIVILITES.map((c) => [c, c]) },
+    { cle: "Prenom", libelle: "Prénom", requis: true },
+    { cle: "NOM", libelle: "Nom", requis: true },
+    { cle: "College", libelle: "Collège", type: "select", options: COLLEGES.map((c) => [c, c]) },
+    { cle: "Statut", libelle: "Titulaire ou suppléant", type: "select", options: STATUTS_MEMBRE.map((c) => [c, c]) },
+    { cle: "Mandat_debut", libelle: "Début de mandat", type: "date" },
+    { cle: "Mandat_fin", libelle: "Fin de mandat", type: "date" },
+    { cle: "Email", libelle: "Courriel" },
+  ], async (v) => {
+    await ctx.api.create("Membres", { ...v, Section: Number(v.Section) });
+    annonce("Membre enregistré.");
+  }) }, icone("plus"), "Ajouter un membre");
+  return panneau("Sections et membres",
+    "La ou les sections disciplinaires du document, et leur composition.",
+    h("h3", { class: "sous-titre" }, "Sections"),
+    btnSection,
+    listeReglage(store.sections().map((s) => ({
+      principal: s.fields.Structure || "Section",
+      secondaire: [s.fields.Type, s.fields.Active ? "active" : "inactive"].filter(Boolean).join(" · ") || "—",
+    }))),
+    h("h3", { class: "sous-titre" }, "Membres"),
+    btnMembre,
+    listeReglage(store.table("Membres").map((m) => ({
+      principal: nomMembre(m),
+      secondaire: [store.structureSection(m.fields.Section), m.fields.College, m.fields.Statut].filter(Boolean).join(" · ") || "—",
+    }))));
+}
+
+// ---- Section : personnes, secrétaires, destinataires ----
+
+function pagePersonnes(ctx) {
+  const { store } = ctx;
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une personne", [
+    { cle: "Type", libelle: "Type", type: "select", options: TYPES_PERSONNE.map((t) => [t, t]) },
+    { cle: "Civilite", libelle: "Civilité", type: "select", options: CIVILITES.map((c) => [c, c]) },
+    { cle: "Prenom", libelle: "Prénom", requis: true },
+    { cle: "NOM", libelle: "Nom", requis: true },
+    { cle: "Genre", libelle: "Genre", type: "select", options: GENRES.map((g) => [g, g]) },
+    { cle: "Date_naissance", libelle: "Date de naissance", type: "date" },
+    { cle: "INE", libelle: "INE (usagers)" },
+  ], async (v) => { await ctx.api.create("Personnes", v); annonce("Personne enregistrée."); }) }, icone("plus"), "Ajouter une personne");
+  return panneau("Personnes",
+    "Les personnes poursuivies ou entendues, au fil des affaires.",
+    btn,
+    listeReglage(store.table("Personnes").map((p) => ({
+      principal: nomMembre(p),
+      secondaire: [p.fields.Type, p.fields.INE].filter(Boolean).join(" · ") || "—",
+    }))));
+}
+
+function pageSecretaires(ctx) {
+  const { store } = ctx;
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un secrétaire", [
+    { cle: "Prenom", libelle: "Prénom", requis: true },
+    { cle: "NOM", libelle: "Nom", requis: true },
+    { cle: "Email", libelle: "Courriel (compte Grist)" },
+    { cle: "Fonction", libelle: "Fonction" },
+  ], async (v) => { await ctx.api.create("Secretaires", v); annonce("Secrétaire enregistré."); }) },
+    icone("plus"), "Ajouter un secrétaire");
+  return panneau("Secrétaires",
+    "Les secrétaires de sections, signataires des documents.",
+    btn,
+    listeReglage(store.table("Secretaires").map((s) => ({
+      principal: ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim() || "—",
+      secondaire: [s.fields.Email, s.fields.Fonction].filter(Boolean).join(" · ") || "—",
+    }))));
+}
+
+function pageDestinataires(ctx) {
+  const { store } = ctx;
+  const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un destinataire", [
+    { cle: "Qualite", libelle: "Qualité", requis: true },
+    { cle: "Nom_complet", libelle: "Nom complet", requis: true },
+    { cle: "Adresse", libelle: "Adresse" },
+    { cle: "Formule_de_politesse", libelle: "Formule de politesse" },
+    { cle: "Signature", libelle: "Signature" },
+    { cle: "Sections", libelle: "Sections concernées (aucune = toutes)", type: "checkboxes", options: optionsSections },
+  ], async (v) => { await ctx.api.create("Destinataires", v); annonce("Destinataire enregistré."); }) },
+    icone("plus"), "Ajouter un destinataire");
+  return panneau("Destinataires",
+    "Les destinataires des courriers, avec leur formule d'appel. Cette liste se tient à jour au fil des affaires : en production, elle revient à tous les secrétaires du document.",
+    btn,
+    listeReglage(store.table("Destinataires").map((d) => ({
+      principal: (d.fields.Qualite ? d.fields.Qualite + " " : "") + (d.fields.Nom_complet || "—"),
+      secondaire: (d.fields.Sections || []).length
+        ? (d.fields.Sections || []).map((id) => store.structureSection(id)).join(", ")
+        : "Toutes sections",
+    }))));
+}
+
+// ---- Bibliothèque : suivi des décisions, trames ----
+
+function pageDecisions(ctx) {
+  const { store } = ctx;
+  const decisions = store.table("Decisions");
+  return panneau("Suivi des décisions",
+    "Les décisions rendues, du prononcé à la fin du délai d'appel.",
+    listeReglage(decisions.map((d) => ({
+      principal: (store.champ("Affaires", d.fields.Affaire, "Numero") || "Affaire") + " — " + (d.fields.Nature || "décision"),
+      secondaire: [
+        (d.fields.Sanction && store.champ("Catalogues", d.fields.Sanction, "Libelle")) || d.fields.Autre_issue,
+        d.fields.Date_prononcement ? "prononcée le " + fmtDate(d.fields.Date_prononcement) : null,
+        d.fields.Date_notification ? "notifiée le " + fmtDate(d.fields.Date_notification) : null,
+        d.fields.Fin_delai_appel ? "fin de l'appel le " + fmtDate(d.fields.Fin_delai_appel) : null,
+      ].filter(Boolean).join(" · ") || "—",
+    }))));
+}
+
+function pageTrames(ctx) {
+  const { store } = ctx;
+  const trames = store.table("Trames");
+  return panneau("Trames",
+    "Les modèles dont partent les documents générés, rangés par voie de procédure.",
+    listeReglage(trames.map((t) => ({
+      principal: t.fields.Nom || "Trame",
+      secondaire: [t.fields.Voie, t.fields.Auteur, t.fields.Active === false ? "désactivée" : null].filter(Boolean).join(" · ") || "—",
+    }))));
+}
+
+// ---- Outil : établissement ----
 
 const CHAMPS_ETAB = [
   ["Denomination", "Dénomination"],
@@ -47,7 +245,7 @@ const CHAMPS_ETAB = [
   ["Qualite_dirigeant", "Qualité du dirigeant"],
 ];
 
-function carteEtablissement(ctx) {
+function pageEtablissement(ctx) {
   const { store } = ctx;
   const etab = store.etablissement();
   const controles = {};
@@ -69,9 +267,8 @@ function carteEtablissement(ctx) {
       alerte(document.body, String(e.message || e));
     }
   } }, icone("check"), "Enregistrer");
-  return h("section", { class: "carte" },
-    h("h2", { class: "carte-titre" }, "Établissement"),
-    h("p", { class: "muted" }, "L'en-tête des documents générés suit le réglage ci-dessous."),
+  return panneau("Établissement",
+    "L'identité de l'établissement ; l'en-tête des documents générés suit le réglage d'affichage ci-dessous.",
     h("div", { style: "display:grid;gap:0.7rem" },
       champLibelle("Dénomination", controles.Denomination),
       champLibelle("Acronyme (numérotation des affaires)", controles.Acronyme),
@@ -92,204 +289,15 @@ function carteEtablissement(ctx) {
       btn));
 }
 
-// ---- Listes : sections, membres, secrétaires, personnes, destinataires ----
+// ---- Outil : statistiques, données, profil ----
 
-// Modale d'ajout générique : chaque spec décrit un champ (texte, date,
-// select, case à cocher, liste de sections). La validation bloque sur les
-// champs requis sans fermer la modale.
-function formeAjout(ctx, titre, specs, cree) {
-  const controles = {};
-  const corps = h("div", { style: "display:grid;gap:0.7rem" },
-    ...specs.map((sp) => {
-      let c;
-      if (sp.type === "select") c = h("select", {}, ...sp.options.map((o) => h("option", { value: String(o[0]) }, o[1])));
-      else if (sp.type === "date") c = h("input", { type: "date" });
-      else if (sp.type === "checkbox") { c = h("input", { type: "checkbox" }); c.checked = sp.defaut !== false; }
-      else if (sp.type === "checkboxes") c = h("div", { style: "display:grid;gap:0.2rem" },
-        ...sp.options.map((o) => h("label", {}, h("input", { type: "checkbox", value: String(o[0]) }), " " + o[1])));
-      else c = h("input", { type: sp.type || "text", autocomplete: "off" });
-      controles[sp.cle] = c;
-      return champLibelle(sp.libelle, c);
-    }));
-  modal(titre, corps, [{
-    libelle: "Ajouter",
-    fait: async () => {
-      const valeurs = {};
-      for (const sp of specs) {
-        const c = controles[sp.cle];
-        if (sp.type === "checkboxes") {
-          const ids = [...c.querySelectorAll("input:checked")].map((i) => Number(i.value));
-          valeurs[sp.cle] = ids.length ? ["L", ids] : null;
-        } else if (sp.type === "checkbox") {
-          valeurs[sp.cle] = c.checked;
-        } else {
-          const v = String(c.value || "").trim();
-          if (sp.requis && !v) throw new Error(sp.libelle + " est obligatoire.");
-          valeurs[sp.cle] = v || null;
-        }
-      }
-      await cree(valeurs);
-      await ctx.recharge();
-    },
-  }]);
-}
-
-function carteTable(titre, sousTitre, entetes, lignes, bouton) {
-  return h("section", { class: "carte" },
-    h("h2", { class: "carte-titre" }, titre),
-    sousTitre ? h("p", { class: "muted" }, sousTitre) : null,
-    bouton,
-    lignes.length
-      ? h("table", { class: "tableau" },
-          h("thead", {}, h("tr", {}, ...entetes.map((e) => h("th", {}, e)))),
-          h("tbody", {}, ...lignes.map((l) => h("tr", {}, ...l.map((c) => h("td", {}, c))))))
-      : h("p", { class: "muted petit" }, "Aucune ligne pour l'instant."));
-}
-
-function carteSections(ctx) {
-  const { store } = ctx;
-  const sections = store.sections();
-  const lignes = sections.map((s) => [
-    s.fields.Structure || "—",
-    s.fields.Type || "—",
-    (s.fields.President && store.champ("Membres", s.fields.President, "NOM")) || "—",
-    s.fields.Active ? "Active" : "Inactive",
-  ]);
-  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une section", [
-    { cle: "Structure", libelle: "Libellé de la section", requis: true },
-    { cle: "Type", libelle: "Type", type: "select", options: TYPES_SECTION.map((t) => [t, t]) },
-    { cle: "Portee", libelle: "Portée", type: "select", options: PORTEES_SECTION.map((t) => [t, t]) },
-    { cle: "Acronyme", libelle: "Acronyme (numérotation)" },
-    { cle: "Active", libelle: "Active", type: "checkbox", defaut: true },
-  ], async (v) => { await ctx.api.create("Sections", v); annonce("Section enregistrée."); }) },
-    icone("plus"), "Ajouter une section");
-  return carteTable("Sections", "Les sections disciplinaires du document.",
-    ["Libellé", "Type", "Président", "État"], lignes, btn);
-}
-
-function carteMembres(ctx) {
-  const { store } = ctx;
-  const membres = store.table("Membres");
-  const lignes = membres.map((m) => [
-    store.structureSection(m.fields.Section),
-    ((m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || "")).trim(),
-    m.fields.College || "—",
-    m.fields.Statut || "—",
-  ]);
-  const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
-  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un membre", [
-    { cle: "Section", libelle: "Section", type: "select", options: optionsSections, requis: true },
-    { cle: "Civilite", libelle: "Civilité", type: "select", options: CIVILITES.map((c) => [c, c]) },
-    { cle: "Prenom", libelle: "Prénom", requis: true },
-    { cle: "NOM", libelle: "Nom", requis: true },
-    { cle: "College", libelle: "Collège", type: "select", options: COLLEGES.map((c) => [c, c]) },
-    { cle: "Statut", libelle: "Titulaire ou suppléant", type: "select", options: STATUTS_MEMBRE.map((c) => [c, c]) },
-    { cle: "Mandat_debut", libelle: "Début de mandat", type: "date" },
-    { cle: "Mandat_fin", libelle: "Fin de mandat", type: "date" },
-    { cle: "Email", libelle: "Courriel" },
-  ], async (v) => {
-    await ctx.api.create("Membres", { ...v, Section: Number(v.Section) });
-    annonce("Membre enregistré.");
-  }) }, icone("plus"), "Ajouter un membre");
-  return carteTable("Membres des sections", "La composition des sections, mandats compris.",
-    ["Section", "Nom", "Collège", "Statut"], lignes, btn);
-}
-
-function carteSecretaires(ctx) {
-  const { store } = ctx;
-  const secretaires = store.table("Secretaires");
-  const lignes = secretaires.map((s) => [
-    ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim(),
-    s.fields.Email || "—",
-    s.fields.Fonction || "—",
-  ]);
-  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un secrétaire", [
-    { cle: "Prenom", libelle: "Prénom", requis: true },
-    { cle: "NOM", libelle: "Nom", requis: true },
-    { cle: "Email", libelle: "Courriel (compte Grist)" },
-    { cle: "Fonction", libelle: "Fonction" },
-  ], async (v) => { await ctx.api.create("Secretaires", v); annonce("Secrétaire enregistré."); }) },
-    icone("plus"), "Ajouter un secrétaire");
-  return carteTable("Secrétaires", "Les secrétaires de sections, signataires des documents.",
-    ["Nom", "Courriel", "Fonction"], lignes, btn);
-}
-
-function cartePersonnes(ctx) {
-  const { store } = ctx;
-  const personnes = store.table("Personnes");
-  const lignes = personnes.map((p) => [
-    p.fields.Type || "—",
-    ((p.fields.Civilite || "") + " " + (p.fields.Prenom || "") + " " + (p.fields.NOM || "")).trim(),
-    p.fields.INE || "—",
-  ]);
-  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une personne", [
-    { cle: "Type", libelle: "Type", type: "select", options: TYPES_PERSONNE.map((t) => [t, t]) },
-    { cle: "Civilite", libelle: "Civilité", type: "select", options: CIVILITES.map((c) => [c, c]) },
-    { cle: "Prenom", libelle: "Prénom", requis: true },
-    { cle: "NOM", libelle: "Nom", requis: true },
-    { cle: "Genre", libelle: "Genre", type: "select", options: GENRES.map((g) => [g, g]) },
-    { cle: "Date_naissance", libelle: "Date de naissance", type: "date" },
-    { cle: "INE", libelle: "INE (usagers)" },
-  ], async (v) => { await ctx.api.create("Personnes", v); annonce("Personne enregistrée."); }) },
-    icone("plus"), "Ajouter une personne");
-  return carteTable("Personnes", "Les personnes poursuivies ou entendues, au fil des affaires.",
-    ["Type", "Nom", "INE"], lignes, btn);
-}
-
-function carteDestinataires(ctx) {
-  const { store } = ctx;
-  const destinataires = store.table("Destinataires");
-  const lignes = destinataires.map((d) => [
-    d.fields.Qualite || "—",
-    d.fields.Nom_complet || "—",
-    (d.fields.Sections || []).length ? (d.fields.Sections || []).map((id) => store.structureSection(id)).join(", ") : "Toutes sections",
-  ]);
-  const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
-  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un destinataire", [
-    { cle: "Qualite", libelle: "Qualité", requis: true },
-    { cle: "Nom_complet", libelle: "Nom complet", requis: true },
-    { cle: "Adresse", libelle: "Adresse" },
-    { cle: "Formule_de_politesse", libelle: "Formule de politesse" },
-    { cle: "Signature", libelle: "Signature" },
-    { cle: "Sections", libelle: "Sections concernées (aucune = toutes)", type: "checkboxes", options: optionsSections },
-  ], async (v) => { await ctx.api.create("Destinataires", v); annonce("Destinataire enregistré."); }) },
-    icone("plus"), "Ajouter un destinataire");
-  return carteTable("Destinataires", "Les destinataires des courriers, avec leur formule d'appel.",
-    ["Qualité", "Nom", "Sections"], lignes, btn);
-}
-
-// ---- Suivi des décisions ----
-
-function carteDecisions(ctx) {
-  const { store } = ctx;
-  const decisions = store.table("Decisions");
-  const lignes = decisions.map((d) => [
-    store.champ("Affaires", d.fields.Affaire, "Numero") || "—",
-    d.fields.Nature || "—",
-    (d.fields.Sanction && store.champ("Catalogues", d.fields.Sanction, "Libelle")) || d.fields.Autre_issue || "—",
-    d.fields.Date_prononcement ? fmtDate(d.fields.Date_prononcement) : "—",
-    d.fields.Date_notification ? fmtDate(d.fields.Date_notification) : "—",
-    d.fields.Fin_delai_appel ? fmtDate(d.fields.Fin_delai_appel) : "—",
-  ]);
-  return h("section", { class: "carte" },
-    h("h2", { class: "carte-titre" }, "Suivi des décisions"),
-    h("p", { class: "muted" }, "Les décisions rendues, du prononcé à la fin du délai d'appel."),
-    decisions.length
-      ? h("table", { class: "tableau" },
-          h("thead", {}, h("tr", {}, ...["Affaire", "Nature", "Issue", "Prononcé", "Notifiée", "Fin de l'appel"].map((e) => h("th", {}, e)))),
-          h("tbody", {}, ...lignes.map((l) => h("tr", {}, ...l.map((c) => h("td", {}, c))))))
-      : h("p", { class: "muted petit" }, "Aucune décision rendue pour l'instant."));
-}
-
-// ---- Statistiques ----
-
-function compteCle(entrées) {
+function compteCle(entrees) {
   const comptes = {};
-  for (const e of entrées) comptes[e] = (comptes[e] || 0) + 1;
+  for (const e of entrees) comptes[e] = (comptes[e] || 0) + 1;
   return Object.entries(comptes).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "fr"));
 }
 
-function carteStats(ctx) {
+function pageStats(ctx) {
   const { store } = ctx;
   const affaires = store.affaires();
   const parEtat = compteCle(affaires.map((a) => a.fields.Etat || "—"));
@@ -297,19 +305,19 @@ function carteStats(ctx) {
   const parSection = compteCle(affaires.map((a) => store.structureSection(a.fields.Section)));
   const bloc = (titre, comptes) => h("div", {},
     h("h3", { class: "sous-titre" }, titre),
-    ...comptes.map(([k, n]) => h("p", { class: "muted petit", style: "margin:0.15rem 0" }, k + " : " + n + (n > 1 ? " affaires" : " affaire"))));
-  return h("section", { class: "carte" },
-    h("h2", { class: "carte-titre" }, "Statistiques"),
-    h("p", { class: "muted" }, "Répartition des affaires du document, toutes années comprises."),
+    listeReglage(comptes.map(([k, n]) => ({
+      principal: k,
+      secondaire: n + (n > 1 ? " affaires" : " affaire"),
+    }))));
+  return panneau("Statistiques",
+    "Répartition des affaires du document, toutes années comprises.",
     h("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem" },
       bloc("Par état", parEtat),
       bloc("Par année", parAnnee),
       bloc("Par section", parSection)));
 }
 
-// ---- Export des données ----
-
-function carteExport(ctx) {
+function pageDonnees(ctx) {
   const { store } = ctx;
   const telecharge = (nom, contenu, mime) => {
     const blob = new Blob([contenu], { type: mime });
@@ -321,9 +329,8 @@ function carteExport(ctx) {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
   const csv = (ligne) => ligne.map((c) => '"' + String(c === null || c === undefined ? '' : c).replace(/"/g, '""') + '"').join(';');
-  return h("section", { class: "carte" },
-    h("h2", { class: "carte-titre" }, "Export des données"),
-    h("p", { class: "muted" }, "Emportez les données du document hors de Grist, sans quitter l'outil."),
+  return panneau("Données",
+    "Emportez les données du document hors de Grist, sans quitter l'outil.",
     h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap" },
       h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
         const tables = {};
@@ -342,13 +349,11 @@ function carteExport(ctx) {
       } }, icone("telecharger"), "Affaires (CSV)")));
 }
 
-// ---- Mon profil ----
-
 function nomMembre(m) {
   return ((m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || "")).trim();
 }
 
-function carteProfil(ctx) {
+function pageProfil(ctx) {
   const { store } = ctx;
   const membres = store.table("Membres");
   const sel = h("select", { id: "sel-moi", "aria-label": "Qui suis-je" },
@@ -359,21 +364,18 @@ function carteProfil(ctx) {
     setMoi(sel.value ? Number(sel.value) : null);
     annonce(sel.value ? "Profil enregistré : vos formulaires partiront pré-remplis." : "Profil effacé.");
   });
-  return h("section", { class: "carte" },
-    h("h2", { class: "carte-titre" }, "Mon profil"),
+  return panneau("Mon profil",
+    "Le profil pré-sélectionne votre nom dans les formulaires (participation à une séance). En production, le compte Grist déterminera l'identité : plus rien à choisir.",
     // Label manuel : champLibelle forcerait son propre id et écraserait
     // « sel-moi », que la recette et le futur branchement Grist visent.
-    h("div", { class: "champ" }, h("label", { for: "sel-moi" }, "Qui suis-je"), sel),
-    h("p", { class: "muted petit", style: "margin-top:0.6rem" },
-      "Le profil pré-sélectionne votre nom dans les formulaires (participation à une séance). " +
-      "En production, le compte Grist déterminera l'identité : plus rien à choisir."));
+    h("div", { class: "champ" }, h("label", { for: "sel-moi" }, "Qui suis-je"), sel));
 }
 
-// ---- Assistant IA (moteur : ../ia.js ; configuration : GristHidden_IA) ----
+// ---- Outil : assistant IA (moteur : ../ia.js ; configuration : GristHidden_IA) ----
 
-function carteAssistant(ctx) {
-  const carte = h("section", { class: "carte" },
-    h("h2", { class: "carte-titre" }, "Assistant IA"),
+function pageAssistant(ctx) {
+  const carte = h("section", {},
+    h("h2", { class: "reglage-titre" }, "Assistant IA"),
     h("p", { class: "muted" },
       "Aide à la rédaction et au suivi, question par question, sur une affaire choisie."));
   const etat = h("p", { class: "muted petit" }, "Lecture de la configuration…");
@@ -438,6 +440,46 @@ function bacDiscussion(cfg, ctx) {
     h("p", { class: "muted petit", style: "margin:0.4rem 0 0" },
       "Réponse générée par IA, à relire et vérifier : elle ne remplace pas l'analyse juridique. " +
       "Le contexte de l'affaire est envoyé à l'API configurée."));
+}
+
+// Modale d'ajout générique : chaque spec décrit un champ (texte, date,
+// select, case à cocher, liste de sections). La validation bloque sur les
+// champs requis sans fermer la modale.
+function formeAjout(ctx, titre, specs, cree) {
+  const controles = {};
+  const corps = h("div", { style: "display:grid;gap:0.7rem" },
+    ...specs.map((sp) => {
+      let c;
+      if (sp.type === "select") c = h("select", {}, ...sp.options.map((o) => h("option", { value: String(o[0]) }, o[1])));
+      else if (sp.type === "date") c = h("input", { type: "date" });
+      else if (sp.type === "checkbox") { c = h("input", { type: "checkbox" }); c.checked = sp.defaut !== false; }
+      else if (sp.type === "checkboxes") c = h("div", { style: "display:grid;gap:0.2rem" },
+        ...sp.options.map((o) => h("label", {}, h("input", { type: "checkbox", value: String(o[0]) }), " " + o[1])));
+      else c = h("input", { type: sp.type || "text", autocomplete: "off" });
+      controles[sp.cle] = c;
+      return champLibelle(sp.libelle, c);
+    }));
+  modal(titre, corps, [{
+    libelle: "Ajouter",
+    fait: async () => {
+      const valeurs = {};
+      for (const sp of specs) {
+        const c = controles[sp.cle];
+        if (sp.type === "checkboxes") {
+          const ids = [...c.querySelectorAll("input:checked")].map((i) => Number(i.value));
+          valeurs[sp.cle] = ids.length ? ["L", ids] : null;
+        } else if (sp.type === "checkbox") {
+          valeurs[sp.cle] = c.checked;
+        } else {
+          const v = String(c.value || "").trim();
+          if (sp.requis && !v) throw new Error(sp.libelle + " est obligatoire.");
+          valeurs[sp.cle] = v || null;
+        }
+      }
+      await cree(valeurs);
+      await ctx.recharge();
+    },
+  }]);
 }
 
 // Modale de configuration : URL, modèle, clé, instructions, drapeau actif.
