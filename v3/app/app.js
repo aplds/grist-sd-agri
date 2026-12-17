@@ -14,7 +14,8 @@ import {
 } from "./roles.js";
 import { logoCeres } from "./logo.js";
 import { renderAccueil } from "./views/accueil.js";
-import { renderAffaire, modalNouvelleAffaire } from "./views/affaire.js";
+import { renderAffaire } from "./views/affaire.js";
+import { renderNouvelleAffaire } from "./views/nouvelle-affaire.js";
 import { renderSeances, renderSeance } from "./views/seance.js";
 import { renderArchives } from "./views/archives.js";
 import { renderCorbeille } from "./views/corbeille.js";
@@ -112,7 +113,7 @@ function construisCoquille(racine) {
   // réservé aux rôles qui écrivent (visibilité réglée dans majOnglets).
   const btnNouvelle = h("button", {
     class: "btn btn-petit", id: "btn-nouvelle-affaire",
-    onclick: () => modalNouvelleAffaire(ctx),
+    onclick: () => ctx.navigue("#/nouvelle-affaire"),
   }, icone("plus"), "Nouvelle affaire");
 
   racine.append(
@@ -196,16 +197,18 @@ function rend() {
   if (route === "affaire" && param) renderAffaire(cont, ctx);
   else if (route === "seance" && param) renderSeance(cont, ctx);
   else if (route === "document" && param) renderDocument(cont, ctx);
+  else if (route === "nouvelle-affaire" && roleActif().ecriture) renderNouvelleAffaire(cont, ctx);
   else if (route === "seances") renderSeances(cont, ctx);
   else if (route === "archives") renderArchives(cont, ctx);
   else if (route === "corbeille") renderCorbeille(cont, ctx);
   else if (route === "textes") renderTextes(cont, ctx);
   else if (route === "parametres" && roleActif().parametres) renderParametres(cont, ctx);
   else renderAccueil(cont, ctx);
-  majOnglets(route === "affaire" || route === "document" ? "accueil" : route || "accueil");
+  majOnglets(route === "affaire" || route === "document" || route === "nouvelle-affaire" ? "accueil" : route || "accueil");
   const noms = { accueil: "Affaires", seances: "Séances", archives: "Archives", corbeille: "Corbeille", textes: "Textes", parametres: "Paramètres" };
   const libelleVue = route === "affaire" ? "Fiche de l'affaire"
     : route === "document" ? "Éditeur de document"
+    : route === "nouvelle-affaire" ? "Nouvelle affaire"
     : route === "seance" ? "Détail de la séance"
     : noms[route] || "Affaires";
   annonce("Vue « " + libelleVue + " » affichée.");
