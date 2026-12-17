@@ -35,6 +35,23 @@ const OUTILS = [
   { icone: "aligner-justifie", libelle: "Justifier", cmd: "justifyFull" },
 ];
 
+// La barre de mise en forme, partagée avec l'éditeur de trames : les
+// commandes natives du navigateur, zéro dépendance.
+export function barreOutils(page, libelle) {
+  return h("div", { class: "doc-barre", role: "toolbar", "aria-label": libelle || "Mise en forme du document" },
+    ...OUTILS.map((o) => h("button", {
+      class: "btn btn-petit btn-secondaire btn-icone",
+      type: "button",
+      title: o.libelle,
+      "aria-label": o.libelle,
+      onmousedown: (ev) => {
+        ev.preventDefault();
+        page.focus();
+        document.execCommand(o.cmd, false, null);
+      },
+    }, icone(o.icone))));
+}
+
 // Public de l'affaire déduit de sa voie de procédure.
 function publicAffaire(f) {
   return String(f.Voie_procedure || "").startsWith("Enseignants") ? "Enseignants-chercheurs" : "Usagers";
@@ -229,18 +246,7 @@ export function renderDocument(cont, ctx) {
   majPalette();
 
   // ---- Barre d'outils ----
-  const barre = h("div", { class: "doc-barre", role: "toolbar", "aria-label": "Mise en forme du document" },
-    ...OUTILS.map((o) => h("button", {
-      class: "btn btn-petit btn-secondaire btn-icone",
-      type: "button",
-      title: o.libelle,
-      "aria-label": o.libelle,
-      onmousedown: (ev) => {
-        ev.preventDefault();
-        page.focus();
-        document.execCommand(o.cmd, false, null);
-      },
-    }, icone(o.icone))));
+  const barre = barreOutils(page);
 
   // ---- Exports et enregistrement ----
   const trameId = () => docExistant && docExistant.fields.Trame ? docExistant.fields.Trame : Number(sel.value);

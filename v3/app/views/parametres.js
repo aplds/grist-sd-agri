@@ -10,7 +10,9 @@ import { h, modal, alerte, annonce, champLibelle, fmtDate } from "../ui.js";
 import { icone } from "../icons.js";
 import { moiId, setMoi } from "../roles.js";
 import { litConfig, ecritConfig, configUtilisable, appelIA, messagesIA, testConnexion, URL_DEFAUT } from "../ia.js";
-import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES } from "../../schema.js";
+import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME } from "../../schema.js";
+import { BALISES_TRAME } from "../generation.js";
+import { barreOutils } from "./document.js";
 
 const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
 
@@ -50,14 +52,15 @@ const PAGES = {
 };
 
 export function renderParametres(cont, ctx) {
-  const demande = location.hash.replace(/^#\//, "").split("/")[1] || "";
+  const morceaux = location.hash.replace(/^#\//, "").split("/");
+  const demande = morceaux[1] || "";
   const page = SOUS_PAGES.some((p) => p.id === demande) ? demande : "sections";
   cont.append(h("div", { class: "page-head" },
     h("div", {},
       h("h1", {}, "Paramètres"),
       h("p", { class: "muted" }, "Les réglages du document, une page à la fois."))));
   cont.append(sousNav(page));
-  cont.append(h("div", { class: "reglage-panneau" }, PAGES[page](ctx)));
+  cont.append(h("div", { class: "reglage-panneau" }, PAGES[page](ctx, morceaux[2] ? Number(morceaux[2]) : null)));
 }
 
 // Sous-navigation : les pastilles se rangent sous l'intitulé de leur groupe,
@@ -218,15 +221,153 @@ function pageDecisions(ctx) {
     }))));
 }
 
-function pageTrames(ctx) {
+function pageTrames(ctx, idTrame) {
+  if (idTrame) return editeurTrame(ctx, idTrame);
   const { store } = ctx;
   const trames = store.table("Trames");
+  const btnAjout = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une trame", [
+    { cle: "Nom", libelle: "Nom de la trame", requis: true },
+    { cle: "Format", libelle: "Format", type: "select", options: store.table("Formats").map((x) => [x.id, x.fields.Nom || "Format"]) },
+    { cle: "Objet", libelle: "Objet" },
+  ], async (v) => {
+    const id = await ctx.api.create("Trames", { Nom: v.Nom, Format: Number(v.Format), Objet: v.Objet || "", Active: true, Template_contenu: "" });
+    annonce("Trame créée.");
+    location.hash = "#/parametres/trames/" + id;
+  }) }, icone("plus"), "Ajouter une trame");
   return panneau("Trames",
-    "Les modèles dont partent les documents générés, rangés par voie de procédure.",
+    "Les modèles dont partent les documents générés, rangés par voie de procédure. Chaque trame s'ouvre dans l'éditeur, sur sa feuille A4.",
+    btnAjout,
     listeReglage(trames.map((t) => ({
       principal: t.fields.Nom || "Trame",
       secondaire: [t.fields.Voie, t.fields.Auteur, t.fields.Active === false ? "désactivée" : null].filter(Boolean).join(" · ") || "—",
+      actions: [h("button", {
+        class: "btn btn-petit btn-secondaire", type: "button",
+        "aria-label": "Modifier la trame " + (t.fields.Nom || ""),
+        onclick: () => { location.hash = "#/parametres/trames/" + t.id; },
+      }, icone("crayon"), "Modifier")],
     }))));
+}
+
+// L'éditeur de trames (3C-5) : la même feuille A4 que l'éditeur de
+// documents, mais les balises y restent visibles, puisque c'est un modèle.
+// Réservé aux propriétaires du document : la page vit dans les réglages.
+function editeurTrame(ctx, idTrame) {
+  const { store } = ctx;
+  const trame = store.parId("Trames", idTrame);
+  if (!trame) return panneau("Trames", null,
+    h("p", { class: "vide" }, "Cette trame n'existe plus."),
+    h("a", { class: "btn btn-secondaire btn-petit", href: "#/parametres/trames" }, icone("retour"), "Toutes les trames"));
+  const f = trame.fields;
+  const inpNom = h("input", { type: "text", value: String(f.Nom || ""), style: STYLE_CHAMP_IA, "aria-label": "Nom de la trame" });
+  const inpObjet = h("input", { type: "text", value: String(f.Objet || ""), style: STYLE_CHAMP_IA, "aria-label": "Objet de la trame" });
+  const selFormat = h("select", { "aria-label": "Format de la trame", style: STYLE_CHAMP_IA },
+    ...store.table("Formats").map((x) => h("option", { value: String(x.id), selected: x.id === f.Format }, x.fields.Nom || "Format")));
+  const selChoix = (label, valeurs, courante) => h("select", { "aria-label": label, style: STYLE_CHAMP_IA },
+    h("option", { value: "" }, "—"),
+    ...valeurs.map((v) => h("option", { value: v, selected: v === courante }, v)));
+  const selAuteur = selChoix("Auteur du document", AUTEURS_TRAME, f.Auteur);
+  const selDestinataire = selChoix("Destinataire du document", DESTINATAIRES_TRAME, f.Destinataire);
+  const selPublic = selChoix("Public visé", PUBLICS, f.Public);
+  const selVoie = selChoix("Voie de procédure", VOIES_TRAME, f.Voie);
+  const chkActive = h("input", { type: "checkbox" });
+  chkActive.checked = f.Active !== false;
+  const chkDecision = h("input", { type: "checkbox" });
+  chkDecision.checked = !!f.Decision_definitive;
+
+  // La feuille : le contenu de la trame, balises visibles et éditables.
+  const page = h("div", {
+    class: "doc-page",
+    role: "textbox",
+    "aria-multiline": "true",
+    "aria-label": "Contenu de la trame, texte modifiable",
+    spellcheck: "true",
+  });
+  page.contentEditable = "true";
+  page.innerHTML = String(f.Template_contenu || "");
+
+  // Les balises du modèle, à déposer au curseur comme les données de
+  // l'éditeur de documents.
+  const inpPalette = h("input", {
+    type: "search",
+    class: "doc-palette-recherche",
+    placeholder: "Chercher une balise (nom, date, numéro)…",
+    "aria-label": "Chercher une balise à insérer",
+  });
+  const zonePalette = h("div", { class: "doc-palette-liste" });
+  const insereAuCurseur = (texte) => {
+    const selDom = window.getSelection();
+    if (!selDom || !selDom.rangeCount || !page.contains(selDom.anchorNode)) {
+      const r = document.createRange();
+      r.selectNodeContents(page);
+      r.collapse(false);
+      selDom.removeAllRanges();
+      selDom.addRange(r);
+    }
+    page.focus();
+    document.execCommand("insertText", false, texte);
+  };
+  const majPalette = () => {
+    const q = String(inpPalette.value || "").trim().toLowerCase();
+    const items = BALISES_TRAME.filter((b) => !q || (b.label + " " + b.balise).toLowerCase().includes(q));
+    zonePalette.replaceChildren(...items.map((b) => h("button", {
+      class: "doc-palette-item",
+      type: "button",
+      title: "Insérer : " + b.balise,
+      onmousedown: (ev) => { ev.preventDefault(); insereAuCurseur(b.balise); },
+    },
+      h("span", { class: "doc-palette-label" }, b.label),
+      h("span", { class: "doc-palette-valeur" }, b.balise))));
+    if (!items.length)
+      zonePalette.append(h("p", { class: "muted petit", style: "margin:0" }, "Aucune balise ne correspond."));
+  };
+  inpPalette.addEventListener("input", majPalette);
+  majPalette();
+
+  const btnEnregistrer = h("button", { class: "btn", type: "button", onclick: async () => {
+    await ctx.api.update("Trames", trame.id, {
+      Nom: inpNom.value.trim() || "Trame",
+      Objet: inpObjet.value.trim(),
+      Format: Number(selFormat.value) || null,
+      Auteur: selAuteur.value,
+      Destinataire: selDestinataire.value,
+      Public: selPublic.value,
+      Voie: selVoie.value,
+      Active: chkActive.checked,
+      Decision_definitive: chkDecision.checked,
+      Template_contenu: page.innerHTML,
+    });
+    await ctx.recharge();
+    annonce("Trame enregistrée.");
+  } }, icone("check"), "Enregistrer la trame");
+
+  return h("div", { class: "doc-editeur trame-editeur" },
+    h("aside", { class: "doc-reglages" },
+      h("div", { class: "carte" },
+        h("h2", { class: "titre-bloc" }, "Réglages de la trame"),
+        champLibelle("Nom", inpNom),
+        champLibelle("Objet", inpObjet),
+        champLibelle("Format", selFormat),
+        champLibelle("Auteur", selAuteur),
+        champLibelle("Destinataire", selDestinataire),
+        champLibelle("Public", selPublic),
+        champLibelle("Voie de procédure", selVoie),
+        h("label", { style: "display:flex;gap:0.4rem;align-items:center" }, chkActive, "Trame active"),
+        h("label", { style: "display:flex;gap:0.4rem;align-items:center" }, chkDecision, "Décision définitive"),
+        btnEnregistrer),
+      h("div", { class: "carte" },
+        h("h2", { class: "titre-bloc" }, "Balises du modèle"),
+        h("p", { class: "muted petit", style: "margin:0" },
+          "Cherchez une balise, cliquez : elle s'insère dans la trame à l'endroit du curseur. " +
+          "Au moment de générer, chaque balise prend la valeur de l'affaire."),
+        inpPalette,
+        zonePalette),
+      h("p", { class: "muted petit", style: "margin:0" },
+        "La trame se règle à gauche et s'écrit à droite, comme une feuille de papier : " +
+        "les balises y restent visibles, puisque c'est un modèle."),
+      h("a", { class: "btn btn-secondaire btn-petit", href: "#/parametres/trames" }, icone("retour"), "Toutes les trames")),
+    h("div", { class: "doc-zone" },
+      barreOutils(page, "Mise en forme de la trame"),
+      h("div", { class: "doc-feuille" }, page)));
 }
 
 // ---- Outil : établissement ----

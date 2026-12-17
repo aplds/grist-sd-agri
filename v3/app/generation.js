@@ -214,6 +214,50 @@ export function paletteVariables(store, affaireId, trameId, libres = {}) {
   ].filter((x) => x.texte);
 }
 
+// Les balises qu'une trame peut porter, proposées par l'éditeur de trames
+// (lot 3C-5) : le propriétaire les dépose au curseur comme les données de
+// l'éditeur de documents. Chaque balise vit en texte dans la page A4.
+export const BALISES_TRAME = [
+  { label: "Numéro de l'affaire", balise: "{{Affaire}}.Numero" },
+  { label: "Motif de la saisine", balise: "{{Affaire}}.Motif" },
+  { label: "Prénom du poursuivi", balise: "{{Affaire}}.Poursuivi.Prenom" },
+  { label: "Nom du poursuivi", balise: "{{Affaire}}.Poursuivi.NOM" },
+  { label: "Numéro INE du poursuivi", balise: "{{Affaire}}.Poursuivi.INE" },
+  { label: "Date de naissance (en toutes lettres)", balise: "{{Affaire_Date_de_naissance}}.date(@long)" },
+  { label: "Date de saisine (en toutes lettres)", balise: "{{Affaire_Date_de_saisine}}.date(@long)" },
+  { label: "Section disciplinaire (formule complète)", balise: "{{Affaire_Section}}.Formule_complete" },
+  { label: "Objet de la trame", balise: "{{Template}}.Objet" },
+  { label: "Date de la séance d'examen (en toutes lettres)", balise: "{{Seance_d_examen_Date}}.date(@long)" },
+  { label: "Heure de passage", balise: "{{Affaire_Heure_de_passage}}" },
+  { label: "Lieu de la séance", balise: "{{Seance_d_examen}}.Lieu" },
+  { label: "Nature de la décision", balise: "{{Decision}}.Nature" },
+  { label: "Sanction prononcée", balise: "{{Decision}}.Sanction" },
+  { label: "Étudiant ou enseignant poursuivi (accordé)", balise: "{poursuivi_e}" },
+  { label: "Accord au genre (e)", balise: "{e}" },
+  { label: "Nom du poursuivi", balise: "{mec_nom}" },
+  { label: "Civilité du poursuivi", balise: "{mec_formule}" },
+  { label: "Adresse du poursuivi", balise: "{mec_adresse}" },
+  { label: "Ville de l'établissement", balise: "{ville}" },
+  { label: "Date du jour (en toutes lettres)", balise: "{date_formatee}" },
+  { label: "Nature de la section (usagers...)", balise: "{nature_section}" },
+  { label: "Courriel du secrétariat", balise: "{mail_sd}" },
+  { label: "Adresse du secrétariat", balise: "{sec_rue}" },
+  { label: "Code postal et ville du secrétariat", balise: "{sec_ville}" },
+  { label: "Formule d'appel du destinataire", balise: "{formule_destinataire}" },
+  { label: "Nom du destinataire", balise: "{destinataire}" },
+  { label: "Adresse du destinataire", balise: "{adresse}" },
+  { label: "Formule de l'émetteur", balise: "{f_emetteur}" },
+  { label: "Nom de l'émetteur", balise: "{nom_emetteur}" },
+  { label: "Établissement (nom complet)", balise: "{structure_nom_complet}" },
+  { label: "Président de la section", balise: "{section_president}" },
+  { label: "Secrétaire de la section", balise: "{secretaire}" },
+  { label: "Rapporteur", balise: "{rapporteur}" },
+  { label: "Visa code rural (paragraphe tout fait)", balise: "{visa_code_rural}" },
+  { label: "Compléments libres (rempli à la génération)", balise: "{Champ_libre}" },
+  { label: "Date libre (remplie à la génération)", balise: "{Date_libre}" },
+  { label: "Date butoir d'instruction (remplie à la génération)", balise: "{Date_butoir_instruction}" },
+];
+
 // ---- Le contexte d'une génération ----
 
 function secreteDeSection(store, section) {
