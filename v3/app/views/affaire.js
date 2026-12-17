@@ -2,12 +2,13 @@
 // attendus, décisions et pièces — selon le rôle (l'agent ne voit que
 // l'état ; le président ne voit que les documents finalisés).
 
-import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, aujourdhui, champLibelle } from "../ui.js";
+import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif } from "../roles.js";
 import { icone } from "../icons.js";
 import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE } from "../../schema.js";
 import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge } from "../generation.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
+import { litConfig, ecritConfig, configUtilisable, appelIA, messagesIA, testConnexion, URL_DEFAUT } from "../ia.js";
 
 export function renderAffaire(cont, ctx) {
   const { store } = ctx;
@@ -44,6 +45,7 @@ export function renderAffaire(cont, ctx) {
   }
 
   if (role.messages) colonneGauche.append(discussion(affaire, ctx));
+  if (role.ia) colonneGauche.append(assistantIA(affaire, ctx));
 
   if (role.documents === true) {
     colonneDroite.append(h("h3", { class: "titre-bloc" }, "Pièces du dossier"));
@@ -465,4 +467,108 @@ function formeActe(affaire, ctx) {
       await ctx.recharge();
     },
   }]);
+}
+
+// ---- Assistant IA (moteur : ../ia.js ; configuration : GristHidden_IA) ----
+
+const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
+
+function boutonConfigurerIA(ctx) {
+  return h("button", { class: "btn btn-secondaire btn-petit", onclick: () => ouvreModaleConfigIA(ctx) },
+    icone("ia"), "Configurer l'assistant");
+}
+
+// Bloc de la fiche : question libre sur l'affaire, réponse du modèle.
+// Visible pour le secrétariat, l'administration et la présidence (rôles) ;
+// la configuration (clé comprise) pour le secrétariat et l'administration.
+function assistantIA(affaire, ctx) {
+  const bloc = h("div", {});
+  bloc.append(h("h3", { class: "titre-bloc" }, "Assistant IA"));
+  const etat = h("p", { class: "muted petit", style: "margin:0 0 0.4rem" }, "Lecture de la configuration…");
+  bloc.append(etat);
+  litConfig(ctx.api).then((cfg) => {
+    etat.remove();
+    if (!configUtilisable(cfg)) {
+      bloc.append(h("p", { class: "muted petit", style: "margin:0 0 0.4rem" },
+        "Assistant non configuré : renseignez une clé API puis activez l'assistant."));
+      if (roleActif().iaConfig) bloc.append(boutonConfigurerIA(ctx));
+      else bloc.append(h("p", { class: "muted petit", style: "margin:0" },
+        "Le secrétariat ou l'administration peut le configurer."));
+      return;
+    }
+    bloc.append(h("p", { class: "muted petit", style: "margin:0 0 0.4rem" }, "Modèle : " + cfg.modele));
+    if (roleActif().iaConfig) bloc.append(boutonConfigurerIA(ctx));
+    const zone = h("textarea", {
+      rows: 3, placeholder: "Poser une question sur cette affaire…",
+      "aria-label": "Question à l'assistant IA",
+      style: STYLE_CHAMP_IA + ";resize:vertical;margin-top:0.6rem",
+    });
+    const reponse = h("div", { class: "ia-reponse", role: "status", "aria-live": "polite" });
+    const btn = h("button", { class: "btn btn-petit", style: "margin-top:0.4rem", onclick: async () => {
+      const question = zone.value.trim();
+      if (!question) { zone.focus(); return; }
+      btn.disabled = true;
+      reponse.replaceChildren();
+      reponse.append(h("p", { class: "muted petit", style: "margin:0" }, "Interrogation du modèle…"));
+      try {
+        const texte = await appelIA(cfg, messagesIA(cfg, affaire, ctx, question));
+        reponse.replaceChildren();
+        reponse.append(texte);
+      } catch (e) {
+        reponse.replaceChildren();
+        reponse.append(h("p", { class: "muted petit", style: "margin:0" }, String(e.message || e)));
+      } finally {
+        btn.disabled = false;
+      }
+    } }, icone("ia"), "Demander");
+    bloc.append(zone, btn, reponse,
+      h("p", { class: "muted petit", style: "margin:0.4rem 0 0" },
+        "Réponse générée par IA, à relire et vérifier : elle ne remplace pas l'analyse juridique. " +
+        "Le contexte de l'affaire est envoyé à l'API configurée."));
+  }).catch((e) => {
+    etat.remove();
+    bloc.append(h("p", { class: "muted petit" }, "Configuration illisible : " + String(e.message || e)));
+  });
+  return bloc;
+}
+
+// Modale de configuration : URL, modèle, clé, instructions, drapeau actif.
+// Enregistrer écrit la ligne unique de GristHidden_IA : la configuration
+// persiste dans le document et sert tous ses utilisateurs.
+function ouvreModaleConfigIA(ctx) {
+  litConfig(ctx.api).then((cfg) => {
+    const c = cfg || { url: URL_DEFAUT, modele: "", cle: "", instructions: "", actif: false };
+    const inUrl = h("input", { type: "text", value: c.url, style: STYLE_CHAMP_IA });
+    const inModele = h("input", { type: "text", value: c.modele, placeholder: "ex. openweight-small", style: STYLE_CHAMP_IA });
+    const inCle = h("input", { type: "password", value: c.cle, placeholder: "sk-…", autocomplete: "off", style: STYLE_CHAMP_IA });
+    const inInstr = h("textarea", { rows: 3, value: c.instructions, style: STYLE_CHAMP_IA + ";resize:vertical" });
+    const inActif = h("input", { type: "checkbox" });
+    inActif.checked = !!c.actif;
+    const corps = h("div", {},
+      champLibelle("URL de base de l'API (compatible OpenAI)", inUrl),
+      champLibelle("Modèle", inModele),
+      champLibelle("Clé API (Bearer)", inCle),
+      champLibelle("Instructions système (facultatif)", inInstr),
+      champLibelle("Assistant activé", inActif),
+      h("p", { class: "muted petit", style: "margin-top:0.6rem" },
+        "La clé est enregistrée dans le document (table masquée de l'interface Grist) : " +
+        "elle persiste avec lui et sert tous ses utilisateurs. Préférez une clé à quota limité."));
+    const litChamps = () => ({
+      url: inUrl.value.trim(),
+      modele: inModele.value.trim(),
+      cle: inCle.value.trim(),
+      instructions: inInstr.value.trim(),
+      actif: inActif.checked,
+    });
+    modal("Assistant IA — configuration", corps, [
+      { libelle: "Tester la connexion", secondaire: true, ferme: false, fait: async () => {
+          const rep = await testConnexion(litChamps());
+          annonce("Connexion réussie : " + String(rep).slice(0, 120));
+        } },
+      { libelle: "Enregistrer", fait: async () => {
+          await ecritConfig(ctx.api, litChamps());
+          await ctx.recharge();
+        } },
+    ]);
+  }).catch((e) => alerte(document.body, String(e.message || e)));
 }
