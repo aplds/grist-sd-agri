@@ -19,7 +19,8 @@
 import { h, modal, alerte, annonce, champLibelle, fmtDate, aujourdhui, echap } from "../ui.js";
 import { roleActif } from "../roles.js";
 import { icone } from "../icons.js";
-import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge, habille, corpsDe } from "../generation.js";
+import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge, habille, corpsDe, paletteVariables } from "../generation.js";
+import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 
 // Barre d'outils : commandes natives du navigateur, zéro dépendance.
 const OUTILS = [
@@ -71,8 +72,18 @@ export function renderDocument(cont, ctx) {
   // ---- Réglages (gauche) ----
   const trameInitiale = docExistant && docExistant.fields.Trame ? docExistant.fields.Trame
     : (trames[0] && trames[0].id) || null;
+  // Les trames sont regroupées par format (courrier, décision...) : une
+  // liste courte et lisible, pas un catalogue à défiler.
+  const groupesTrames = [];
+  for (const t of trames) {
+    const nomFormat = store.champ("Formats", t.fields.Format, "Nom") || "Autres trames";
+    let g = groupesTrames.find((x) => x.nom === nomFormat);
+    if (!g) { g = { nom: nomFormat, trames: [] }; groupesTrames.push(g); }
+    g.trames.push(t);
+  }
   const sel = h("select", { "aria-label": "Trame du document" },
-    ...trames.map((t) => h("option", { value: String(t.id), selected: t.id === trameInitiale }, t.fields.Nom)));
+    ...groupesTrames.map((g) => h("optgroup", { label: g.nom },
+      ...g.trames.map((t) => h("option", { value: String(t.id), selected: t.id === trameInitiale }, t.fields.Nom)))));
   const actes = store.actes(affaire.id);
   const selActe = h("select", { "aria-label": "Acte appelant" },
     h("option", { value: "" }, "— aucun —"),
@@ -98,17 +109,17 @@ export function renderDocument(cont, ctx) {
   let trameChoisie = trameInitiale;
 
   // En-tête d'établissement, réglé dans Paramètres (colonne
-  // Entete_documents) : « Marianne et logo » (défaut), « Logo seul » ou
-  // « Texte seul ». La feuille de style de la trame suffit sans réglage.
+  // Entete_documents) : « Logo et nom de l'établissement » (défaut),
+  // « Logo seul » ou « Texte seul ». La feuille de style de la trame
+  // suffit sans réglage : rien ne s'ajoute alors.
   const appliquePage = (html) => {
     page.innerHTML = html;
     if (page.querySelector("img") || page.querySelector(".doc-entete")) return;
-    const mode = String(etab.Entete_documents || "Marianne et logo");
+    const mode = String(etab.Entete_documents || "Logo et nom de létablissement");
     const entete = document.createElement("div");
     entete.className = "doc-entete";
-    if (mode === "Marianne et logo") {
-      entete.innerHTML = '<div class="doc-marianne">République française</div>' +
-        (etab.Logo ? '<img src="' + echap(etab.Logo) + '" alt="" />' : "") +
+    if (mode === "Logo et nom de létablissement") {
+      entete.innerHTML = (etab.Logo ? '<img src="' + echap(etab.Logo) + '" alt="" />' : "") +
         (etab.Denomination ? '<div><strong>' + echap(etab.Denomination) + '</strong></div>' : "");
     } else if (mode === "Logo seul" && etab.Logo) {
       entete.innerHTML = '<img src="' + echap(etab.Logo) + '" alt="" />';
@@ -143,6 +154,44 @@ export function renderDocument(cont, ctx) {
       zoneLibres.append(h("p", { class: "muted petit", style: "margin:0" }, "Cette trame n'attend aucun champ libre."));
   };
 
+  // ---- Palette : les données de l'affaire, à déposer au curseur ----
+  const inpPalette = h("input", {
+    type: "search",
+    class: "doc-palette-recherche",
+    placeholder: "Chercher une donnée (nom, date, numéro)…",
+    "aria-label": "Chercher une donnée à insérer",
+  });
+  const zonePalette = h("div", { class: "doc-palette-liste" });
+  const insereAuCurseur = (texte) => {
+    const selDom = window.getSelection();
+    if (!selDom || !selDom.rangeCount || !page.contains(selDom.anchorNode)) {
+      const r = document.createRange();
+      r.selectNodeContents(page);
+      r.collapse(false);
+      selDom.removeAllRanges();
+      selDom.addRange(r);
+    }
+    page.focus();
+    document.execCommand("insertText", false, texte);
+  };
+  const majPalette = () => {
+    const q = String(inpPalette.value || "").trim().toLowerCase();
+    const tramePalette = Number(sel.value) || trameChoisie || (trames[0] && trames[0].id);
+    const items = paletteVariables(store, affaire.id, tramePalette, libres)
+      .filter((x) => !q || (x.label + " " + x.texte).toLowerCase().includes(q));
+    zonePalette.replaceChildren(...items.map((x) => h("button", {
+      class: "doc-palette-item",
+      type: "button",
+      title: "Insérer : " + x.texte,
+      onmousedown: (ev) => { ev.preventDefault(); insereAuCurseur(x.texte); },
+    },
+      h("span", { class: "doc-palette-label" }, x.label),
+      h("span", { class: "doc-palette-valeur" }, x.texte.length > 44 ? x.texte.slice(0, 44) + "…" : x.texte))));
+    if (!items.length)
+      zonePalette.append(h("p", { class: "muted petit", style: "margin:0" }, "Aucune donnée ne correspond."));
+  };
+  inpPalette.addEventListener("input", majPalette);
+
   page.addEventListener("input", () => {
     if (retouche) return;
     retouche = true;
@@ -158,6 +207,7 @@ export function renderDocument(cont, ctx) {
       trameChoisie = cible;
       majChampsLibres();
       rendPage();
+      majPalette();
     };
     if (!retouche) { applique(); return; }
     modal("Changer de trame ?",
@@ -176,6 +226,7 @@ export function renderDocument(cont, ctx) {
     majChampsLibres();
     rendPage();
   }
+  majPalette();
 
   // ---- Barre d'outils ----
   const barre = h("div", { class: "doc-barre", role: "toolbar", "aria-label": "Mise en forme du document" },
@@ -219,6 +270,51 @@ export function renderDocument(cont, ctx) {
     } catch (e) { alerte(document.body, String(e)); }
   };
 
+  // ---- Assistant de rédaction : une pastille au coin de la feuille ----
+  // Façon Clippy, mais discret : il relit le document ou répond à une
+  // question sur l'affaire, et n'apparaît que s'il est configuré.
+  const NL = String.fromCharCode(10);
+  let configIA = null;
+  const reponseIA = h("div", { class: "doc-clippy-reponse" });
+  const questionIA = h("input", { type: "text", placeholder: "Une question sur l'affaire…", "aria-label": "Question à l'assistant de rédaction" });
+  const occupe = (txt) => reponseIA.replaceChildren(h("p", { class: "muted petit", style: "margin:0" }, txt));
+  const montreErreur = (e) => reponseIA.replaceChildren(h("p", { class: "muted", style: "margin:0" }, String((e && e.message) || e)));
+  const relit = async () => {
+    if (!configUtilisable(configIA)) { occupe("Assistant non configuré."); return; }
+    occupe("Relecture en cours…");
+    try {
+      const texte = page.innerText.slice(0, 12000);
+      const reponse = await appelIA(configIA, [
+        { role: "system", content: "Tu relis des courriers et des décisions d'une section disciplinaire d'un établissement public d'enseignement supérieur agricole. Signale les fautes d'orthographe, de grammaire et de typographie, les phrases maladroites et les mentions manifestement manquantes. Réponds en français, de façon concise et concrète, en citant les passages concernés." },
+        { role: "user", content: "Relis ce document et signale ce qui doit être corrigé :" + NL + NL + texte },
+      ]);
+      reponseIA.replaceChildren(h("p", { style: "margin:0;white-space:pre-wrap" }, reponse));
+    } catch (e) { montreErreur(e); }
+  };
+  const demandeIA = async () => {
+    const q = String(questionIA.value || "").trim();
+    if (!q) return;
+    occupe("Réflexion en cours…");
+    try {
+      const reponse = await appelIA(configIA, messagesIA(configIA, affaire, ctx, q));
+      reponseIA.replaceChildren(h("p", { style: "margin:0;white-space:pre-wrap" }, reponse));
+    } catch (e) { montreErreur(e); }
+  };
+  const carteIA = h("div", { class: "doc-clippy-carte", style: "display:none" },
+    h("div", { class: "doc-clippy-tete" },
+      h("strong", {}, "Assistant de rédaction"),
+      h("button", { class: "btn btn-petit btn-icone", type: "button", "aria-label": "Fermer l'assistant", onclick: () => { carteIA.style.display = "none"; } }, icone("fermer"))),
+    h("div", { class: "doc-clippy-actions" },
+      h("button", { class: "btn btn-petit btn-secondaire", type: "button", onclick: relit }, icone("crayon"), "Relire le document")),
+    h("div", { class: "doc-clippy-demander" },
+      questionIA,
+      h("button", { class: "btn btn-petit", type: "button", onclick: demandeIA }, "Demander")),
+    reponseIA);
+  const boutonIA = h("button", { class: "doc-clippy-bouton", type: "button", "aria-label": "Aide à la rédaction", title: "Aide à la rédaction", onclick: () => { carteIA.style.display = carteIA.style.display === "none" ? "" : "none"; } }, icone("ia"));
+  const zoneIA = h("div", { class: "doc-clippy" });
+  const majClippy = () => zoneIA.replaceChildren(...(configUtilisable(configIA) ? [boutonIA, carteIA] : []));
+  litConfig(ctx.api).then((c) => { configIA = c; majClippy(); }).catch(() => {});
+
   // ---- Assemblage ----
   cont.append(
     h("div", { class: "page-head" },
@@ -241,11 +337,18 @@ export function renderDocument(cont, ctx) {
                 " — modifiez le texte directement dans la page.")
             : h("div", {}, champLibelle("Trame", sel), zoneLibres, champLibelle("Acte appelant (facultatif)", selActe)),
           noteRetouche),
+        h("div", { class: "carte" },
+          h("h2", { class: "titre-bloc" }, "Données de l'affaire"),
+          h("p", { class: "muted petit", style: "margin:0" }, "Cherchez une donnée, cliquez : elle s'insère dans le texte à l'endroit du curseur."),
+          inpPalette,
+          zonePalette),
         h("p", { class: "muted petit", style: "margin:0" },
           "Le document se règle à gauche et se rédige à droite, directement dans la page : " +
           "cliquez dans le texte pour le modifier, la barre d'outils met en forme " +
-          "(gras, italique, listes, alignement), les raccourcis du clavier fonctionnent.")),
+          "(gras, italique, listes, alignement), les raccourcis du clavier fonctionnent, " +
+          "l'assistant au coin de la feuille relit ou conseille.")),
       h("div", { class: "doc-zone" },
         barre,
-        h("div", { class: "doc-feuille" }, page))));
+        h("div", { class: "doc-feuille" }, page),
+        zoneIA)));
 }

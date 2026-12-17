@@ -170,6 +170,50 @@ export function rendVariables(html, variables) {
   });
 }
 
+// ---- Palette de l'editeur ----
+
+// Les donnees utiles de l'affaire, resolues : le redacteur cherche une
+// donnee (nom, date, numero), la palette en montre la valeur, un clic la
+// depose dans le texte a la position du curseur. Les valeurs vides ou non
+// resolues ne sont pas proposees : la palette ne propose que du reel.
+export function paletteVariables(store, affaireId, trameId, libres = {}) {
+  const ctx = contexte(store, affaireId, trameId, libres);
+  if (!ctx) return [];
+  const v = ctx.variables;
+  const valeur = (gabarit) => {
+    let s = rendBalises(rendVariables(gabarit, v), ctx.scope);
+    s = String(s).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, "").trim();
+    if (s.includes("{{") || /\{[A-Za-z_]/.test(s)) return "";
+    return s;
+  };
+  return [
+    { label: "Numéro de l'affaire", texte: valeur("{{Affaire}}.Numero") },
+    { label: "Nom du poursuivi", texte: v.mec_nom },
+    { label: "Civilité du poursuivi", texte: v.mec_formule },
+    { label: "Adresse du poursuivi", texte: v.mec_adresse },
+    { label: "Désignation du poursuivi", texte: v.poursuivi_e },
+    { label: "Date de saisine", texte: v.date_de_saisine },
+    { label: "Date du jour", texte: v.date_formatee },
+    { label: "Ville", texte: v.ville },
+    { label: "Section disciplinaire", texte: valeur("{{Affaire_Section}}.Formule_complete") },
+    { label: "Président de la section", texte: v.section_president },
+    { label: "Secrétaire", texte: v.secretaire },
+    { label: "Rapporteur", texte: v.rapporteur },
+    { label: "Destinataire", texte: [v.formule_destinataire, v.destinataire].filter(Boolean).join(" ") },
+    { label: "Adresse du destinataire", texte: v.adresse },
+    { label: "Emetteur (formule)", texte: v.f_emetteur },
+    { label: "Emetteur (nom)", texte: v.nom_emetteur },
+    { label: "Date de la séance d'examen", texte: valeur("{{Seance_d_examen_Date}}.date(@long)") },
+    { label: "Heure de passage", texte: valeur("{{Affaire_Heure_de_passage}}") },
+    { label: "Lieu de la séance", texte: valeur("{{Seance_d_examen}}.Lieu") },
+    { label: "Nature de la décision", texte: valeur("{{Decision}}.Nature") },
+    { label: "Sanction prononcée", texte: valeur("{{Decision}}.Sanction") },
+    { label: "Secrétariat (adresse)", texte: v.sec_rue },
+    { label: "Secrétariat (courriel)", texte: v.mail_sd },
+    { label: "Établissement", texte: v.structure_nom_complet },
+  ].filter((x) => x.texte);
+}
+
 // ---- Le contexte d'une génération ----
 
 function secreteDeSection(store, section) {
@@ -332,9 +376,12 @@ const FEUILLE_VIERGE = [
 ].join("\n");
 
 export const CSS_DOCUMENT = [
-  'body { font-family: "Marianne", "Segoe UI", system-ui, Arial, sans-serif; color: #161616; max-width: 21cm; margin: 0 auto; padding: 24px 16px; font-size: 11.5pt; line-height: 1.45; background: #fff; }',
-  "p { margin: 0 0 8px; }",
+  'body { font-family: "Segoe UI", system-ui, Arial, sans-serif; color: #161616; max-width: 21cm; margin: 0 auto; padding: 28px 22px; font-size: 11.5pt; line-height: 1.5; background: #fff; }',
+  "p { margin: 0 0 10px; }",
   "table { border-collapse: collapse; } td, th { border: 1px solid #929292; padding: 4px 8px; }",
+  "p, li { orphans: 2; widows: 2; }",
+  "h1, h2, h3 { break-after: avoid; }",
+  "table { break-inside: avoid; }",
   "@media print { body { max-width: none; padding: 0; } }",
 ].join("\n");
 

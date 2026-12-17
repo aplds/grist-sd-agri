@@ -26,10 +26,13 @@ const mois = (n) => {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 };
 
+const LOGO_ETAB = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20120%2060'%3E%3Crect%20width='120'%20height='60'%20rx='8'%20fill='%231a7a4a'/%3E%3Ctext%20x='60'%20y='40'%20font-family='Arial'%20font-size='26'%20font-weight='bold'%20fill='%23fff'%20text-anchor='middle'%3EIAV%3C/text%3E%3C/svg%3E";
+
 export function demo() {
   return {
     Etablissement: [{ id: 1, fields: {
       Denomination: "Institut agronomique de Valmont (démo)", Acronyme: "IAV",
+      Logo: LOGO_ETAB,
       Tutelle: "Ministère chargé de l'agriculture", Ville: "Valmont",
       Adresse: "1 place de l'Institut", Code_postal: "35000",
       Dirigeant: "Mme la directrice générale", Qualite_dirigeant: "Directrice générale",

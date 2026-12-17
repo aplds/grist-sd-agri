@@ -89,7 +89,7 @@ export const NATURES_PIECE = [
   "Autre",
 ];
 export const SOURCES_PIECE = ["Dirigeant", "Poursuivi", "Victime", "Tiers", "Secrétariat"];
-export const ENTETES_DOCUMENT = ["Marianne et logo", "Logo seul", "Texte seul"];
+export const ENTETES_DOCUMENT = ["Logo et nom de létablissement", "Logo seul", "Texte seul"];
 export const TYPES_SEANCE = [
   "Installation (section)",
   "Examen (usagers)",

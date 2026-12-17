@@ -284,7 +284,7 @@ function pageEtablissement(ctx) {
       champLibelle("Qualité du dirigeant", controles.Qualite_dirigeant),
       champLibelle("En-tête des documents", selEntete),
       h("p", { class: "muted petit", style: "margin:0" },
-        "« Marianne et logo » : la mention République française, le logo et la dénomination ; " +
+        "« Logo et nom de létablissement » : le logo et la dénomination en tête des documents ; " +
         "« Logo seul » : le logo seul ; « Texte seul » : la dénomination seule."),
       btn));
 }

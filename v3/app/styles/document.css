@@ -42,7 +42,7 @@
   padding: 1.6cm 1.7cm;
   background: #fff;
   color: #161616;
-  font-family: "Marianne", "Segoe UI", system-ui, Arial, sans-serif;
+  font-family: "Segoe UI", system-ui, Arial, sans-serif;
   font-size: 11.5pt;
   line-height: 1.45;
   box-shadow: 0 2px 16px rgba(0, 0, 0, 0.22);
@@ -68,15 +68,6 @@
   margin: 0 0 22px;
 }
 .doc-entete img { height: 2.2cm; width: auto; }
-.doc-marianne {
-  font-size: 11pt;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  border-left: 4px solid #000;
-  padding-left: 10px;
-  align-self: center;
-}
 
 @media (max-width: 1000px) {
   .doc-editeur { grid-template-columns: 1fr; }
@@ -100,4 +91,83 @@
     box-shadow: none;
     border-radius: 0;
   }
+}
+
+/* ---- Palette de données (3C-4) : chercher, cliquer, déposer au curseur ---- */
+.doc-palette-recherche {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #d5d5d5;
+  border-radius: 8px;
+  font: inherit;
+}
+.doc-palette-liste {
+  display: grid;
+  gap: 6px;
+  max-height: 280px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.doc-palette-item {
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 1px solid #e2e2e2;
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.doc-palette-item:hover { border-color: #1a7a4a; background: #f2f8f4; }
+.doc-palette-label { font-weight: 600; }
+.doc-palette-valeur { color: #666; font-size: 0.8rem; }
+
+/* ---- Assistant de rédaction (3C-4) : pastille au coin de la feuille ---- */
+.doc-clippy-bouton {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: none;
+  background: #1a7a4a;
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.doc-clippy-bouton:hover { background: #14603a; }
+.doc-clippy-carte {
+  position: fixed;
+  bottom: 76px;
+  right: 20px;
+  width: min(340px, calc(100vw - 40px));
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #d5d5d5;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  z-index: 30;
+}
+.doc-clippy-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.doc-clippy-actions { display: grid; gap: 6px; }
+.doc-clippy-demander { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+.doc-clippy-demander input {
+  padding: 7px 10px;
+  border: 1px solid #d5d5d5;
+  border-radius: 8px;
+  font: inherit;
+}
+.doc-clippy-reponse { font-size: 0.9rem; max-height: 240px; overflow: auto; }
+.doc-clippy-reponse p { margin: 0; white-space: pre-wrap; }
+@media print {
+  .doc-clippy-bouton, .doc-clippy-carte { display: none !important; }
 }
