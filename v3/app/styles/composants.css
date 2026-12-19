@@ -376,13 +376,13 @@
 .btn-retour svg { flex: none; }
 
 /* ---- Discussion du dossier : panneau latéral façon messagerie ---- */
-.discussion { position: fixed; right: 0; bottom: 0; z-index: 40; width: min(360px, 92vw); display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--border); box-shadow: var(--ombre-vive); }
+.discussion { display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); margin-top: 16px; box-shadow: var(--ombre); }
 .disc-bascule { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: none; border-bottom: 1px solid var(--border); background: var(--brand-soft); color: var(--brand); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
 .disc-bascule:hover { background: var(--bg-contrast); }
 .disc-compte { margin-left: auto; background: var(--brand); color: #fff; border-radius: 999px; min-width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-xs); padding: 0 6px; }
 .disc-corps { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .disc-note { margin: 0; padding: 8px 14px 0; }
-.disc-fil { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.disc-fil { flex: 1; min-height: 0; max-height: 320px; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .disc-vide { margin: 0; }
 .disc-bulle { max-width: 86%; padding: 8px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-alt); align-self: flex-start; }
 .disc-mien { align-self: flex-end; background: var(--brand-soft); border-color: transparent; }
@@ -391,16 +391,8 @@
 .disc-composeur { padding: 10px 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: flex-end; }
 .disc-composeur textarea { flex: 1; font: inherit; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); color: var(--ink); resize: vertical; }
 
-/* Panneau replié : il ne reste que l’onglet vertical. */
-.discussion.ferme { width: auto; }
+/* Panneau replié : seule la barre de titre reste visible. */
 .discussion.ferme .disc-corps { display: none; }
-.discussion.ferme .disc-bascule { writing-mode: vertical-rl; transform: rotate(180deg); padding: 14px 8px; border-bottom: none; border-radius: var(--radius) 0 0 var(--radius); box-shadow: var(--ombre-vive); }
-.discussion.ferme .disc-compte { margin-left: 0; margin-top: 8px; }
-
-/* Écran large : le panneau ouvert pousse le contenu au lieu de le couvrir. */
-@media (min-width: 1280px) {
-  body.disc-ouverte .contenu { margin-right: min(360px, 24vw); }
-}
 
 /* ---- Barre de filtres (affaires) : chips d'état + recherche ---- */
 .barre-filtres { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
@@ -514,14 +506,6 @@
 @media (max-width: 900px) { .agenda-semaine { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 560px) { .agenda-semaine { grid-template-columns: 1fr; } }
 
-/* ---- Panneau discussion replié : rail discret, et le contenu se
-   dégage du rail pour ne plus être couvert (boutons de table compris) ---- */
-.discussion.ferme .disc-bascule { padding: 10px 6px; font-size: var(--t-xs); }
-body.disc-presente .contenu { padding-right: 52px; }
-@media (min-width: 1280px) {
-  body.disc-ouverte .contenu { margin-right: min(360px, 24vw); padding-right: 0; }
-}
-
 /* Dossier de l'affaire : arborescence des pièces (lot 3B). */
 .sous-titre { font-size: var(--t-sm); font-weight: 600; margin: 14px 0 8px; color: var(--ink-2); }
 .dossier-titre {
@@ -569,7 +553,7 @@ body.disc-presente .contenu { padding-right: 52px; }
 .sous-nav-lien { display: inline-block; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; color: var(--ink-2); font-size: var(--t-sm); }
 .sous-nav-lien:hover { border-color: var(--brand); color: var(--brand); }
 .sous-nav-lien.actif { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
-.reglage-panneau { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem 1.4rem; max-width: 780px; }
+.reglage-panneau { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem 1.4rem; }
 .reglage-titre { font-size: var(--t-lg); margin-bottom: 0.3rem; }
 .liste-reglage { list-style: none; display: flex; flex-direction: column; }
 .liste-reglage-ligne { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }

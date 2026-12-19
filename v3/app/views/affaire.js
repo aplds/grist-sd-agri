@@ -116,14 +116,15 @@ export function renderAffaire(cont, ctx) {
   grille.append(colonneGauche, colonneDroite);
   cont.append(grille);
 
-  if (role.messages) cont.append(panneauDiscussion(affaire, ctx));
-
   if (role.ecriture) {
     cont.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem" },
       h("button", { class: "btn", onclick: () => formeActe(affaire, ctx) }, icone("doc"), "Enregistrer un acte"),
       h("button", { class: "btn btn-secondaire", onclick: () => ctx.navigue("#/document/" + affaire.id) }, icone("doc"), "Générer un document"),
       h("button", { class: "btn btn-secondaire", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce")));
   }
+
+  // Discussion du dossier : dans le flux, sous la fiche, jamais en surimpression.
+  if (role.messages) cont.append(panneauDiscussion(affaire, ctx));
 }
 
 // Partie des Textes applicables correspondant à la voie de la affaire.
@@ -161,8 +162,8 @@ function entete(affaire, ctx) {
 
 // ---- Discussion du dossier : panneau latéral repliable, façon messagerie ----
 
-// Bande à droite de la fiche : le fil du dossier s'y déroule en bulles, la
-// saisie reste en bas, le panneau se replie sur son onglet vertical.
+// Sous la fiche, dans le flux : le fil du dossier s'y déroule en bulles,
+// la saisie reste en bas, le panneau se replie sur sa barre de titre.
 // Réservé au secrétariat et à la présidence de section (rôles), dans le
 // périmètre du dossier. L'auteur est inscrit par le document Grist à
 // l'écriture (compte réel via formule déclenchée) ; en accès anonyme il
@@ -178,13 +179,6 @@ function panneauDiscussion(affaire, ctx) {
   const role = roleActif();
   const messages = ctx.store.messages(affaire.id);
   const ouvert = localStorage.getItem(CLE_DISC) !== "0";
-  document.body.classList.toggle("disc-ouverte", ouvert);
-  // Le panneau existe (ouvert ou replié) : le contenu se dégage du rail.
-  document.body.classList.add("disc-presente");
-
-  // Le panneau commence sous le bandeau (sticky, hauteur variable).
-  const bandeau = document.querySelector(".bandeau");
-  const haut = bandeau ? Math.round(bandeau.getBoundingClientRect().bottom) : 0;
 
   // « Moi » : le profil déclaré dans Paramètres, sinon le rôle actif
   // (c'est lui qui signe en démo) — les bulles s'en distinguent.
@@ -229,7 +223,6 @@ function panneauDiscussion(affaire, ctx) {
   const aside = h("aside", {
     class: "discussion" + (ouvert ? "" : " ferme"),
     "aria-label": "Discussion du dossier",
-    style: "top:" + haut + "px",
   });
   const bascule = h("button", {
     class: "disc-bascule",
@@ -239,7 +232,6 @@ function panneauDiscussion(affaire, ctx) {
       const ferme = aside.classList.toggle("ferme");
       localStorage.setItem(CLE_DISC, ferme ? "0" : "1");
       bascule.setAttribute("aria-expanded", ferme ? "false" : "true");
-      document.body.classList.toggle("disc-ouverte", !ferme);
     },
   },
     icone("message"),

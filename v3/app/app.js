@@ -227,9 +227,12 @@ function majIdentite() {
   const role = roleActif();
   const moi = store.parId("Membres", moiId());
   const nom = moi ? ((moi.fields.Civilite || "") + " " + (moi.fields.Prenom || "") + " " + (moi.fields.NOM || "")).trim() : "";
-  boite.replaceChildren(
-    nom ? h("strong", {}, nom) : null,
-    h("span", { class: "muted" }, (nom ? " · " : "") + role.libelle));
+  // replaceChildren ne filtre pas les nuls : sans profil declare, le
+  // bandeau afficherait le mot null avant le role.
+  const enfants = [];
+  if (nom) enfants.push(h("strong", {}, nom));
+  enfants.push(h("span", { class: "muted" }, (nom ? " · " : "") + role.libelle));
+  boite.replaceChildren(...enfants);
 }
 
 function majOnglets(cle) {

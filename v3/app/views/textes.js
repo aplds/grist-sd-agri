@@ -112,19 +112,22 @@ function dessineSommaire(zone) {
 }
 
 function dessinePartie(zone, partie) {
-  zone.replaceChildren(
-    h("h2", { class: "textes-titre" }, partie.titre),
-    SECONDAIRES.has(partie.id)
-      ? h("p", { class: "textes-chapeau" },
-          "Pour mémoire : cette partie décrit une compétence exercée par une autre juridiction. ",
-          "Elle est consultable mais ne concerne pas l'instruction en première instance.")
-      : null,
+  // replaceChildren ne filtre pas les nuls : une partie non secondaire
+  // afficherait sinon le mot null entre le titre et le chapeau.
+  const noeuds = [h("h2", { class: "textes-titre" }, partie.titre)];
+  if (SECONDAIRES.has(partie.id)) {
+    noeuds.push(h("p", { class: "textes-chapeau" },
+      "Pour mémoire : cette partie décrit une compétence exercée par une autre juridiction. ",
+      "Elle est consultable mais ne concerne pas l'instruction en première instance."));
+  }
+  noeuds.push(
     h("p", { class: "textes-chapeau" }, partie.chapeau),
-    h("p", { class: "muted petit" }, META.avertissement),
-    ...partie.groupes.flatMap((g) => [
-      h("h3", { class: "textes-groupe" }, g.titre),
-      ...g.articles.map((a) => carte(a)),
-    ]));
+    h("p", { class: "muted petit" }, META.avertissement));
+  for (const g of partie.groupes) {
+    noeuds.push(h("h3", { class: "textes-groupe" }, g.titre));
+    for (const a of g.articles) noeuds.push(carte(a));
+  }
+  zone.replaceChildren(...noeuds);
 }
 
 function dessineRecherche(zone) {
