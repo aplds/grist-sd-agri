@@ -108,8 +108,7 @@
 
 /* Impression (feuille de séance) : le papier, sans la chrome. */
 @media print {
-  .bandeau, .pied, .page-head-actions, .discussion, .btn-retour, .barre-filtres { display: none !important; }
+  .bandeau, .pied, .page-head-actions, .panneau-lateral, .btn-retour, .barre-filtres { display: none !important; }
   .contenu { padding: 0 !important; margin: 0 !important; }
-  body.disc-presente .contenu { padding-right: 0 !important; }
   .carte { box-shadow: none !important; border: 1px solid #999; }
 }
