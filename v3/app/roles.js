@@ -29,7 +29,6 @@ export const ROLES = {
 const CLE_ROLE = "sd-role";
 const CLE_SECTIONS = "sd-sections";
 const CLE_THEME = "sd-theme";
-const CLE_MODE = "sd-mode-accueil";
 const CLE_MOI = "sd-moi";
 
 export function roleCourant() { return localStorage.getItem(CLE_ROLE) || "secretaire"; }
@@ -50,17 +49,6 @@ export function basculeTheme() {
   localStorage.setItem(CLE_THEME, themeCourant() === "sombre" ? "clair" : "sombre");
   appliqueTheme();
 }
-
-export function modeAccueil() { return localStorage.getItem(CLE_MODE) || "file"; }
-export function setModeAccueil(m) { localStorage.setItem(CLE_MODE, m); }
-
-// Densité de la file d'affaires : nombre de colonnes de sections (1 à 3).
-const CLE_COLONNES = "sd-colonnes";
-export function colonnesAccueil() {
-  const v = Number(localStorage.getItem(CLE_COLONNES));
-  return [1, 2, 3].includes(v) ? v : 1;
-}
-export function setColonnesAccueil(n) { localStorage.setItem(CLE_COLONNES, String(n)); }
 
 // Vue de l'onglet Séances : grille d'agenda ou liste.
 const CLE_VUE_SEANCES = "sd-vue-seances";

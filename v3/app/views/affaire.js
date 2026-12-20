@@ -104,28 +104,27 @@ export function renderAffaire(cont, ctx) {
     colonneDroite.append(conteneur);
   }
 
-  // Assistant IA contextuel : proposé sur la fiche quand l'assistant est
-  // activé dans les réglages (secrétariat et présidence, comme la
-  // discussion) ; la conversation vit le temps de la fiche ouverte.
-  if (role.messages) {
-    litConfig(ctx.api).then((cfg) => {
-      if (configUtilisable(cfg)) colonneDroite.append(carteAssistantIA(affaire, ctx, cfg));
-    }).catch(() => { /* silencieux : l'assistant est un complément */ });
-  }
-
   grille.append(colonneGauche, colonneDroite);
-  cont.append(grille);
-
+  const principal = h("div", { class: "fiche-principal" }, grille);
   if (role.ecriture) {
-    cont.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem" },
+    principal.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem" },
       h("button", { class: "btn", onclick: () => formeActe(affaire, ctx) }, icone("doc"), "Enregistrer un acte"),
       h("button", { class: "btn btn-secondaire", onclick: () => ctx.navigue("#/document/" + affaire.id) }, icone("doc"), "Générer un document"),
       h("button", { class: "btn btn-secondaire", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce")));
   }
 
-  // Discussion du dossier : dans le flux, sous la fiche, jamais en surimpression.
-  if (role.messages) cont.append(panneauDiscussion(affaire, ctx));
+  // Panneau latéral unique : Assistant IA et Discussion du dossier en
+  // onglets, à droite de la fiche, repliable. Réservé aux rôles qui y ont
+  // accès ; l'assistant n'y paraît que s'il est activé aux réglages.
+  if (role.messages) {
+    cont.append(h("div", { class: "fiche-avec-panneau" },
+      principal,
+      panneauLateral(affaire, ctx)));
+  } else {
+    cont.append(principal);
+  }
 }
+
 
 // Partie des Textes applicables correspondant à la voie de la affaire.
 function partieTextes(f) {
@@ -160,25 +159,102 @@ function entete(affaire, ctx) {
       h("strong", {}, f.Prochaine_action && f.Prochaine_action !== "—" ? f.Prochaine_action : "voie parcourue — affaire à clôturer")));
 }
 
-// ---- Discussion du dossier : panneau latéral repliable, façon messagerie ----
+// ---- Panneau latéral de la fiche : Assistant IA et Discussion en onglets ----
 
-// Sous la fiche, dans le flux : le fil du dossier s'y déroule en bulles,
-// la saisie reste en bas, le panneau se replie sur sa barre de titre.
-// Réservé au secrétariat et à la présidence de section (rôles), dans le
-// périmètre du dossier. L'auteur est inscrit par le document Grist à
-// l'écriture (compte réel via formule déclenchée) ; en accès anonyme il
-// reste vide et l'interface affiche « — ». En démo, le rôle actif signe
-// (api.js) et le profil déclaré dans Paramètres distingue « moi ».
-const CLE_DISC = "sd-disc-ouvert";
+// Un seul panneau à droite de la fiche, repliable : la Discussion du
+// dossier (secrétariat et présidence de section, dans le périmètre du
+// dossier) et l'Assistant IA quand les réglages l'activent. Le fil du
+// dossier s'y déroule en bulles, la saisie reste en bas. L'auteur est
+// inscrit par le document Grist à l'écriture (compte réel via formule
+// déclenchée) ; en accès anonyme il reste vide et l'interface affiche
+// « — ». En démo, le rôle actif signe (api.js) et le profil déclaré
+// dans Paramètres distingue « moi ».
+const CLE_PANNEAU_OUVERT = "sd-panneau-ouvert";
+const CLE_PANNEAU_ONGLET = "sd-panneau-onglet";
 
 function nomMembre(m) {
   return ((m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || "")).trim();
 }
 
-function panneauDiscussion(affaire, ctx) {
+function panneauLateral(affaire, ctx) {
+  const role = roleActif();
+  const ouvert = localStorage.getItem(CLE_PANNEAU_OUVERT) !== "0";
+  const aside = h("aside", {
+    class: "panneau-lateral" + (ouvert ? "" : " ferme"),
+    id: "panneau-lateral",
+    "aria-label": "Panneau de l'affaire : assistant et discussion",
+  });
+
+  const onglets = h("div", { class: "panneau-onglets", role: "tablist", "aria-label": "Panneau de l'affaire" });
+  const corps = h("div", { class: "panneau-corps" });
+  const pages = new Map();   // id d'onglet -> contenu
+  const boutons = new Map(); // id d'onglet -> bouton
+
+  function afficheOnglet(id, memorise = true) {
+    if (!pages.has(id)) id = "discussion";
+    if (memorise) localStorage.setItem(CLE_PANNEAU_ONGLET, id);
+    for (const [tid, b] of boutons) {
+      b.classList.toggle("actif", tid === id);
+      b.setAttribute("aria-selected", tid === id ? "true" : "false");
+    }
+    corps.replaceChildren(pages.get(id));
+  }
+
+  function ajouteOnglet(id, libelle, icn, contenu) {
+    pages.set(id, contenu);
+    const b = h("button", {
+      class: "panneau-onglet", role: "tab",
+      id: "onglet-" + id, "aria-controls": "panneau-" + id,
+      "aria-selected": "false",
+      onclick: () => afficheOnglet(id),
+    }, icone(icn), libelle);
+    boutons.set(id, b);
+    onglets.replaceChildren(...boutons.values());
+  }
+
+  function bascule(v) {
+    aside.classList.toggle("ferme", !v);
+    localStorage.setItem(CLE_PANNEAU_OUVERT, v ? "1" : "0");
+    rail.setAttribute("aria-expanded", v ? "true" : "false");
+    replier.setAttribute("aria-expanded", v ? "true" : "false");
+  }
+
+  const rail = h("button", {
+    class: "panneau-rail",
+    "aria-expanded": ouvert ? "true" : "false",
+    "aria-controls": "panneau-barre",
+    "aria-label": "Ouvrir le panneau de l'affaire",
+    onclick: () => bascule(true),
+  }, icone("retour"));
+
+  const replier = h("button", {
+    class: "panneau-replier",
+    "aria-expanded": ouvert ? "true" : "false",
+    "aria-controls": "panneau-barre",
+    "aria-label": "Replier le panneau de l'affaire",
+    onclick: () => bascule(false),
+  }, icone("retour"));
+
+  const barre = h("div", { class: "panneau-barre", id: "panneau-barre" }, onglets, replier);
+
+  ajouteOnglet("discussion", "Discussion", "message", contenuDiscussion(affaire, ctx));
+
+  // L'assistant n'est proposé que si les réglages l'activent ; l'onglet
+  // apparaît alors, et le dernier onglet choisi rouvre s'il existe.
+  litConfig(ctx.api).then((cfg) => {
+    if (!configUtilisable(cfg)) return;
+    ajouteOnglet("assistant", "Assistant IA", "ia", contenuAssistant(affaire, ctx, cfg));
+    if (localStorage.getItem(CLE_PANNEAU_ONGLET) === "assistant") afficheOnglet("assistant");
+  }).catch(() => { /* silencieux : l'assistant est un complément */ });
+
+  aside.append(rail, barre, corps);
+  afficheOnglet(localStorage.getItem(CLE_PANNEAU_ONGLET) === "assistant" ? "assistant" : "discussion", false);
+  return aside;
+}
+
+function contenuDiscussion(affaire, ctx) {
   const role = roleActif();
   const messages = ctx.store.messages(affaire.id);
-  const ouvert = localStorage.getItem(CLE_DISC) !== "0";
 
   // « Moi » : le profil déclaré dans Paramètres, sinon le rôle actif
   // (c'est lui qui signe en démo) — les bulles s'en distinguent.
@@ -220,33 +296,13 @@ function panneauDiscussion(affaire, ctx) {
     },
   }, icone("message"), "Envoyer");
 
-  const aside = h("aside", {
-    class: "discussion" + (ouvert ? "" : " ferme"),
-    "aria-label": "Discussion du dossier",
-  });
-  const bascule = h("button", {
-    class: "disc-bascule",
-    "aria-expanded": ouvert ? "true" : "false",
-    "aria-controls": "disc-corps",
-    onclick: () => {
-      const ferme = aside.classList.toggle("ferme");
-      localStorage.setItem(CLE_DISC, ferme ? "0" : "1");
-      bascule.setAttribute("aria-expanded", ferme ? "false" : "true");
-    },
-  },
-    icone("message"),
-    h("span", { class: "disc-bascule-texte" }, "Discussion du dossier"),
-    messages.length ? h("span", { class: "disc-compte" }, String(messages.length)) : null);
-
-  aside.append(bascule,
-    h("div", { class: "disc-corps", id: "disc-corps" },
-      h("p", { class: "disc-note muted petit" },
-        "Secrétariat et présidence de section, dans le périmètre du dossier."),
-      fil,
-      h("div", { class: "disc-composeur" }, zone, envoi)));
   requestAnimationFrame(() => { fil.scrollTop = fil.scrollHeight; });
-  return aside;
+  return h("div", { class: "panneau-page", role: "tabpanel", id: "panneau-discussion", "aria-labelledby": "onglet-discussion" },
+    h("p", { class: "disc-note muted petit" }, "Secrétariat et présidence de section, dans le périmètre du dossier."),
+    fil,
+    h("div", { class: "disc-composeur" }, zone, envoi));
 }
+
 function rangeeActe(a, ctx) {
   const f = a.fields;
   const role = roleActif();
@@ -503,10 +559,10 @@ function boutonVersionSignee(d, ctx, role) {
     inp);
 }
 
-// Assistant IA contextuel (fiche affaire) : fil de conversation en
-// session, le contexte est celui de l'affaire ouverte. La configuration
-// (clé comprise) reste dans les réglages.
-function carteAssistantIA(affaire, ctx, cfg) {
+// Assistant IA contextuel (onglet du panneau latéral) : fil de
+// conversation en session, le contexte est celui de l'affaire ouverte.
+// La configuration (clé comprise) reste dans les réglages.
+function contenuAssistant(affaire, ctx, cfg) {
   const fil = h("div", { class: "ia-fil", role: "log", "aria-label": "Conversation avec l'assistant" });
   const zone = h("textarea", {
     rows: 2, placeholder: "Poser une question sur cette affaire…",
@@ -532,8 +588,7 @@ function carteAssistantIA(affaire, ctx, cfg) {
       fil.scrollTop = fil.scrollHeight;
     }
   } }, icone("ia"), "Demander");
-  return h("section", { class: "carte", id: "carte-assistant-ia" },
-    h("h2", { class: "carte-titre" }, "Assistant IA"),
+  return h("div", { class: "panneau-page", role: "tabpanel", id: "panneau-assistant", "aria-labelledby": "onglet-assistant" },
     h("p", { class: "muted petit" },
       "Question libre sur cette affaire ; réponse à relire et vérifier, " +
       "elle ne remplace pas l'analyse juridique."),
