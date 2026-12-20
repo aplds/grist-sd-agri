@@ -12,6 +12,10 @@ celui de l'établissement dès qu'une colonne `Logo` de la table
 > **Version 3, en développement, sur cette branche.** La version 2, en usage
 > au quotidien, vit sur la branche `main`.
 
+**Essai sans installation :** la démo de cette version 3 est publiée à
+l'adresse <https://aplds.github.io/grist-sd-agri/v3/>. Elle fonctionne
+seule, avec des données d'exemple, dans n'importe quel navigateur.
+
 ## Ce qu'il fait
 
 - **File des affaires** par section, triée par prochaine échéance, en une à
