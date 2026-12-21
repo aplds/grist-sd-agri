@@ -22,6 +22,7 @@ import { barreOutils } from "./document.js";
 import { procedure, compositionAttendue, collegeDe, libelleFormation, libelleOrgane, LIBELLES_COLLEGES_V3, REGIME_EC } from "../procedure.js";
 import { numeroerActes, registreActes, COLONNES_REGISTRE } from "../registre.js";
 import { boutonExportListe } from "../exports.js";
+import { pageImportTableur } from "../import-tableur.js";
 import { actif, journal, videJournal, serveur, setServeur, diagnostique, effaceEtat, sauveEtat } from "../autonome.js";
 import { anneauSVG, camembertSVG, colonnesSVG, barresHTML, legendeHTML } from "../graphes.js";
 
@@ -42,6 +43,7 @@ const SOUS_PAGES = [
   { id: "stats", label: "Rapport d'activité", groupe: "Outil" },
   { id: "donnees", label: "Données", groupe: "Outil" },
   { id: "import", label: "Import", groupe: "Outil" },
+  { id: "import-tableur", label: "Import de tableur", groupe: "Outil" },
   { id: "profil", label: "Mon profil", groupe: "Outil" },
   { id: "autonome", label: "Mode autonome", groupe: "Outil", demo: true },
 ];
@@ -68,6 +70,7 @@ const PAGES = {
   stats: pageStats,
   donnees: pageDonnees,
   import: pageImport,
+  "import-tableur": pageImportTableur,
   profil: pageProfil,
   autonome: pageAutonome,
 };
