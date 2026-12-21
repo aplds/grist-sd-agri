@@ -368,7 +368,7 @@ export function contexte(store, affaireId, trameId, libres = {}, opts = {}) {
   const decisions = store.decisions(affaireId).slice().sort((a, b) =>
     String(b.fields.Date_prononcement || b.fields.Date_seance || "").localeCompare(String(a.fields.Date_prononcement || a.fields.Date_seance || "")));
   const decision = decisions[0] || null;
-  const acteSaisine = store.actes(affaireId).filter((a) => a.fields.Type === "Saisine").pop();
+  const acteSaisine = store.actes(affaireId).filter((a) => a.fields.Type === "Saisine").shift();
   const secretaire = secreteDeSection(store, section);
 
   const auteur = auteurDocument(store, section, trame, { rapporteur, vp: !!opts.vp });
