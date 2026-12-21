@@ -121,6 +121,14 @@ export class ApiGrist {
     }
   }
 
+  // Double écriture : actions utilisateur groupées (applyUserActions),
+  // exécutées avec les droits du compte courant — Editor restreint en
+  // production, jamais une session Owner. Un seul appel par geste, sans
+  // présumer d'atomicité : l'appelant contrôle le résultat et journalise.
+  async applique(actions) {
+    return globalThis.grist.docApi.applyUserActions(actions);
+  }
+
   // ---- Pièces jointes (API attachments, éprouvée sur 1.7.22 et sur
   // grist.numerique.gouv.fr via le PoC grist-file-manager) ----
 
@@ -250,6 +258,30 @@ export class ApiDemo {
     const i = t.findIndex((x) => x.id === id);
     if (i >= 0) t.splice(i, 1);
     return true;
+  }
+
+  // Démo : interprétation minimale des actions utilisateur (le même format
+  // que grist.docApi.applyUserActions) dans les tables en mémoire.
+  async applique(actions) {
+    const ids = [];
+    for (const a of actions || []) {
+      const nom = a[0], table = a[1];
+      if (nom === "AddRecord") ids.push(await this.create(table, a[3]));
+      else if (nom === "BulkAddRecord") {
+        // Format réel Grist : identifiants (null pour la création) puis une
+        // carte colonne -> liste de valeurs, convertie ici en lignes.
+        const n = (a[2] || []).length;
+        for (let i = 0; i < n; i++) {
+          const f = {};
+          for (const [c, vals] of Object.entries(a[3] || {})) f[c] = vals[i];
+          ids.push(await this.create(table, f));
+        }
+      }
+      else if (nom === "UpdateRecord") await this.update(table, a[2], a[3]);
+      else if (nom === "BulkRemoveRecord") for (const id of a[2] || []) await this.supprime(table, id);
+      else throw new Error("Action inconnue (démo) : " + nom);
+    }
+    return { ids };
   }
 
   // Démo : le fichier vit en mémoire dans la page (aucun document Grist).

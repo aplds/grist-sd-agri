@@ -57,6 +57,21 @@ export function demo() {
       { id: 2, fields: { Type: "Personnel", Civilite: "M.", Prenom: "Alain", NOM: "TERMIER", Corps: "Professeur des universités" } },
       { id: 3, fields: { Type: "Usager", Civilite: "Mme", Prenom: "Léa", NOM: "MARCHAND" } },
     ],
+    // Machine a etats de la voie « Usagers - Ordinaire » (conforme au seed
+    // de procedure) : la demo affiche le vrai chemin, etapes comprises.
+    Etapes: [
+      { id: 1, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/1", Libelle: "Pré-saisine", Acte_declencheur: "Signalement", Ordre: 1 } },
+      { id: 2, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/2", Libelle: "Poursuite décidée", Acte_declencheur: "Décision de poursuite", Ordre: 2 } },
+      { id: 3, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/3", Libelle: "Saisine", Acte_declencheur: "Saisine", Ordre: 3 } },
+      { id: 4, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/4", Libelle: "Communication", Acte_declencheur: "Communication", Ordre: 4 } },
+      { id: 5, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/5", Libelle: "Instruction", Acte_declencheur: "Désignation du rapporteur", Ordre: 5 } },
+      { id: 6, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/6", Libelle: "Examen", Acte_declencheur: "Séance", Ordre: 6 } },
+      { id: 7, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/7", Libelle: "Délibéré", Acte_declencheur: "Délibéré", Ordre: 7 } },
+      { id: 8, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/8", Libelle: "Décision rendue", Acte_declencheur: "Décision", Ordre: 8 } },
+      { id: 9, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/9", Libelle: "Notifiée", Acte_declencheur: "Notification", Ordre: 9 } },
+      { id: 10, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/10", Libelle: "Appel", Acte_declencheur: "Transmission au greffe", Ordre: 10 } },
+      { id: 11, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/11", Libelle: "Terminée", Acte_declencheur: "Clôture", Ordre: 11 } },
+    ],
     Catalogues: [
       { id: 1, fields: { Categorie: "Motif", Libelle: "Plagiat", Public: "Usagers" } },
       { id: 2, fields: { Categorie: "Sanction usagers", Libelle: "Avertissement", Public: "Usagers", Effacable: true } },
@@ -120,12 +135,27 @@ export function demo() {
       { id: 8, fields: { Seance: 2, Membre: 6, Affaire: 4, Role: "Président", Present: true, Audience_entiere: true } },
       { id: 9, fields: { Seance: 2, Membre: 7, Affaire: 4, Role: "Rapporteur", Present: true, Audience_entiere: true } },
     ],
+    Affaire_Personnes: [
+      { id: 1, fields: { Affaire: 2, Personne: 1, Qualite: "Mis en cause" } },
+      { id: 2, fields: { Affaire: 3, Personne: 3, Qualite: "Mis en cause" } },
+    ],
+    Suivi_Acces: [],
+    Suivi_Journal: [],
+    Pub_Habilitations: [],
+    Pub_Evenements: [],
+    Pub_Documents: [],
+    Pub_Parametres: [
+      { id: 1, fields: { Cle: "contact", Valeur: "Secrétariat de la section disciplinaire" } },
+      { id: 2, fields: { Cle: "courriel", Valeur: "section.disciplinaire@iav-valmont.fr" } },
+      { id: 3, fields: { Cle: "mention_synthese", Valeur: "Cette synthèse ne remplace pas les courriers officiels : seules les notifications écrites font foi." } },
+      { id: 4, fields: { Cle: "aide", Valeur: "Cet espace présente l'avancement de la procédure disciplinaire vous concernant. Il est en lecture seule : pour toute question, contactez le secrétariat." } },
+    ],
     Decisions: [
       { id: 1, fields: { Affaire: 2, Nature: "Sanction", Sanction: 2, Sursis: false, Date_seance: jour(-5), Date_prononcement: jour(-5), Date_notification: jour(-3), Fin_delai_appel: mois(2), Effacement_prevu: mois(36), Signe_president: 1, Signe_secretaire: 1 } },
       { id: 2, fields: { Affaire: 5, Nature: "Sanction", Sanction: 2, Sursis: false, Date_prononcement: jour(-370), Date_notification: jour(-365), Fin_delai_appel: jour(-305), Effacement_prevu: mois(-305 + 1095), Signe_president: 1, Signe_secretaire: 1 } },
     ],
     Documents: [
-      { id: 1, fields: { Affaire: 2, Trame: 2, Acte: 5, Statut: "Signé", Date: jour(-5) } },
+      { id: 1, fields: { Affaire: 2, Trame: 2, Acte: 5, Statut: "Signé", Date: jour(-5), Destinataire_pers: 1 } },
       { id: 2, fields: { Affaire: 1, Trame: 1, Statut: "Brouillon", Date: jour(-30) } },
     ],
     Pieces: [

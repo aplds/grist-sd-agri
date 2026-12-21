@@ -471,6 +471,21 @@ export async function selfTest(api) {
       "Toutes/voie", tramesSeed.length + " trames");
 
     // ---------- génération : champs libres détectés ----------
+    // ---------- espace du mis en cause : suivi privé et zone Pub_ ----------
+    const tablesSuivi = ["Affaire_Personnes", "Suivi_Acces", "Suivi_Journal",
+      "Pub_Habilitations", "Pub_Evenements", "Pub_Documents", "Pub_Parametres"];
+    const tablesDoc = (await api.get("/tables")).tables.map((t) => t.id);
+    check("Schéma — tables de suivi et de publication créées",
+      tablesSuivi.every((t) => tablesDoc.includes(t)),
+      "7 tables", tablesSuivi.filter((t) => tablesDoc.includes(t)).length + "/7");
+    const pubParams = await api.get("/tables/Pub_Parametres/records");
+    check("Publication — Pub_Parametres amorcée (contact, mention, aide)",
+      (pubParams.records || []).length >= 4, ">= 4 lignes", String((pubParams.records || []).length));
+    const pubCols = (await api.get("/tables/Pub_Habilitations/columns")).columns.map((c) => c.id);
+    check("Publication — Pub_Habilitations sans référence ni formule (valeurs scalaires)",
+      ["Cle_habilitation", "Email_compte", "Qualite", "Actif", "Numero_affaire"].every((c) => pubCols.includes(c)),
+      "colonnes scalaires", pubCols.join(","));
+
     const libres = balisesLibres("<p>{{Champ_libre}}</p><p>{Date_libre}</p><p>rien</p>");
     check("Génération — balises libres détectées ({Champ_libre}, {Date_libre})",
       libres.length === 2 && libres.includes("Champ_libre") && libres.includes("Date_libre"), "2 balises", libres.join(","));
@@ -485,12 +500,14 @@ export async function selfTest(api) {
   // créés à chaque exécution, cela ne les fausse pas. Point ouvert phase 2 :
   // vérifier si la version cible expose les routes DELETE.
   let cleaned = true;
+  let echecNettoyage = "";
   const ordre = ["Messages", "Decisions", "Participations", "Actes", "Seances", "Affaires", "Personnes", "Membres", "Sections", "Secretaires"];
   for (const table of ordre) {
     try {
       await api.del("/tables/" + table + "/data");
     } catch (e) {
       cleaned = false;
+      echecNettoyage = table + " — " + e;
       break;
     }
   }
@@ -500,7 +517,7 @@ export async function selfTest(api) {
     ok,
     assertions,
     cleaned,
-    note: cleaned ? "" : "Suppression non exposée par l'API REST de cette version de Grist : le jeu d'essai reste dans le document de test.",
+    note: cleaned ? "" : "Suppression non exposée par l'API REST de cette version de Grist : le jeu d'essai reste dans le document de test. Échec : " + echecNettoyage,
   };
 }
 

@@ -117,6 +117,13 @@ export const NATURES_DECISION = [
 ];
 export const NULLITES = ["Inscription", "Épreuve", "Session"];
 export const STATUTS_DOCUMENT = ["Brouillon", "À signer", "Signé", "Envoyé"];
+export const QUALITES_AFFAIRE = [
+  "Mis en cause",
+  "Victime",
+  "Auteur des poursuites",
+  "Conseil",
+  "Témoin",
+];
 export const AUTEURS_TRAME = [
   "Président de la section disciplinaire",
   "Président de la commission de discipline",
@@ -805,6 +812,102 @@ export const TABLES = [
       col("Cle", "Clé API", { type: "Text" }),
       col("Instructions", "Instructions système", { type: "Text" }),
       col("Actif", "Assistant activé", { type: "Bool" }),
+    ],
+  },
+
+  // 21. Affaire_Personnes : qui est quoi dans l'affaire (qualité renseignée
+  // par le secrétariat) — le point de départ de l'espace du mis en cause.
+  {
+    id: "Affaire_Personnes",
+    columns: [
+      ref("Affaire", "Affaire", "Affaires", "Numero"),
+      ref("Personne", "Personne", "Personnes", "NOM"),
+      col("Qualite", "Qualité", { type: "Choice", widgetOptions: choice(QUALITES_AFFAIRE) }),
+    ],
+  },
+
+  // 22. Suivi_Acces : les habilitations de l'espace du mis en cause, côté
+  // privé (gestion, audit, reprise). Le miroir public vit dans
+  // Pub_Habilitations, copié en valeurs scalaires par le widget.
+  {
+    id: "Suivi_Acces",
+    columns: [
+      ref("Affaire", "Affaire", "Affaires", "Numero"),
+      ref("Personne", "Personne", "Personnes", "NOM"),
+      col("Qualite", "Qualité", { type: "Text" }),
+      col("Email_compte", "Compte Grist (courriel)", { type: "Text" }),
+      col("Cle_habilitation", "Clé d'habilitation", { type: "Text" }),
+      col("Actif", "Actif", { type: "Bool" }),
+      col("Date_activation", "Date d'activation", { type: "Date" }),
+      col("Date_retrait", "Date de retrait", { type: "Date" }),
+    ],
+  },
+
+  // 23. Suivi_Journal : réussites et échecs de la double écriture, zone
+  // privée. Le widget y trace chaque geste de publication.
+  {
+    id: "Suivi_Journal",
+    columns: [
+      col("Date", "Date", { type: "DateTime" }),
+      col("Action", "Action", { type: "Text" }),
+      col("Cle_habilitation", "Clé d'habilitation", { type: "Text" }),
+      col("Succes", "Succès", { type: "Bool" }),
+      col("Detail", "Détail", { type: "Text" }),
+    ],
+  },
+
+  // 24-27. Tables Pub_ : la zone de publication. Aucune formule, aucune
+  // référence : des valeurs scalaires copiées par le widget au moment de la
+  // validation, jamais reliées aux tables privées. Les ACL sont la vraie
+  // frontière (le widget n'est jamais une frontière de sécurité) : un Viewer
+  // nominatif ne lit que ses lignes actives, et les colonnes techniques
+  // (Cle_habilitation, Email_compte, Qualite, Actif) lui sont interdites en
+  // lecture. Aucune pièce jointe publique en V1.
+  {
+    id: "Pub_Habilitations",
+    columns: [
+      col("Cle_habilitation", "Clé d'habilitation", { type: "Text" }),
+      col("Email_compte", "Compte Grist (courriel)", { type: "Text" }),
+      col("Qualite", "Qualité", { type: "Text" }),
+      col("Actif", "Actif", { type: "Bool" }),
+      col("Numero_affaire", "Affaire", { type: "Text" }),
+      col("Prenom", "Prénom", { type: "Text" }),
+      col("NOM", "Nom", { type: "Text" }),
+      col("Etape", "Étape de la procédure", { type: "Text" }),
+    ],
+  },
+  {
+    id: "Pub_Evenements",
+    columns: [
+      col("Cle_habilitation", "Clé d'habilitation", { type: "Text" }),
+      col("Email_compte", "Compte Grist (courriel)", { type: "Text" }),
+      col("Actif", "Actif", { type: "Bool" }),
+      col("Date", "Date", { type: "Date" }),
+      col("Titre", "Événement", { type: "Text" }),
+      col("Detail", "Détail", { type: "Text" }),
+      col("Etape", "Étape", { type: "Text" }),
+      col("Type", "Type", { type: "Text" }),
+      col("Ordre", "Ordre", { type: "Int" }),
+    ],
+  },
+  {
+    id: "Pub_Documents",
+    columns: [
+      col("Cle_habilitation", "Clé d'habilitation", { type: "Text" }),
+      col("Email_compte", "Compte Grist (courriel)", { type: "Text" }),
+      col("Actif", "Actif", { type: "Bool" }),
+      col("Nom", "Document", { type: "Text" }),
+      col("Objet", "Objet", { type: "Text" }),
+      col("Categorie", "Catégorie", { type: "Text" }),
+      col("Statut", "Statut", { type: "Text" }),
+      col("Date", "Date", { type: "Date" }),
+    ],
+  },
+  {
+    id: "Pub_Parametres",
+    columns: [
+      col("Cle", "Clé", { type: "Text" }),
+      col("Valeur", "Valeur", { type: "Text" }),
     ],
   },
 ];
