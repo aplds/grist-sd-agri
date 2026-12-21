@@ -100,7 +100,7 @@ export function badgeEcheance(iso) {
 // (Tab circule dans la modale), Échap ferme, et le focus revient à l'élément
 // focalisé avant l'ouverture. Retourne une fonction de fermeture.
 let nModal = 0;
-export function modal(titre, corps, actions = []) {
+export function modal(titre, corps, actions = [], opts = {}) {
   const precedent = document.activeElement;
   const idTitre = "modal-titre-" + (++nModal);
   const ferme = () => {
@@ -130,7 +130,7 @@ export function modal(titre, corps, actions = []) {
           },
         }, a.libelle)), btnFerme)
     : h("div", { style: "margin-top:1rem;text-align:right" }, btnFerme);
-  const fond = h("div", { class: "modal-fond", onclick: (ev) => { if (ev.target === fond) ferme(); } },
+  const fond = h("div", { class: "modal-fond" + (opts.large ? " modal-large" : ""), onclick: (ev) => { if (ev.target === fond) ferme(); } },
     h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-labelledby": idTitre },
       h("div", { class: "modal-titre" }, h("h3", { id: idTitre }, titre), btnX),
       corps,
@@ -173,7 +173,7 @@ export function annonce(message) {
 // (for/id) : requis pour les lecteurs d'écran.
 let nChamp = 0;
 export function champLibelle(libelle, controle) {
-  const id = "champ-" + (++nChamp);
+  const id = controle.id || ("champ-" + (++nChamp));
   controle.setAttribute("id", id);
   return h("div", { class: "champ" }, h("label", { for: id }, libelle), controle);
 }

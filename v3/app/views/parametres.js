@@ -632,7 +632,7 @@ function pageDecisions(ctx) {
         h("thead", {}, h("tr", {},
           h("th", {}, "N° d'acte"), h("th", {}, "Date"), h("th", {}, "Section"),
           h("th", {}, "Affaire"), h("th", {}, "Poursuivi"), h("th", {}, "Nature"),
-          h("th", {}, "Sanction ou issue"))),
+          h("th", {}, "Sanction ou issue"), h("th", { class: "sr-only", scope: "col" }, "Actions"))),
         h("tbody", {}, ...lignes.map((l) => h("tr", {},
           h("td", { class: "mono" }, l.Numero_acte),
           h("td", {}, l.Date ? fmtDate(l.Date) : "—"),
@@ -640,7 +640,11 @@ function pageDecisions(ctx) {
           h("td", {}, h("a", { href: "#/affaire/" + (store.parId("Decisions", l.id)?.fields.Affaire || "") }, l.Affaire)),
           h("td", {}, l.Poursuivi),
           h("td", {}, l.Nature),
-          h("td", {}, l.Libelle.replace(/^[^—]*—\s*/, ""))))))
+          h("td", {}, l.Libelle.replace(/^[^—]*—\s*/, "")),
+          h("td", {}, h("button", {
+            class: "btn btn-secondaire btn-petit", title: "Ouvrir la fiche et l'atelier de décision",
+            onclick: () => ctx.navigue("#/affaire/" + (store.parId("Decisions", l.id)?.fields.Affaire || "")),
+          }, icone("crayon"), "Rédiger"))))))
     : h("p", { class: "muted petit" }, "Aucune décision numérotée pour l'instant.");
   return panneau("Registre des actes",
     "Les décisions rendues, numérotées par section et par année : une série continue, vérifiable, exportable. Le numéro suit le prononcé (à défaut, la notification) ; il n'est jamais réutilisé.",

@@ -122,6 +122,15 @@ export const NATURES_DECISION = [
   "Récusation (R. 811-22)",
   "Homologation (R. 811-40)",
 ];
+// Décisions avant dire droit : les mesures qu'une décision
+// interlocutoire peut ordonner sans juger le fond. Plusieurs
+// interlocutoires peuvent se succéder dans une même affaire.
+export const MESURES_AVANT_DIRE_DROIT = [
+  "Report de l'examen",
+  "Supplément d'instruction",
+  "Expertise",
+  "Audition de témoins",
+];
 export const NULLITES = ["Inscription", "Épreuve", "Session"];
 // Recours : seules les décisions qui prononcent une sanction ou l'abandon
 // des poursuites se contestent (ni un classement, ni une relaxe, ni une
@@ -184,6 +193,7 @@ export const CATEGORIES_CATALOGUE = [
   "Sanction enseignants-chercheurs",
   "Motif",
   "Paramètre",
+  "Considérant",
 ];
 
 // ---------- Aides ----------

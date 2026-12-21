@@ -265,6 +265,42 @@ export class ApiDemo {
     }
   }
 
+  // Démo : arithmétique de dates des formules Grist (mois et années
+  // ajoutés, quantième borné au dernier jour du mois).
+  _plusMois(iso, n) {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    const mo = +m[2] + Math.trunc(n) - 1;
+    const y = +m[1] + Math.floor(mo / 12);
+    const mm = ((mo % 12) + 12) % 12 + 1;
+    const fin = new Date(Date.UTC(y, mm, 0)).getUTCDate();
+    return y + "-" + String(mm).padStart(2, "0") + "-" + String(Math.min(+m[3], fin)).padStart(2, "0");
+  }
+
+  _plusAns(iso, n) {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    const y = +m[1] + Math.trunc(n);
+    const bissextile = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    const max = { 2: bissextile ? 29 : 28 }[+m[2]] || 31;
+    return y + "-" + m[2] + "-" + String(Math.min(+m[3], max)).padStart(2, "0");
+  }
+
+  // Démo : portage JS des formules Grist de Decisions.Fin_delai_appel et
+  // Decisions.Effacement_prevu (schema.js) — deux mois après la
+  // notification pour l'appel, trois ans pour l'effacement des
+  // sanctions effaçables.
+  _deriveDecision(champs) {
+    const out = {};
+    if (!champs.Date_notification) return out;
+    if (!champs.Fin_delai_appel) out.Fin_delai_appel = this._plusMois(champs.Date_notification, 2);
+    if (!champs.Effacement_prevu) {
+      const sanction = champs.Sanction ? this._table("Catalogues").find((c) => c.id === champs.Sanction) : null;
+      if (sanction && sanction.fields.Effacable) out.Effacement_prevu = this._plusAns(champs.Date_notification, 3);
+    }
+    return out;
+  }
+
   // Démo : portage JS de la formule Grist de Actes.Echeance (schema.js).
   // Les délais vivent dans Catalogues (catégorie Paramètre) ; à défaut,
   // les délais légaux font foi. En production, la colonne à formule
@@ -289,15 +325,7 @@ export class ApiDemo {
       const v = Number(ligne && ligne.fields.Valeur);
       return Number.isFinite(v) && v > 0 ? v : defaut;
     };
-    const plusMois = (iso, n) => {
-      const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (!m) return null;
-      const mo = +m[2] + Math.trunc(n) - 1;
-      const y = +m[1] + Math.floor(mo / 12);
-      const mm = ((mo % 12) + 12) % 12 + 1;
-      const fin = new Date(Date.UTC(y, mm, 0)).getUTCDate();
-      return y + "-" + String(mm).padStart(2, "0") + "-" + String(Math.min(+m[3], fin)).padStart(2, "0");
-    };
+    const plusMois = (iso, n) => this._plusMois(iso, n);
     const decaleJours = (iso, n) => {
       const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
       if (!m) return null;
@@ -339,6 +367,10 @@ export class ApiDemo {
     if (table === "Actes" && !fields.Echeance) {
       fields = { ...fields, Echeance: this._echeanceActe(fields) || null };
     }
+    if (table === "Decisions") {
+      const derivees = this._deriveDecision(fields);
+      if (Object.keys(derivees).length) fields = { ...fields, ...derivees };
+    }
     t.push({ id, fields: { ...fields } });
     if (table === "Actes") this._resyncAffairesSeances();
     return id;
@@ -364,6 +396,16 @@ export class ApiDemo {
       if (table === "Actes" && !("Echeance" in fields) &&
           ("Date" in fields || "Type" in fields || "Affaire" in fields)) {
         r.fields.Echeance = this._echeanceActe(r.fields) || null;
+      }
+      if (table === "Decisions" &&
+          ("Date_notification" in fields || "Sanction" in fields)) {
+        const derivees = this._deriveDecision(r.fields);
+        if (!("Fin_delai_appel" in fields) && derivees.Fin_delai_appel) {
+          r.fields.Fin_delai_appel = derivees.Fin_delai_appel;
+        }
+        if (!("Effacement_prevu" in fields)) {
+          r.fields.Effacement_prevu = derivees.Effacement_prevu || null;
+        }
       }
     }
     if (table === "Actes") this._resyncAffairesSeances();

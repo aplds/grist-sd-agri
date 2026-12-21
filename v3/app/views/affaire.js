@@ -13,6 +13,7 @@ import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 import { construitZip } from "../zip.js";
 import { controlesRegularite, controlesEnDefaut, LIBELLE_STATUT_CONTROLE, CLASSE_STATUT_CONTROLE, butoirInstruction } from "../controles.js";
+import { ouvreAtelier } from "../atelier.js";
 import { suitProcedureR811_40 } from "../procedure.js";
 
 export function renderAffaire(cont, ctx) {
@@ -73,18 +74,30 @@ export function renderAffaire(cont, ctx) {
     const carteDecisions = h("section", { class: "carte", id: "carte-decisions" },
       h("h3", { class: "titre-bloc" }, "Décisions"));
     const decs = store.decisions(affaire.id);
+    if (role.ecriture) carteDecisions.append(h("div", { style: "margin-bottom:0.6rem" },
+      h("button", {
+        class: "btn btn-petit", id: "btn-nouvelle-decision",
+        onclick: () => ouvreAtelier(affaire, ctx),
+      }, icone("plus"), "Rendre une décision")));
     if (!decs.length) carteDecisions.append(h("p", { class: "vide" }, "Aucune décision rendue."));
     else carteDecisions.append(h("table", { class: "tableau" },
       h("thead", {}, h("tr", {},
         h("th", {}, "N°"), h("th", {}, "Nature"), h("th", {}, "Sanction ou issue"), h("th", {}, "Notifiée le"),
-        h("th", {}, "Fin du délai d'appel"), h("th", {}, "Statut"))),
+        h("th", {}, "Fin du délai d'appel"), h("th", {}, "Statut"),
+        role.ecriture ? h("th", { class: "sr-only", scope: "col" }, "Actions") : null)),
       h("tbody", {}, ...decs.map((d) => h("tr", {},
         h("td", { class: "mono" }, d.fields.Numero_acte || "—"),
         h("td", {}, d.fields.Nature || "—"),
         h("td", {}, d.fields.Sanction ? store.libelleCatalogue(d.fields.Sanction) : (d.fields.Autre_issue || "—")),
         h("td", {}, fmtDate(d.fields.Date_notification)),
         h("td", {}, fmtDate(d.fields.Fin_delai_appel)),
-        h("td", {}, badgeStatutDecision(d, store)))))));
+        h("td", {}, badgeStatutDecision(d, store)),
+        role.ecriture ? h("td", {},
+          h("button", {
+            class: "btn btn-secondaire btn-petit btn-icone", title: "Ouvrir l'atelier de décision",
+            "aria-label": "Ouvrir l'atelier pour cette décision",
+            onclick: () => ouvreAtelier(affaire, ctx, d),
+          }, icone("crayon"))) : null)))));
     colonneGauche.append(carteDecisions);
     colonneGauche.append(carteRecours(affaire, ctx));
   }
