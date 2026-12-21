@@ -458,7 +458,7 @@ function nomMembre(store, id) {
 // Un seul formulaire pour créer et modifier : le rôle, la présence, la
 // récusation, le remplacement et l'assistance à toute l'audience s'y règlent
 // (R. 712-40 : nul ne délibère s'il n'a assisté à toute l'audience).
-function formeParticipation(seance, affaireId, ctx, participation = null) {
+export function formeParticipation(seance, affaireId, ctx, participation = null) {
   const { store } = ctx;
   const membres = store.membres(seance.fields.Section);
   const corps = h("form", {});
@@ -527,7 +527,7 @@ function formeParticipation(seance, affaireId, ctx, participation = null) {
 // supprimer la ligne ; quand son API ne le permet pas (constat 1.7.22),
 // la ligne est vidée de son membre et quitte la composition, comme une
 // coquille masquée par l'interface.
-function supprimeParticipation(ctx, participation) {
+export function supprimeParticipation(ctx, participation) {
   const { store } = ctx;
   const nom = nomMembre(store, participation.fields.Membre);
   modal("Supprimer la participation",
