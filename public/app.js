@@ -445,11 +445,9 @@ function rendChronologie(cont, g) {
     liste.length
       ? h("ul", { class: "timeline", id: "timeline" },
           liste.map((a) => h("li", {},
-            h("span", { class: "marque" }, icone("check")),
-            h("div", {},
-              h("p", { class: "titre-evt", text: a.Titre || "Acte" }),
-              a.Detail ? h("p", { class: "detail", text: a.Detail }) : null),
-            h("span", { class: "date", text: fmtDate(a.Date) }))))
+            h("span", { class: "tl-date", text: fmtDate(a.Date) }),
+            h("p", { class: "titre-evt", text: a.Titre || "Acte" }),
+            a.Detail ? h("p", { class: "detail", text: a.Detail }) : null)))
       : h("p", { class: "vide", text: "Aucun acte publié pour l'instant." })));
 }
 
