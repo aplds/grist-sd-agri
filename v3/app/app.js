@@ -74,7 +74,7 @@ async function main() {
 
   if (!DEMO) {
     // Qui suis-je : l'adresse du compte Grist se lit du document (ping
-    // USER(), voir api.js) puis se rattache d'elle-même aux tables —
+    // sur Parametres, voir api.js) puis se rattache d'elle-même aux tables —
     // secrétaire, membre. Silencieux si rien ne correspond : le profil
     // déclaré (Paramètres, Mon profil) reste le secours.
     api.quiSuisJe().then((email) => {

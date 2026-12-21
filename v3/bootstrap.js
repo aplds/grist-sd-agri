@@ -36,7 +36,8 @@ export const SEEDS = [
   // catégories au conseil d'administration ; chaque établissement règle
   // les siennes). Le widget précalcule la fin de mandat avec. La ligne
   // « qui_suis_je » est le miroir d'identité : le widget y pose un ping,
-  // la formule USER() de la colonne Utilisateur révèle le compte courant.
+  // la formule déclenchée de la colonne Utilisateur (paramètre « user »)
+  // révèle le compte courant.
   { table: "Parametres", rows: [
     { Cle: "duree_mandat_personnel", Valeur: "3" },
     { Cle: "duree_mandat_usager", Valeur: "2" },

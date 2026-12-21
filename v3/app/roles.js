@@ -16,7 +16,8 @@
 // Rôle et identité automatiques (21 décembre 2026) : le sélecteur de
 // rôle a disparu de l’interface — le rôle ne se choisit plus, il se
 // constate. L’identité (« qui suis-je ») se lit du compte Grist au
-// chargement (api.js, quiSuisJe : ping USER() dans Parametres) et se
+// chargement (api.js, quiSuisJe : ping sur Parametres, formule
+// déclenchée « user.Email ») et se
 // rattache d’elle-même aux lignes du document — secrétaire, membre. Le
 // localStorage ne garde qu’un souvenir (secours si le compte n’est pas
 // reconnu) ; il pré-sélectionne la personne au clavier dans les
