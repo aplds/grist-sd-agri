@@ -375,7 +375,8 @@ function controleTaille() {
 // ---------- 8. vue publique (public/) : autonome, lecture seule ----------
 // La vue publique du mis en cause vit sous public/ sans dépendance au
 // bundle du back-office : syntaxe vérifiée sans import réel (effets DOM),
-// autonomie vis-à-vis de v3, lecture seule stricte (read table, aucun
+// autonomie vis-à-vis de v3, lecture seule stricte (niveau full exigé par
+// la lecture multi-tables, aucun jeton d'accès, aucune écriture), et aucun
 // jeton d'accès, aucune écriture) et aucun emoji dans l'interface.
 function controlePublic() {
   const erreurs = [];
@@ -395,7 +396,7 @@ function controlePublic() {
   }
   const src = readFileSync(join(RACINE, "public", "app.js"), "utf8");
   if (/\.\.\/v3|v3\/app/.test(src)) erreurs.push("public/app.js dépend du bundle du back-office (référence v3)");
-  if (!src.includes('requiredAccess: "read table"')) erreurs.push("requiredAccess read table absent");
+  if (!src.includes('requiredAccess: "full"')) erreurs.push("requiredAccess full absent : le niveau read table de Grist 1.7.22 ne lit que la table liee a la section, insuffisant pour les quatre tables Pub_ ; la frontiere reste l ACL");
   if (/getAccessToken|applyUserActions|allowSelectBy/.test(src)) erreurs.push("écriture ou jeton d'accès dans la vue publique");
   const reEmoji = new RegExp("[" + BS + "u{1F300}-" + BS + "u{1FAFF}" + BS + "u{2600}-" + BS + "u{27BF}" + BS + "u{FE0F}]", "u");
   for (const f of walk(join(RACINE, "public"))) {
