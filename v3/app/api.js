@@ -41,7 +41,13 @@ export class ApiGrist {
     await globalThis.grist.ready();
     const tok = await globalThis.grist.getAccessToken({ readOnly: false });
     if (!tok || !tok.token) throw new Error("token d'accès absent (niveau Full access requis)");
-    this.base = tok.baseUrl.replace("0.0.0.0", location.hostname);
+    // Le widget peut etre servi depuis une autre origine que Grist (cas
+    // de l hebergement statique github.io) : le hostname du referent, celui
+    // de la page Grist hote, est le bon remplacement pour l adresse de
+    // dev 0.0.0.0 signalee par le serveur, jamais celui du widget lui-meme.
+    let hote = "";
+    try { hote = new URL(document.referrer).hostname; } catch (e) { /* referent absent */ }
+    this.base = tok.baseUrl.replace("0.0.0.0", hote || location.hostname);
     this.token = tok.token;
     this.pret = true;
   }
