@@ -221,10 +221,38 @@ function pageDecisions(ctx) {
     }))));
 }
 
+// Suppression d'une trame : le serveur Grist sait en général supprimer la
+// ligne ; quand son API ne le permet pas (constat 1.7.22), la ligne est vidée
+// et quitte la liste, comme une coquille masquée par l'interface.
+function supprimeTrame(ctx, trame, apres) {
+  const nom = trame.fields.Nom || "Trame";
+  modal("Supprimer la trame",
+    h("div", {},
+      h("p", { style: "margin-top:0" },
+        "La trame « " + nom + " » va être supprimée du document. Cette action est irréversible."),
+      h("p", { class: "muted petit" },
+        "Si le serveur ne sait pas supprimer la ligne, elle sera vidée et n'apparaîtra plus dans la liste.")),
+    [{
+      libelle: "Supprimer définitivement",
+      fait: async () => {
+        if (!await ctx.api.supprime("Trames", trame.id)) {
+          await ctx.api.update("Trames", trame.id, {
+            Nom: "", Objet: "", Template_contenu: "", Active: false,
+          });
+        }
+        await ctx.recharge();
+        annonce("Trame supprimée.");
+        if (apres) apres();
+      },
+    }]);
+}
+
 function pageTrames(ctx, idTrame) {
   if (idTrame) return editeurTrame(ctx, idTrame);
   const { store } = ctx;
-  const trames = store.table("Trames");
+  // Les coquilles vidées par une suppression sans DELETE serveur ne
+  // remontent pas : une trame vit toujours sous un nom.
+  const trames = () => store.table("Trames").filter((t) => String(t.fields.Nom || "").trim());
   const btnAjout = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une trame", [
     { cle: "Nom", libelle: "Nom de la trame", requis: true },
     { cle: "Format", libelle: "Format", type: "select", options: store.table("Formats").map((x) => [x.id, x.fields.Nom || "Format"]) },
@@ -234,18 +262,50 @@ function pageTrames(ctx, idTrame) {
     annonce("Trame créée.");
     location.hash = "#/parametres/trames/" + id;
   }) }, icone("plus"), "Ajouter une trame");
+  const inpRecherche = h("input", {
+    type: "search",
+    class: "doc-palette-recherche",
+    style: "max-width:420px",
+    placeholder: "Chercher une trame (nom, auteur, voie)…",
+    "aria-label": "Chercher une trame",
+  });
+  const zoneListe = h("div", {});
+  const majListe = () => {
+    const q = String(inpRecherche.value || "").trim().toLowerCase();
+    const visibles = trames().filter((t) => !q ||
+      [t.fields.Nom, t.fields.Voie, t.fields.Auteur,
+        store.champ("Formats", t.fields.Format, "Nom")]
+        .filter(Boolean).join(" ").toLowerCase().includes(q));
+    if (!visibles.length) {
+      zoneListe.replaceChildren(h("p", { class: "muted petit" },
+        q ? "Aucune trame ne correspond à « " + q + " »." : "Aucune trame pour l'instant."));
+      return;
+    }
+    zoneListe.replaceChildren(listeReglage(visibles.map((t) => ({
+      principal: t.fields.Nom || "Trame",
+      secondaire: [t.fields.Voie, t.fields.Auteur, t.fields.Active === false ? "désactivée" : null].filter(Boolean).join(" · ") || "—",
+      actions: [
+        h("button", {
+          class: "btn btn-petit btn-secondaire", type: "button",
+          "aria-label": "Modifier la trame " + (t.fields.Nom || ""),
+          onclick: () => { location.hash = "#/parametres/trames/" + t.id; },
+        }, icone("crayon"), "Modifier"),
+        h("button", {
+          class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+          title: "Supprimer la trame",
+          "aria-label": "Supprimer la trame " + (t.fields.Nom || ""),
+          onclick: () => supprimeTrame(ctx, t, majListe),
+        }, icone("corbeille")),
+      ],
+    }))));
+  };
+  inpRecherche.addEventListener("input", majListe);
+  majListe();
   return panneau("Trames",
     "Les modèles dont partent les documents générés, rangés par voie de procédure. Chaque trame s'ouvre dans l'éditeur, sur sa feuille A4.",
     btnAjout,
-    listeReglage(trames.map((t) => ({
-      principal: t.fields.Nom || "Trame",
-      secondaire: [t.fields.Voie, t.fields.Auteur, t.fields.Active === false ? "désactivée" : null].filter(Boolean).join(" · ") || "—",
-      actions: [h("button", {
-        class: "btn btn-petit btn-secondaire", type: "button",
-        "aria-label": "Modifier la trame " + (t.fields.Nom || ""),
-        onclick: () => { location.hash = "#/parametres/trames/" + t.id; },
-      }, icone("crayon"), "Modifier")],
-    }))));
+    inpRecherche,
+    zoneListe);
 }
 
 // L'éditeur de trames (3C-5) : la même feuille A4 que l'éditeur de
@@ -340,6 +400,14 @@ function editeurTrame(ctx, idTrame) {
     annonce("Trame enregistrée.");
   } }, icone("check"), "Enregistrer la trame");
 
+  // La suppression vit dans l'éditeur aussi : action rare, donc discrète,
+  // mais toujours à côté de celle qui sauvegarde.
+  const btnSupprimer = h("button", {
+    class: "btn btn-secondaire btn-petit", type: "button",
+    style: "margin-top:0.4rem",
+    onclick: () => supprimeTrame(ctx, trame, () => { location.hash = "#/parametres/trames"; }),
+  }, icone("corbeille"), "Supprimer la trame");
+
   return h("div", { class: "doc-editeur trame-editeur" },
     h("aside", { class: "doc-reglages" },
       h("div", { class: "carte" },
@@ -353,7 +421,7 @@ function editeurTrame(ctx, idTrame) {
         champLibelle("Voie de procédure", selVoie),
         h("label", { style: "display:flex;gap:0.4rem;align-items:center" }, chkActive, "Trame active"),
         h("label", { style: "display:flex;gap:0.4rem;align-items:center" }, chkDecision, "Décision définitive"),
-        btnEnregistrer),
+        btnEnregistrer, btnSupprimer),
       h("div", { class: "carte" },
         h("h2", { class: "titre-bloc" }, "Balises du modèle"),
         h("p", { class: "muted petit", style: "margin:0" },
