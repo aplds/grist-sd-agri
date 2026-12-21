@@ -122,8 +122,10 @@ widget principal : elle peut évoluer sans risque pour lui.
 5. La personne concernée ouvre ce lien sans compte : le paramètre d'URL
    `jeton_` (suffixe souligné, mécanique LinkKey de Grist) ne laisse lire
    que ses lignes actives, en lecture seule (Synthèse, Chronologie,
-   Documents, Séance, Mes informations). La révocation retire l'accès et
-   les lignes publiques, et rend le lien inerte.
+   Documents, Séance, Mes informations). Le lien porte aussi `embed=true` :
+   la page s'ouvre en interface allégée, sans la barre ni les panneaux de
+   Grist. La révocation retire l'accès et les lignes publiques, et rend le
+   lien inerte.
 
 La sécurité repose sur des ACL en liste blanche, jamais sur la page
 elle-même : tout est interdit par défaut aux non-propriétaires et
