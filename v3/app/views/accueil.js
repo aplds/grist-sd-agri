@@ -171,6 +171,18 @@ function carteAffaire(a, ctx) {
   const f = a.fields;
   const p = f.Poursuivi ? ctx.store.personne(f.Poursuivi) : null;
   const section = nomSection(a, ctx.sectionsVisibles);
+  // Jonction : badge discret sur la carte (tête ou jointe).
+  let badgeJonction = null;
+  for (const j of ctx.store.table("Jonctions")) {
+    const brutes = j.fields.Affaires_jointes || [];
+    const liste = Array.isArray(brutes) ? (brutes[0] === "L" ? brutes.slice(1) : brutes) : [];
+    const ids = [Number(j.fields.Affaire_de_tete), ...liste.map(Number)];
+    if (ids.includes(Number(a.id))) {
+      badgeJonction = h("span", { class: "badge badge-neutre" },
+        Number(j.fields.Affaire_de_tete) === Number(a.id) ? "Jonction (tête)" : "Jonction");
+      break;
+    }
+  }
   const geste = f.Prochaine_action && f.Prochaine_action !== "—" ? f.Prochaine_action : "voie parcourue";
   return h("div", {
     class: "pipeline-carte carte-cliquable",
@@ -184,7 +196,8 @@ function carteAffaire(a, ctx) {
     h("p", { class: "pipeline-carte-action" },
       geste + " · " + (f.Numero || "sans numéro") + (section ? " · " + section : "")),
     p && p.fields.INE ? h("p", { class: "pipeline-carte-sous" }, "INE " + p.fields.INE) : null,
-    badgeEtat(f.Etat));
+    badgeEtat(f.Etat),
+    badgeJonction);
 }
 
 function ouvre(a, ctx) { ctx.navigue("#/affaire/" + a.id); }

@@ -31,7 +31,9 @@ export function affairesDuGroupe(store, affaire) {
   for (const j of store.table("Jonctions")) {
     const tete = Number(j.fields.Affaire_de_tete);
     const brutes = j.fields.Affaires_jointes || [];
-    const ids = Array.isArray(brutes) ? brutes.slice(1).map(Number) : [];
+    // RefList Grist : ["L", id, id...] ; un tableau nu est accepté aussi.
+    const liste = Array.isArray(brutes) ? (brutes[0] === "L" ? brutes.slice(1) : brutes) : [];
+    const ids = liste.map(Number);
     const groupe = [tete, ...ids];
     if (groupe.includes(Number(affaire.id))) {
       for (const id of groupe) ajouter(store.parId("Affaires", id));
