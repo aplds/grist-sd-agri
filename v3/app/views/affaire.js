@@ -324,7 +324,7 @@ function arbrePieces(pieces) {
 }
 
 function rangeePiece(p, profondeur, affaire, ctx, role) {
-  return h("div", { class: "piece-rangee", style: "padding-left:" + (profondeur * 16) + "px" },
+  return h("div", { class: "piece-rangee", style: "padding-left:" + (14 + profondeur * 18) + "px" },
     h("span", { class: "mono petit muted" }, String(p.fields.Numero_bordereau || "—")),
     h("span", { class: "piece-nom" }, p.fields.Designation || "—"),
     h("span", { class: "muted petit" },
@@ -334,7 +334,7 @@ function rangeePiece(p, profondeur, affaire, ctx, role) {
       boutonCorbeillePiece(p, ctx, role)));
 }
 
-// ---- Explorateur du dossier : pièces et documents générés, export .zip ----
+// ---- Explorateur du dossier : pièces et actes, export .zip ----
 
 // Onglet actif et dossiers repliés : mémorisés d'une fois sur l'autre.
 // Par défaut tout est déplié ; seuls les dossiers refermés se retiennent.
@@ -362,7 +362,7 @@ function pieceCorrespond(p, q, ctx) {
 
 function docCorrespond(d, q, ctx) {
   const champs = [
-    nomDoc(d, ctx.store), d.fields.Statut,
+    nomDoc(d, ctx.store), d.fields.Statut, cheminDocument(d, ctx),
     d.fields.Acte ? ctx.store.champ("Actes", d.fields.Acte, "Type") : null,
     d.fields.Date ? fmtDate(d.fields.Date) : null,
   ].filter(Boolean);
@@ -370,8 +370,8 @@ function docCorrespond(d, q, ctx) {
 }
 
 // Carte dossier : en-tête (compteurs, recherche, export, ajout), onglets
-// Pièces / Documents générés, arborescence repliable. Le président ne voit
-// que les documents finalisés, sans onglets.
+// Pièces / Actes, arborescence repliable. Le président ne voit que les
+// documents finalisés, sans onglets.
 function dossierAffaire(affaire, ctx, role, pieces, docs) {
   const avecOnglets = role.documents === true;
   const deposable = role.ecriture && avecOnglets;
@@ -392,7 +392,7 @@ function dossierAffaire(affaire, ctx, role, pieces, docs) {
   });
   const btnExport = h("button", {
     class: "btn btn-petit btn-secondaire", id: "btn-export-zip",
-    title: "Télécharger tout le dossier (pièces, documents, bordereau) dans une archive .zip",
+    title: "Télécharger tout le dossier (pièces, actes, bordereau) dans une archive .zip",
     onclick: () => exporteZip(affaire, ctx, pieces, docs, btnExport),
   }, icone("zip"), "Exporter (.zip)");
   const btnAjout = role.ecriture && avecOnglets
@@ -400,7 +400,7 @@ function dossierAffaire(affaire, ctx, role, pieces, docs) {
     : null;
   const compteurs = (avecOnglets
     ? pieces.length + " pièce" + (pieces.length > 1 ? "s" : "") + " · "
-    : "") + docs.length + " document" + (docs.length > 1 ? "s" : "") + " généré" + (docs.length > 1 ? "s" : "");
+    : "") + docs.length + " act" + (docs.length > 1 ? "es" : "e");
   const corps = h("div", { class: "dossier-corps", id: "dossier-corps", role: "tabpanel" });
 
   const ongletPieces = h("button", {
@@ -412,7 +412,7 @@ function dossierAffaire(affaire, ctx, role, pieces, docs) {
     class: "dossier-onglet", role: "tab", id: "onglet-dossier-documents",
     "aria-selected": String(etat.onglet === "documents"), "aria-controls": "dossier-corps",
     onclick: () => choisitOnglet("documents"),
-  }, "Documents générés", h("span", { class: "dossier-nb" }, String(docs.length)));
+  }, "Actes", h("span", { class: "dossier-nb" }, String(docs.length)));
 
   function choisitOnglet(onglet) {
     if (etat.onglet === onglet) return;
@@ -436,7 +436,8 @@ function dossierAffaire(affaire, ctx, role, pieces, docs) {
       const vues = q ? pieces.filter((p) => pieceCorrespond(p, q, ctx)) : pieces;
       enfants = [
         h("div", { class: "dossier-arbre" },
-          ...arbrePlie(arbrePieces(vues), 0, "", etat, affaire, ctx, role)),
+          ...arbrePlie(arbrePieces(vues), 0, "", etat, "pièce",
+            (p, prof) => rangeePiece(p, prof, affaire, ctx, role))),
         vues.length ? null : h("p", { class: "vide" },
           q ? "Aucune pièce ne correspond à la recherche." : "Dossier vide."),
         deposable ? h("p", { class: "zone-depot-hint" },
@@ -446,9 +447,11 @@ function dossierAffaire(affaire, ctx, role, pieces, docs) {
     } else {
       const vues = q ? docs.filter((d) => docCorrespond(d, q, ctx)) : docs;
       enfants = [
-        ...vues.map((d) => rangeeDocument(d, 0, affaire, ctx, role)),
+        h("div", { class: "dossier-arbre" },
+          ...arbrePlie(arbreDocuments(vues, ctx), 0, "", etat, "acte",
+            (d, prof) => rangeeDocument(d, prof, affaire, ctx, role))),
         vues.length ? null : h("p", { class: "vide" },
-          q ? "Aucun document ne correspond à la recherche." : "Aucun document généré."),
+          q ? "Aucun acte ne correspond à la recherche." : "Aucun acte enregistré."),
       ];
     }
     corps.replaceChildren(...enfants.filter(Boolean));
@@ -486,7 +489,7 @@ function dossierAffaire(affaire, ctx, role, pieces, docs) {
 // Arborescence repliable : chaque dossier est un bouton (chevron, nom,
 // effectif) ; refermé d'une fois sur l'autre, tout est déplié par défaut.
 // Pendant une recherche, tout se déplie pour montrer les résultats.
-function arbrePlie(noeud, profondeur, chemin, etat, affaire, ctx, role) {
+function arbrePlie(noeud, profondeur, chemin, etat, unite, rangee) {
   const cont = [];
   for (const enfant of [...noeud.enfants.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr"))) {
     const cheminEnfant = chemin ? chemin + "/" + enfant.nom : enfant.nom;
@@ -494,7 +497,7 @@ function arbrePlie(noeud, profondeur, chemin, etat, affaire, ctx, role) {
     const nb = nbPiecesArbre(enfant);
     cont.push(h("button", {
       class: "dossier-titre",
-      style: "padding-left:" + (profondeur * 16) + "px",
+      style: "padding-left:" + (10 + profondeur * 18) + "px",
       "aria-expanded": String(ouvert),
       onclick: () => {
         if (etat.fermes.has(cheminEnfant)) etat.fermes.delete(cheminEnfant);
@@ -506,11 +509,31 @@ function arbrePlie(noeud, profondeur, chemin, etat, affaire, ctx, role) {
       h("span", { class: "chevron-pli" + (ouvert ? " ouvert" : "") }, icone("chevron", 12)),
       icone("dossier"),
       enfant.nom,
-      h("span", { class: "dossier-nb" }, nb + " pièce" + (nb > 1 ? "s" : ""))));
-    if (ouvert) cont.push(...arbrePlie(enfant, profondeur + 1, cheminEnfant, etat, affaire, ctx, role));
+      h("span", { class: "dossier-nb" }, nb + " " + unite + (nb > 1 ? "s" : ""))));
+    if (ouvert) cont.push(...arbrePlie(enfant, profondeur + 1, cheminEnfant, etat, unite, rangee));
   }
-  for (const p of noeud.pieces) cont.push(rangeePiece(p, profondeur, affaire, ctx, role));
+  for (const p of noeud.pieces) cont.push(rangee(p, profondeur));
   return cont;
+}
+
+// Structure par défaut des actes du dossier : les décisions de la section
+// d'un côté, les courriers émis de l'autre (structure par défaut, 21/12/2026).
+function cheminDocument(d, ctx) {
+  const type = d.fields.Acte ? ctx.store.champ("Actes", d.fields.Acte, "Type") : "";
+  return (type && type.toLowerCase().includes("décision")) ? "Décisions de la section" : "Courriers émis";
+}
+
+function arbreDocuments(docs, ctx) {
+  const racine = { nom: "", enfants: new Map(), pieces: [] };
+  for (const d of docs) {
+    let noeud = racine;
+    for (const part of cheminDocument(d, ctx).split("/")) {
+      if (!noeud.enfants.has(part)) noeud.enfants.set(part, { nom: part, enfants: new Map(), pieces: [] });
+      noeud = noeud.enfants.get(part);
+    }
+    noeud.pieces.push(d);
+  }
+  return racine;
 }
 
 function nbPiecesArbre(noeud) {
@@ -519,7 +542,7 @@ function nbPiecesArbre(noeud) {
   return n;
 }
 
-// Export .zip du dossier : pièces, documents générés et bordereau récapitulatif.
+// Export .zip du dossier : pièces, actes et bordereau récapitulatif.
 // C'est la sauvegarde complète d'une affaire, autonome et hors Grist.
 async function exporteZip(affaire, ctx, pieces, docs, bouton) {
   bouton.disabled = true;
@@ -544,7 +567,7 @@ async function exporteZip(affaire, ctx, pieces, docs, bouton) {
       }
       if (!html) continue;
       entrees.push({
-        nom: "Documents générés/" + nomDoc(d, ctx.store).replace(/[\/]/g, "-") + ".html",
+        nom: "Actes/" + nomDoc(d, ctx.store).replace(/[\/]/g, "-") + ".html",
         bytes: html,
       });
     }
@@ -582,7 +605,7 @@ function bordereauCsv(affaire, ctx, pieces, docs) {
     ctx.store.idsFichier(p).map((id) => ctx.store.nomFichier(id) || "").join(", "),
   ]);
   for (const d of docs) lignes.push([
-    "Document", "", nomDoc(d, ctx.store),
+    "Acte", "", nomDoc(d, ctx.store),
     d.fields.Acte ? ctx.store.champ("Actes", d.fields.Acte, "Type") || "" : "",
     d.fields.Date ? fmtDate(d.fields.Date) : "", "", d.fields.Statut || "", "",
   ]);
@@ -643,7 +666,7 @@ function actionsDocument(d, affaire, ctx, role) {
 
 function rangeeDocument(d, profondeur, affaire, ctx, role) {
   const nom = nomDoc(d, ctx.store);
-  return h("div", { class: "piece-rangee doc-rangee", style: "padding-left:" + (profondeur * 16) + "px" },
+  return h("div", { class: "piece-rangee doc-rangee", style: "padding-left:" + (14 + profondeur * 18) + "px" },
     h("button", {
       class: "piece-nom btn-doc",
       title: "Ouvrir dans l'éditeur",
