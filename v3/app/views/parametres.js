@@ -699,7 +699,9 @@ function pageEtablissement(ctx) {
       champLibelle("En-tête des documents", selEntete),
       h("p", { class: "muted petit", style: "margin:0" },
         "« Logo et nom de létablissement » : le logo et la dénomination en tête des documents ; " +
-        "« Logo seul » : le logo seul ; « Texte seul » : la dénomination seule."),
+        "« Logo seul » : le logo seul ; « Texte seul » : la dénomination seule ; " +
+        "« Bloc marque Marianne + logo établissement » : bloc-marque officiel de la République " +
+        "à gauche, logo de l'établissement à droite (charte institutionnelle)."),
       btn));
 }
 
