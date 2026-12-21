@@ -863,18 +863,32 @@ function formeActe(affaire, ctx) {
 
 // La carte de suivi : personnes de l'affaire (qualités) et, pour chaque
 // personne concernée (mis en cause ou victime), l'habilitation de son
-// espace public. La personne n'a pas de compte : elle ouvre un lien
-// personnel porteur d'un jeton opaque (LinkKey Grist). La zone Pub_ est
-// une copie figée de valeurs scalaires, jamais une fenêtre vive sur les
-// tables privées ; les ACL restent la vraie frontière de sécurité.
+// espace public. Le mis en cause est connu du dossier dès la saisine
+// (colonne Poursuivi de l'affaire) : il apparaît d'office ici, sans
+// rattachement à créer — il n'y a qu'à générer le lien. La personne
+// n'a pas de compte : elle ouvre un lien personnel porteur d'un jeton
+// opaque (LinkKey Grist). La zone Pub_ est une copie figée de valeurs
+// scalaires, jamais une fenêtre vive sur les tables privées ; les ACL
+// restent la vraie frontière de sécurité.
 function carteSuivi(affaire, ctx) {
   const { store } = ctx;
   const carte = h("section", { class: "carte", id: "espace-mis-en-cause" });
   carte.append(h("h3", { class: "titre-bloc" }, "Suivi en ligne"));
   carte.append(h("p", { class: "muted petit" },
-    "Personnes de l'affaire et suivi en ligne des personnes concernées (mis en cause, victimes). La personne n'a pas de compte : la validation génère un lien personnel à lui transmettre, enregistre l'habilitation côté privé, puis copie les seules données communicables vers la zone publique, en un seul groupe d'actions contrôlé et journalisé."));
+    "Suivi en ligne des personnes concernées (mis en cause, victimes). La personne n'a pas de compte : la validation génère un lien personnel à lui transmettre, enregistre l'habilitation côté privé, puis copie les seules données communicables vers la zone publique, en un seul groupe d'actions contrôlé et journalisé."));
 
-  const lignes = store.table("Affaire_Personnes").filter((l) => l.fields.Affaire === affaire.id);
+  // Personnes déjà connues du dossier : le mis en cause (colonne
+  // Poursuivi, renseignée à la saisine) figure d'office — ligne
+  // synthétique, rattachée à l'affaire au moment de l'activation —
+  // puis les personnes rattachées (victime, conseil, témoin...).
+  const rattachees = store.table("Affaire_Personnes").filter((l) => l.fields.Affaire === affaire.id);
+  const lignes = [];
+  const poursuiviId = affaire.fields.Poursuivi;
+  if (poursuiviId && !rattachees.some((l) => l.fields.Personne === poursuiviId)) {
+    lignes.push({ id: null, synthetique: true,
+      fields: { Affaire: affaire.id, Personne: poursuiviId, Qualite: "Mis en cause" } });
+  }
+  lignes.push(...rattachees);
   if (!lignes.length) {
     carte.append(h("p", { class: "vide" }, "Aucune personne rattachée à l'affaire."));
   } else {
@@ -887,8 +901,9 @@ function carteSuivi(affaire, ctx) {
   carte.append(h("div", { style: "margin-top:0.6rem" },
     h("button", {
       class: "btn btn-secondaire btn-petit", id: "btn-ajouter-personne",
+      title: "Victime, conseil, témoin… Le mis en cause figure d'office.",
       onclick: () => formePersonneAffaire(affaire, null, ctx),
-    }, icone("plus"), "Ajouter une personne")));
+    }, icone("plus"), "Ajouter une autre personne")));
   return carte;
 }
 
@@ -938,7 +953,11 @@ function rangeeSuivi(affaire, ligne, ctx) {
       }, icone("check"), acces ? "Réactiver le suivi" : "Activer le suivi"));
     }
   }
-  actions.push(
+  // La ligne synthétique du mis en cause (issue de la colonne Poursuivi,
+  // pas d'un rattachement) ne s'édite ni ne se retire d'ici : son état
+  // civil vit avec le dossier, le rattachement se matérialise à
+  // l'activation du suivi.
+  if (!ligne.synthetique) actions.push(
     h("button", {
       class: "btn btn-petit btn-secondaire",
       "aria-label": "Modifier " + nom,
@@ -1120,6 +1139,17 @@ async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
     } catch { /* la journalisation ne doit jamais casser le geste */ }
   };
   try {
+    // 0. Le mis en cause affiché d'office (ligne synthétique, colonne
+    // Poursuivi) est rattaché à l'affaire à l'activation : le « qui est
+    // quoi » du dossier reste complet, sans saisie à refaire.
+    if (ligne.synthetique && actif) {
+      try {
+        await ctx.api.create("Affaire_Personnes", {
+          Affaire: affaire.id, Personne: ligne.fields.Personne,
+          Qualite: ligne.fields.Qualite || "Mis en cause",
+        });
+      } catch { /* déjà rattaché entre-temps : sans conséquence */ }
+    }
     // 1. Validation privée : l'habilitation, créée ou réactivée.
     if (acces) {
       const champs = {

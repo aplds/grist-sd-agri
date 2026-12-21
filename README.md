@@ -118,7 +118,10 @@ widget principal : elle peut évoluer sans risque pour lui.
    porteur d'un jeton opaque (144 bits, régénéré à chaque activation) est
    généré et affiché pour être transmis par un canal sûr, et les événements
    et documents communicables sont copiés vers les tables de publication
-   (`Pub_`), en valeurs figées.
+   (`Pub_`), en valeurs figées. Le mis en cause, connu du dossier dès
+   la saisine (colonne « Personne poursuivie »), figure d'office dans la
+   carte : il n'y a qu'à générer le lien ; la victime éventuelle y est
+   ajoutée en un geste.
 5. La personne concernée ouvre ce lien sans compte : le paramètre d'URL
    `jeton_` (suffixe souligné, mécanique LinkKey de Grist) ne laisse lire
    que ses lignes actives, en lecture seule (Synthèse, Chronologie,
