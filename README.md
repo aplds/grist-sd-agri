@@ -34,6 +34,9 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   connus), affichée en liste ou en grille au choix ; le dépôt de la version
   signée (PDF) passe le statut à Signé, et le nom d'un document rouvre
   l'éditeur.
+  Une carte Contacts écrit en un clic au président de section (ou au
+  vice-président si le président est empêché), à toute la commission, aux
+  rapporteurs ou au secrétariat ; les adresses manquantes sont nommées.
 - **Recours** : les décisions qui prononcent une sanction (ou l'abandon
   des poursuites) se contestent ; la fiche enregistre les recours formés
   (CNESER, tribunal administratif, cour administrative d'appel...), leur
@@ -46,7 +49,10 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   calendrier `.ics`.
 - **Génération documentaire** : trames (saisine, convocation, décision...)
   filtrées par voie et public de l'affaire, champs libres, rattachement à
-  l'acte appelant. L'éditeur est une vue entière : le document se rédige
+  l'acte appelant. Le président empêché se remplace : un vice-président déclaré
+  par section vaut empêchement durable, la case de l'éditeur vaut pour le
+  document seul ; la formule d'émetteur et la signature suivent (le
+  vice-président signe). L'éditeur est une vue entière : le document se rédige
   sur une feuille A4, directement dans la page (barre d'outils de mise en
   forme, raccourcis du clavier), sans jamais montrer sa mécanique ; les
   retouches ne sont jamais écrasées en silence. Une palette dépose les
@@ -69,13 +75,16 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   sont surlignées dans le texte même. Seule l'instruction en première
   instance est couverte.
 - **Paramètres** : réglages du document en sous-navigation (Section :
-  sections et membres (mandats datés, fin précalculée, durées
-  paramétrables par catégorie), secrétaires, attribution des affaires,
-  personnes, destinataires ; Bibliothèque : suivi des décisions, trames ;
+  fiche par section : président et vice-président, empêchement du
+  président, composition en tableau (collège, statut, courriel cliquable,
+  mandat, fin précalculée, durées paramétrables par catégorie) et boutons
+  d'écriture groupés (tous les membres, président, vice-président,
+  secrétariat) ; secrétaires, attribution des affaires, personnes (répertoire
+  avec recherche plein texte et coordonnées complètes), destinataires ; Bibliothèque : suivi des décisions, trames ;
   Outil : établissement, assistant IA, statistiques, données, import,
   profil). Chaque ligne des listes s'édite (crayon) et se supprime
   (corbeille, confirmation avec détail des liens emportés).
-  Une page à la fois, sans tableau ; les destinataires et le
+  Les destinataires et le
   profil sont à la main de tous les secrétaires, le reste des
   propriétaires. L'attribution des affaires répartit la file entre
   secrétaires : déclaré titulaire dans Mon profil, un secrétaire ne voit

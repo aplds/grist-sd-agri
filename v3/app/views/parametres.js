@@ -14,6 +14,7 @@ import {
   categorieMembre, dureeMandat, finMandatCalculee, finMandatMembre,
 } from "../mandats.js";
 import { litConfig, ecritConfig, configUtilisable, appelIA, messagesIA, testConnexion, URL_DEFAUT } from "../ia.js";
+import { mailtoDe, boutonEcrire, boutonMailLigne, presidentEffectif } from "../contacts.js";
 import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME, TABLES } from "../../schema.js";
 import { construitClasseur } from "../xlsx.js";
 import { BALISES_TRAME } from "../generation.js";
@@ -143,22 +144,53 @@ function avertissementsMembre(store, m) {
   return a;
 }
 
-function pageSections(ctx) {
-  const { store } = ctx;
-  const btnSection = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une section", [
+// Champs d'une section, partagés entre ajout et édition.
+function specsSection() {
+  return [
     { cle: "Structure", libelle: "Libellé de la section", requis: true },
     { cle: "Type", libelle: "Type", type: "select", options: TYPES_SECTION.map((t) => [t, t]) },
     { cle: "Portee", libelle: "Portée", type: "select", options: PORTEES_SECTION.map((t) => [t, t]) },
     { cle: "Acronyme", libelle: "Acronyme (numérotation)" },
+    { cle: "Email", libelle: "Courriel du secrétariat" },
+    { cle: "Adresse_secreteriat", libelle: "Adresse du secrétariat" },
     { cle: "Active", libelle: "Active", type: "checkbox", defaut: true },
-  ], async (v) => { await ctx.api.create("Sections", v); annonce("Section enregistrée."); }) },
+  ];
+}
+
+// La fiche d'une section, à la manière de la v1 : désignation,
+// présidence (avec l'empêchement du président), secrétariat, et la
+// composition en tableau dense — chaque membre s'y écrit d'un clic.
+function pageSections(ctx, idSection) {
+  const { store } = ctx;
+  const btnSection = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une section", specsSection(), async (v) => { await ctx.api.create("Sections", v); annonce("Section enregistrée."); }) },
     icone("plus"), "Ajouter une section");
-  const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
+  const sections = store.sections();
+  if (!sections.length) {
+    return panneau("Sections et membres",
+      "La ou les sections disciplinaires du document, et leur composition.",
+      btnSection,
+      h("p", { class: "muted petit" }, "Aucune section pour l'instant : créez la première, sa composition suivra."));
+  }
+
+  // Section affichée : celle de l'adresse (#/parametres/sections/<id>),
+  // sinon la première. Le sélecteur change l'adresse, la fiche suit.
+  const section = sections.find((s) => s.id === idSection) || sections[0];
+  const sf = section.fields;
+  const selSection = h("select", { id: "sel-section", "aria-label": "Section affichée" },
+    ...sections.map((s) => h("option", { value: String(s.id), selected: s.id === section.id || null },
+      s.fields.Structure || "Section")));
+  selSection.addEventListener("change", () => { ctx.navigue("#/parametres/sections/" + selSection.value); });
+
+  const optionsSections = sections.map((s) => [s.id, s.fields.Structure || "Section"]);
   const specs = specsMembre(ctx, optionsSections);
-  const btnMembre = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un membre", specs, async (v) => {
+  const btnMembre = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => forme(ctx, "Ajouter un membre", specs, { bouton: "Ajouter", valeurs: { Section: section.id } }, async (v) => {
     await ctx.api.create("Membres", { ...v, Section: Number(v.Section) });
     annonce("Membre enregistré.");
   }) }, icone("plus"), "Ajouter un membre");
+  const btnModifieSection = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeEdition(ctx, "Modifier la section", specsSection(), section, async (v) => {
+    await ctx.api.update("Sections", section.id, v);
+    annonce("Section enregistrée.");
+  }) }, icone("crayon"), "Modifier la section");
   // Durées de mandat par catégorie : réglages du document (Parametres),
   // préremplis à l'installation, modifiables ci-dessous.
   const dur = {
@@ -168,14 +200,124 @@ function pageSections(ctx) {
   const ans = (n) => n + " an" + (n > 1 ? "s" : "");
   const btnDurees = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => modaleDurees(ctx) },
     icone("crayon"), "Modifier les durées");
+
+  // ---- Présidence : président, vice-président, empêchement ----
+  const membresSection = store.table("Membres")
+    .filter((m) => m.fields.Section === section.id && (m.fields.NOM || m.fields.Prenom));
+  const optionsMembres = [[0, "— aucun —"], ...membresSection.map((m) => [m.id, nomMembre(m)])];
+  const selPresident = h("select", { id: "sel-president", "aria-label": "Président de la section" },
+    ...optionsMembres.map((o) => h("option", { value: String(o[0]), selected: (sf.President || 0) === o[0] || null }, o[1])));
+  selPresident.addEventListener("change", async () => {
+    await ctx.api.update("Sections", section.id, { President: Number(selPresident.value) || null });
+    await ctx.recharge();
+    annonce("Président de la section enregistré.");
+  });
+  const selVice = h("select", { id: "sel-vice", "aria-label": "Vice-président de la section" },
+    ...optionsMembres.map((o) => h("option", { value: String(o[0]), selected: (sf.Vice_president || 0) === o[0] || null }, o[1])));
+  selVice.addEventListener("change", async () => {
+    await ctx.api.update("Sections", section.id, { Vice_president: Number(selVice.value) || null });
+    await ctx.recharge();
+    annonce("Vice-président de la section enregistré.");
+  });
+  // Empêchement durable : le vice-président signe toutes les pièces de
+  // la section. L'absence brève, le temps d'un document, se règle dans
+  // l'espace de rédaction (case propre à ce document).
+  const caseEmpeche = h("input", { type: "checkbox", id: "case-empeche" });
+  caseEmpeche.checked = !!sf.VP;
+  caseEmpeche.addEventListener("change", async () => {
+    await ctx.api.update("Sections", section.id, { VP: caseEmpeche.checked });
+    await ctx.recharge();
+    annonce(caseEmpeche.checked
+      ? "Le vice-président signera toutes les pièces de la section."
+      : "Le président signe de nouveau les pièces de la section.");
+  });
+  const signataire = presidentEffectif(store, section);
+
+  // ---- Contacts de la section : écrire, sans quitter la fiche ----
+  const sujet = "Section disciplinaire" + (sf.Acronyme ? " " + sf.Acronyme : "") + (sf.Structure ? " — " + sf.Structure : "");
+  const gensParId = (id) => {
+    const m = id ? store.parId("Membres", id) : null;
+    return m ? { nom: nomMembre(m), email: m.fields.Email } : null;
+  };
+  const boutonsEcrire = [
+    boutonEcrire("Écrire à tous les membres", membresSection.map((m) => ({ nom: nomMembre(m), email: m.fields.Email })), sujet),
+    boutonEcrire("Écrire au président", [gensParId(sf.President)], sujet),
+    boutonEcrire("Écrire au vice-président", [gensParId(sf.Vice_president)], sujet),
+    boutonEcrire("Écrire au secrétariat", sf.Email ? [{ nom: "Secrétariat de la section", email: sf.Email }] : [], sujet),
+  ].filter(Boolean);
+
+  // Composition en tableau dense, à la manière de la v1 : chaque
+  // membre s'y lit d'une ligne — collège, statut, mandat — et s'y
+  // écrit d'un clic.
+  const tableauComposition = membresSection.length
+    ? h("table", { class: "tableau" },
+        h("thead", {}, h("tr", {},
+          h("th", {}, "Prénom"), h("th", {}, "NOM"), h("th", {}, "Collège"), h("th", {}, "Statut"),
+          h("th", {}, "Courriel"), h("th", {}, "Mandat"), h("th", {}, "En fonctions"),
+          h("th", {}, "Actions"))),
+        h("tbody", {}, ...membresSection.map((m) => h("tr", {},
+          h("td", {}, m.fields.Prenom || "—"),
+          h("td", {}, m.fields.NOM || "—"),
+          h("td", {}, m.fields.College || "—"),
+          h("td", {}, m.fields.Statut || "—"),
+          h("td", {}, m.fields.Email
+            ? h("a", { href: mailtoDe([m.fields.Email], sujet), title: "Écrire à " + nomMembre(m) }, m.fields.Email)
+            : h("span", { class: "muted" }, "—")),
+          h("td", {}, m.fields.Mandat_debut
+            ? fmtDate(m.fields.Mandat_debut) + " → " +
+              fmtDate(m.fields.Mandat_fin || finMandatMembre(m, store.table("Parametres")))
+            : "—"),
+          h("td", {}, m.fields.En_fonctions
+            ? h("span", { class: "badge badge-vert" }, "En fonctions")
+            : h("span", { class: "muted petit" }, "Mandat échu")),
+          h("td", {},
+            boutonMailLigne(m.fields.Email, sujet, nomMembre(m)),
+            h("button", {
+              class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+              "aria-label": "Modifier " + nomMembre(m),
+              onclick: () => formeEdition(ctx, "Modifier un membre", specsMembre(ctx, optionsSections), m, async (v) => {
+                await ctx.api.update("Membres", m.id, { ...v, Section: Number(v.Section) });
+                annonce("Membre enregistré.");
+              }),
+            }, icone("crayon")),
+            boutonSupprime(ctx, {
+              table: "Membres", id: m.id, titre: "le membre", nom: nomMembre(m),
+              texte: "Le membre « " + nomMembre(m) + " » va être supprimé du document. Cette action est irréversible.",
+              cascades: [{
+                table: "Participations", libelle: "participation(s) à des séances",
+                lignes: () => store.table("Participations").filter((p) => p.fields.Membre === m.id).map((p) => p.id),
+              }],
+              avertissements: avertissementsMembre(store, m),
+              vidage: { NOM: "", Prenom: "", Email: "", Mandat_debut: null, Mandat_fin: null },
+            }))))))
+    : h("p", { class: "muted petit" }, "Aucun membre rattaché à cette section pour l'instant.");
+
   return panneau("Sections et membres",
     "La ou les sections disciplinaires du document, et leur composition.",
-    h("h3", { class: "sous-titre" }, "Sections"),
-    btnSection,
-    listeReglage(store.sections().map((s) => ({
-      principal: s.fields.Structure || "Section",
-      secondaire: [s.fields.Type, s.fields.Active ? "active" : "inactive"].filter(Boolean).join(" · ") || "—",
-    }))),
+    h("h3", { class: "sous-titre" }, "Section"),
+    h("div", { class: "champ" }, h("label", { for: "sel-section" }, "Section affichée"), selSection),
+    h("p", { class: "muted petit" },
+      [sf.Type, sf.Portee, sf.Acronyme ? "acronyme " + sf.Acronyme : null, sf.Active ? null : "inactive"]
+        .filter(Boolean).join(" · ") || "—"),
+    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem;margin:0.4rem 0 0.8rem" },
+      btnSection, btnModifieSection),
+    h("div", { class: "champ" }, h("label", { for: "sel-president" }, "Président"), selPresident),
+    h("div", { class: "champ" }, h("label", { for: "sel-vice" }, "Vice-président"), selVice),
+    h("p", { class: "muted petit" },
+      h("label", { for: "case-empeche", style: "display:inline-flex;gap:0.4rem;align-items:center" }, caseEmpeche,
+        "Le président est empêché : le vice-président signe toutes les pièces de la section.")),
+    signataire.membre
+      ? h("p", { class: "muted petit" },
+          "Signataire des courriers : " + nomMembre(signataire.membre) + ", " +
+          signataire.role.toLowerCase() + " de la section.")
+      : h("p", { class: "muted petit" }, "Aucun signataire : désignez un président dans la composition ci-dessous."),
+    (sf.Email || sf.Adresse_secreteriat)
+      ? h("p", { class: "muted petit" }, "Secrétariat : " + [sf.Email, sf.Adresse_secreteriat].filter(Boolean).join(" — "))
+      : null,
+    h("h3", { class: "sous-titre" }, "Composition"),
+    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem;margin:0.4rem 0 0.8rem" },
+      btnMembre, ...boutonsEcrire),
+    tableauComposition,
     h("h3", { class: "sous-titre" }, "Durées de mandat"),
     h("p", { class: "muted petit" },
       "R. 812-24-20 : la fin d'un mandat suit la catégorie du membre. La fin se précalcule à partir de ces durées (veille de l'anniversaire du début), champ par champ modifiable."),
@@ -183,42 +325,7 @@ function pageSections(ctx) {
       { principal: "Mandat des personnels", secondaire: ans(dur.personnel) },
       { principal: "Mandat des représentants des usagers", secondaire: ans(dur.usager) },
     ]),
-    btnDurees,
-    h("h3", { class: "sous-titre" }, "Membres"),
-    btnMembre,
-    listeReglage(store.table("Membres")
-      .filter((m) => m.fields.NOM || m.fields.Prenom) // coquilles vidées : masquées
-      .map((m) => ({
-        principal: nomMembre(m),
-        secondaire: [
-          store.structureSection(m.fields.Section), m.fields.College, m.fields.Statut,
-          m.fields.Mandat_debut
-            ? "mandat " + fmtDate(m.fields.Mandat_debut) + " → " +
-              fmtDate(m.fields.Mandat_fin || finMandatMembre(m, store.table("Parametres"))) +
-              (m.fields.Mandat_fin ? "" : " (calculée)")
-            : null,
-        ].filter(Boolean).join(" · ") || "—",
-        actions: [
-          h("button", {
-            class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
-            "aria-label": "Modifier " + nomMembre(m),
-            onclick: () => formeEdition(ctx, "Modifier un membre", specsMembre(ctx, optionsSections), m, async (v) => {
-              await ctx.api.update("Membres", m.id, { ...v, Section: Number(v.Section) });
-              annonce("Membre enregistré.");
-            }),
-          }, icone("crayon")),
-          boutonSupprime(ctx, {
-            table: "Membres", id: m.id, titre: "le membre", nom: nomMembre(m),
-            texte: "Le membre « " + nomMembre(m) + " » va être supprimé du document. Cette action est irréversible.",
-            cascades: [{
-              table: "Participations", libelle: "participation(s) à des séances",
-              lignes: () => store.table("Participations").filter((p) => p.fields.Membre === m.id).map((p) => p.id),
-            }],
-            avertissements: avertissementsMembre(store, m),
-            vidage: { NOM: "", Prenom: "", Email: "", Mandat_debut: null, Mandat_fin: null },
-          }),
-        ],
-      }))));
+    btnDurees);
 }
 
 // Réglage des durées de mandat : deux clés dans la table Parametres.
@@ -267,6 +374,12 @@ function specsPersonne() {
     { cle: "Genre", libelle: "Genre", type: "select", options: GENRES.map((g) => [g, g]) },
     { cle: "Date_naissance", libelle: "Date de naissance", type: "date" },
     { cle: "INE", libelle: "INE (usagers)" },
+    { cle: "Email", libelle: "Courriel" },
+    { cle: "Telephone", libelle: "Téléphone" },
+    { cle: "Corps", libelle: "Corps ou grade (personnel)" },
+    { cle: "Adresse", libelle: "Adresse" },
+    { cle: "Code_postal", libelle: "Code postal" },
+    { cle: "Ville", libelle: "Ville" },
   ];
 }
 
@@ -274,40 +387,61 @@ function pagePersonnes(ctx) {
   const { store } = ctx;
   const specs = specsPersonne();
   const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une personne", specs, async (v) => { await ctx.api.create("Personnes", v); annonce("Personne enregistrée."); }) }, icone("plus"), "Ajouter une personne");
-  return panneau("Personnes",
-    "Les personnes poursuivies ou entendues, au fil des affaires.",
-    btn,
-    listeReglage(store.table("Personnes")
-      .filter((p) => p.fields.NOM || p.fields.Prenom) // coquilles vidées : masquées
-      .map((p) => ({
-        principal: nomMembre(p),
-        secondaire: [p.fields.Type, p.fields.INE].filter(Boolean).join(" · ") || "—",
-        actions: [
-          h("button", {
-            class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
-            "aria-label": "Modifier " + nomMembre(p),
-            onclick: () => formeEdition(ctx, "Modifier une personne", specsPersonne(), p, async (v) => {
-              await ctx.api.update("Personnes", p.id, v);
-              annonce("Personne enregistrée.");
-            }),
-          }, icone("crayon")),
-          boutonSupprime(ctx, {
-            table: "Personnes", id: p.id, titre: "la personne", nom: nomMembre(p),
-            texte: "La personne « " + nomMembre(p) + " » va être supprimée du document. Cette action est irréversible.",
-            cascades: [
-              { table: "Affaire_Personnes", libelle: "rattachement(s) à des affaires",
-                lignes: () => store.table("Affaire_Personnes").filter((a) => a.fields.Personne === p.id).map((a) => a.id) },
-              { table: "Suivi_Acces", libelle: "habilitation(s) de suivi public",
-                lignes: () => store.table("Suivi_Acces").filter((a) => a.fields.Personne === p.id).map((a) => a.id) },
-            ],
-            avertissements: (function () {
-              const docs = store.table("Documents").filter((d) => d.fields.Destinataire_pers === p.id).length;
-              return docs ? [docs + " document(s) adressé(s) perdront leur destinataire."] : [];
-            })(),
-            vidage: { NOM: "", Prenom: "", INE: null, Date_naissance: null },
-          }),
+  // Le répertoire de la v1 se cherchait par nom, courriel, INE, corps :
+  // la v3 le retrouve. Le filtre vit le temps de la page, sans état
+  // d'URL — c'est un geste, pas une navigation.
+  const inpRecherche = h("input", {
+    type: "search", id: "recherche-personnes", placeholder: "Nom, courriel, INE, corps, ville…",
+    "aria-label": "Rechercher une personne", style: STYLE_CHAMP_IA,
+  });
+  const zone = h("div", {});
+  const rangee = (p) => ({
+    principal: nomMembre(p),
+    secondaire: [p.fields.Type, p.fields.Email || "sans courriel", p.fields.INE].filter(Boolean).join(" · ") || "—",
+    actions: [
+      boutonMailLigne(p.fields.Email, "Section disciplinaire — " + nomMembre(p), nomMembre(p)),
+      h("button", {
+        class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+        "aria-label": "Modifier " + nomMembre(p),
+        onclick: () => formeEdition(ctx, "Modifier une personne", specsPersonne(), p, async (v) => {
+          await ctx.api.update("Personnes", p.id, v);
+          annonce("Personne enregistrée.");
+        }),
+      }, icone("crayon")),
+      boutonSupprime(ctx, {
+        table: "Personnes", id: p.id, titre: "la personne", nom: nomMembre(p),
+        texte: "La personne « " + nomMembre(p) + " » va être supprimée du document. Cette action est irréversible.",
+        cascades: [
+          { table: "Affaire_Personnes", libelle: "rattachement(s) à des affaires",
+            lignes: () => store.table("Affaire_Personnes").filter((a) => a.fields.Personne === p.id).map((a) => a.id) },
+          { table: "Suivi_Acces", libelle: "habilitation(s) de suivi public",
+            lignes: () => store.table("Suivi_Acces").filter((a) => a.fields.Personne === p.id).map((a) => a.id) },
         ],
-      }))));
+        avertissements: (function () {
+          const docs = store.table("Documents").filter((d) => d.fields.Destinataire_pers === p.id).length;
+          return docs ? [docs + " document(s) adressé(s) perdront leur destinataire."] : [];
+        })(),
+        vidage: { NOM: "", Prenom: "", INE: null, Date_naissance: null },
+      }),
+    ],
+  });
+  const filtre = () => {
+    const q = String(inpRecherche.value || "").trim().toLowerCase();
+    const lignes = store.table("Personnes")
+      .filter((p) => p.fields.NOM || p.fields.Prenom) // coquilles vidées : masquées
+      .filter((p) => !q || [nomMembre(p), p.fields.Email, p.fields.INE, p.fields.Corps, p.fields.Telephone, p.fields.Ville]
+        .some((x) => String(x || "").toLowerCase().includes(q)));
+    zone.replaceChildren(listeReglage(lignes.map(rangee)));
+    if (q && !lignes.length)
+      zone.append(h("p", { class: "muted petit" }, "Aucune fiche ne correspond à « " + inpRecherche.value.trim() + " »."));
+  };
+  inpRecherche.addEventListener("input", filtre);
+  filtre();
+  return panneau("Personnes",
+    "Les personnes poursuivies ou entendues, au fil des affaires. Le courriel sert à les contacter d'un clic depuis les fiches et l'affaire.",
+    inpRecherche,
+    btn,
+    zone);
 }
 
 // Champs d'un secrétaire, partagés entre ajout et édition. Le courriel
@@ -334,6 +468,8 @@ function pageSecretaires(ctx) {
         principal: ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim() || "—",
         secondaire: [s.fields.Email, s.fields.Fonction].filter(Boolean).join(" · ") || "—",
         actions: [
+          boutonMailLigne(s.fields.Email, "Secrétariat des sections disciplinaires",
+            ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim()),
           h("button", {
             class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
             "aria-label": "Modifier " + ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim(),
