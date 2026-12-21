@@ -21,6 +21,7 @@ import { BALISES_TRAME } from "../generation.js";
 import { barreOutils } from "./document.js";
 import { procedure, compositionAttendue, collegeDe, libelleFormation, libelleOrgane, LIBELLES_COLLEGES_V3, REGIME_EC } from "../procedure.js";
 import { numeroerActes, registreActes, COLONNES_REGISTRE } from "../registre.js";
+import { anneauSVG, camembertSVG, colonnesSVG, barresHTML, legendeHTML } from "../graphes.js";
 
 const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
 
@@ -36,7 +37,7 @@ const SOUS_PAGES = [
   { id: "trames", label: "Trames", groupe: "Bibliothèque" },
   { id: "etablissement", label: "Établissement", groupe: "Outil" },
   { id: "assistant", label: "Assistant IA", groupe: "Outil" },
-  { id: "stats", label: "Statistiques", groupe: "Outil" },
+  { id: "stats", label: "Rapport d'activité", groupe: "Outil" },
   { id: "donnees", label: "Données", groupe: "Outil" },
   { id: "import", label: "Import", groupe: "Outil" },
   { id: "profil", label: "Mon profil", groupe: "Outil" },
@@ -938,24 +939,116 @@ function compteCle(entrees) {
   return Object.entries(comptes).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "fr"));
 }
 
+// Année lue dans le rapport : le temps de la page, elle survit aux re-rendus.
+let anneeRapport = null;
+
+function anneeDe(iso) {
+  const m = String(iso || "").match(/^(\d{4})/);
+  return m ? m[1] : null;
+}
+
 function pageStats(ctx) {
   const { store } = ctx;
   const affaires = store.affaires();
-  const parEtat = compteCle(affaires.map((a) => a.fields.Etat || "—"));
-  const parAnnee = compteCle(affaires.map((a) => String(a.fields.Annee || "—")));
-  const parSection = compteCle(affaires.map((a) => store.structureSection(a.fields.Section)));
-  const bloc = (titre, comptes) => h("div", {},
-    h("h3", { class: "sous-titre" }, titre),
-    listeReglage(comptes.map(([k, n]) => ({
-      principal: k,
-      secondaire: n + (n > 1 ? " affaires" : " affaire"),
-    }))));
-  return panneau("Statistiques",
-    "Répartition des affaires du document, toutes années comprises.",
-    h("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem" },
-      bloc("Par état", parEtat),
-      bloc("Par année", parAnnee),
-      bloc("Par section", parSection)));
+  const decisions = store.table("Decisions");
+  const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+  // Années proposées : celles des enregistrements et des décisions.
+  const annees = [...new Set([
+    ...affaires.map((a) => anneeDe(a.fields.Date_enregistrement)),
+    ...decisions.map((d) => anneeDe(d.fields.Date_prononcement || d.fields.Date_notification)),
+  ].filter(Boolean))].sort().reverse();
+  const courante = String(new Date().getFullYear());
+  if (!anneeRapport || !annees.includes(anneeRapport)) {
+    anneeRapport = annees.includes(courante) ? courante : (annees[0] || courante);
+  }
+  const selAnnee = h("select", { id: "sel-annee-rapport", "aria-label": "Année du rapport" },
+    ...annees.map((a) => h("option", { value: a }, a)));
+  selAnnee.value = anneeRapport;
+  selAnnee.addEventListener("change", () => { anneeRapport = selAnnee.value; ctx.rend(); });
+
+  const annee = anneeRapport;
+  const enregistrees = affaires.filter((a) => anneeDe(a.fields.Date_enregistrement) === annee);
+  const rendues = decisions.filter((d) => anneeDe(d.fields.Date_prononcement || d.fields.Date_notification) === annee);
+  const sanctions = rendues.filter((d) => d.fields.Nature === "Sanction");
+
+  // Délai moyen : de l'enregistrement de l'affaire au prononcé.
+  const delais = [];
+  for (const d of rendues) {
+    const aff = d.fields.Affaire ? store.parId("Affaires", d.fields.Affaire) : null;
+    const dep = aff && aff.fields.Date_enregistrement;
+    if (dep && d.fields.Date_prononcement) {
+      delais.push(Math.round((new Date(d.fields.Date_prononcement) - new Date(dep)) / 86400000));
+    }
+  }
+  const delaiMoyen = delais.length ? Math.round(delais.reduce((s, x) => s + x, 0) / delais.length) : null;
+
+  const parMois = MOIS_COURTS.map((m, i) => ({
+    label: m,
+    valeur: enregistrees.filter((a) => Number(String(a.fields.Date_enregistrement).slice(5, 7)) === i + 1).length,
+  }));
+  const parNature = compteCle(rendues.map((d) => d.fields.Nature || "—"));
+  const parSection = compteCle(enregistrees.map((a) => store.structureSection(a.fields.Section)));
+  const parEtat = compteCle(affaires.filter((a) => !a.fields.Archivee).map((a) => a.fields.Etat || "—"));
+
+  const chiffre = (libelle, valeur, sous) => h("div", { class: "tdb-indicateur" },
+    h("span", { class: "tdb-nombre mono" }, String(valeur)),
+    h("span", { class: "tdb-libelle" }, libelle),
+    sous ? h("span", { class: "tdb-sous" }, sous) : null);
+  const graphe = (titre, dessin, legende) => h("section", { class: "carte rapport-graphe" },
+    h("h3", { class: "titre-bloc" }, titre),
+    h("div", { class: "rapport-graphe-corps" }, dessin, legende || null));
+  const enParts = (comptes) => comptes.map(([k, n]) => ({ label: k, valeur: n }));
+
+  // Export CSV : les tableaux du rapport, ligne à ligne.
+  const btnCsv = h("button", {
+    class: "btn btn-secondaire btn-petit",
+    onclick: () => {
+      const lignes = [["Domaine", "Catégorie", "Nombre"]];
+      parMois.forEach((m, i) => lignes.push(["Affaires enregistrées par mois", MOIS_COURTS[i], String(m.valeur)]));
+      for (const [k, n] of parNature) lignes.push(["Décisions par nature", k, String(n)]);
+      for (const [k, n] of parSection) lignes.push(["Affaires par section", k, String(n)]);
+      for (const [k, n] of parEtat) lignes.push(["Affaires actives par état", k, String(n)]);
+      lignes.push(["Chiffres", "Affaires enregistrées", String(enregistrees.length)]);
+      lignes.push(["Chiffres", "Décisions rendues", String(rendues.length)]);
+      lignes.push(["Chiffres", "Sanctions prononcées", String(sanctions.length)]);
+      lignes.push(["Chiffres", "Délai moyen (jours)", delaiMoyen === null ? "" : String(delaiMoyen)]);
+      const csv = (l) => l.map((c) => '"' + String(c === null || c === undefined ? "" : c).replace(/"/g, '""') + '"').join(";");
+      const blob = new Blob(["\ufeff" + lignes.map(csv).join("\r\n")], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = h("a", { href: url, download: "rapport-activite-" + annee + ".csv" });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      annonce("Rapport d'activité " + annee + " exporté (CSV).");
+    },
+  }, icone("telecharger"), "Exporter (CSV)");
+  const btnImprimer = h("button", {
+    class: "btn btn-secondaire btn-petit",
+    onclick: () => window.print(),
+  }, icone("imprimer"), "Imprimer");
+
+  return panneau("Rapport d'activité",
+    "Les chiffres de la vie disciplinaire, année par année : affaires enregistrées, décisions rendues, délais, répartitions. L'export CSV emporte les tableaux, l'impression fait le reste.",
+    h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center" },
+      h("label", { class: "muted petit", for: "sel-annee-rapport" }, "Année"),
+      selAnnee, btnCsv, btnImprimer),
+    h("div", { class: "tdb-indicateurs", id: "chiffres-rapport" },
+      chiffre("Affaires enregistrées", enregistrees.length, "en " + annee),
+      chiffre("Décisions rendues", rendues.length, "en " + annee),
+      chiffre("Sanctions prononcées", sanctions.length, "parmi les décisions de " + annee),
+      chiffre("Délai moyen", delaiMoyen === null ? "—" : delaiMoyen + " j", "de l'enregistrement au prononcé")),
+    h("div", { class: "rapport-graphes" },
+      graphe("Affaires enregistrées par mois (" + annee + ")", colonnesSVG(parMois)),
+      graphe("Décisions par nature (" + annee + ")",
+        camembertSVG(enParts(parNature)),
+        legendeHTML(enParts(parNature))),
+      graphe("Affaires par section (" + annee + ")",
+        barresHTML(enParts(parSection), "barres-sections-rapport")),
+      graphe("Affaires actives par état (toutes années)",
+        anneauSVG(enParts(parEtat)),
+        legendeHTML(enParts(parEtat)))));
 }
 
 function pageDonnees(ctx) {
