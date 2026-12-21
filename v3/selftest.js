@@ -351,7 +351,7 @@ export async function selfTest(api) {
       create: async (table, champs) => api.post('/tables/' + table + '/records', { records: [{ fields: champs }] }),
     };
     const colsIA = (await api.get("/tables/GristHidden_IA/columns")).columns;
-    check("IA — table GristHidden_IA (5 colonnes)", colsIA.length === 5, 5, colsIA.length);
+    check("IA — table GristHidden_IA (6 colonnes)", colsIA.length === 6, 6, colsIA.length);
     const cfgIA = await litConfig(apiIA);
     check("IA — ligne de configuration présente", !!cfgIA, "une ligne", cfgIA ? "ok" : "absente");
     await ecritConfig(apiIA, { url: URL_DEFAUT, modele: "modele-test", cle: "cle-test", instructions: "instructions test", actif: true });
