@@ -87,6 +87,8 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
 
 ## Installation
 
+### Widget principal (secrétariat)
+
 1. Héberger le dossier `v3/app/` en HTTPS (GitHub Pages, serveur interne).
 2. Dans un document Grist : **Ajouter au widget → Personnalisé (Custom
    URL)**, coller l'adresse de la page, puis régler l'accès du widget sur
@@ -95,6 +97,30 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
    tables et les données de départ (catalogues, trames, procédures) se créent.
    L'opération est sans risque et peut être relancée : elle ne recrée jamais
    ce qui existe déjà.
+
+### Vue publique (espace du mis en cause)
+
+La vue publique est une page autonome (`public/`), sans dépendance au
+widget principal : elle peut évoluer sans risque pour lui.
+
+1. Héberger le dossier `public/` en HTTPS, à côté du widget principal.
+2. Dans le même document Grist : **Ajouter au widget → Personnalisé (Custom
+   URL)**, coller l'adresse de la page publique, puis régler l'accès du
+   widget sur **Lecture de table (Read table)**. Aucun autre accès n'est
+   nécessaire : la vue ne demande ni écriture, ni jeton, ni sélection de rôle.
+3. Depuis la fiche d'une affaire (carte « Espace du mis en cause »), le
+   secrétariat active le suivi d'un mis en cause avec le courriel de son
+   compte Grist : les événements et documents communicables sont copiés
+   vers les tables de publication (`Pub_`), en valeurs figées.
+4. Le mis en cause ouvre ensuite la page avec son compte : il ne voit que
+   ses lignes actives, en lecture seule (Synthèse, Chronologie, Documents,
+   Séance, Mes informations). La révocation retire l'accès et les lignes
+   publiques.
+
+La sécurité repose sur les règles d'accès du document (ACL), jamais sur la
+page elle-même : les colonnes techniques ne sont pas affichées et les
+tables `Pub_` ne portent aucune formule ni référence vers les tables
+privées. Une démonstration fictive est disponible avec `?demo=1`.
 
 ## Utilisation
 

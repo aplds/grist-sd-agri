@@ -26,7 +26,7 @@
 //   7. taille-bundle      — taille totale de v3/app et plus gros fichier.
 
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync, writeFileSync, mkdtempSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync, mkdtempSync, existsSync } from "node:fs";
 import { join, relative, extname, basename } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -263,7 +263,9 @@ function equilibreAccolades(src, i) {
 }
 function controleAria() {
   const fichiers = walk(join(V3, "app")).map((p) => relative(RACINE, p))
-    .filter((p) => p.endsWith(".js") || p.endsWith(".html"));
+    .filter((p) => p.endsWith(".js") || p.endsWith(".html"))
+    .concat(existsSync(join(RACINE, "public")) ? walk(join(RACINE, "public"))
+      .map((p) => relative(RACINE, p)).filter((p) => (p.endsWith(".js") || p.endsWith(".html")) && !p.includes("/vendor/")) : []);
   const erreurs = [];
   for (const p of fichiers) {
     const src = readFileSync(join(RACINE, p), "utf8");
@@ -370,6 +372,43 @@ function controleTaille() {
     ok, "total " + (total / 1048576).toFixed(2) + " Mo, plus gros : " + max.p + " (" + (max.o / 1024).toFixed(0) + " Ko)");
 }
 
+// ---------- 8. vue publique (public/) : autonome, lecture seule ----------
+// La vue publique du mis en cause vit sous public/ sans dépendance au
+// bundle du back-office : syntaxe vérifiée sans import réel (effets DOM),
+// autonomie vis-à-vis de v3, lecture seule stricte (read table, aucun
+// jeton d'accès, aucune écriture) et aucun emoji dans l'interface.
+function controlePublic() {
+  const erreurs = [];
+  const BS = String.fromCharCode(92);
+  const attendus = ["public/index.html", "public/styles.css", "public/app.js", "public/vendor/grist-plugin-api.js"];
+  for (const f of attendus) {
+    if (!existsSync(join(RACINE, f))) erreurs.push("fichier manquant : " + f);
+  }
+  if (erreurs.length) {
+    controle("vue-publique — page autonome, lecture seule, sans emoji", false, erreurs.join(" | "));
+    return;
+  }
+  try {
+    execFileSync(process.execPath, ["--check", join(RACINE, "public", "app.js")], { stdio: "pipe" });
+  } catch (e) {
+    erreurs.push("syntaxe public/app.js : " + String(e.stderr || e));
+  }
+  const src = readFileSync(join(RACINE, "public", "app.js"), "utf8");
+  if (/\.\.\/v3|v3\/app/.test(src)) erreurs.push("public/app.js dépend du bundle du back-office (référence v3)");
+  if (!src.includes('requiredAccess: "read table"')) erreurs.push("requiredAccess read table absent");
+  if (/getAccessToken|applyUserActions|allowSelectBy/.test(src)) erreurs.push("écriture ou jeton d'accès dans la vue publique");
+  const reEmoji = new RegExp("[" + BS + "u{1F300}-" + BS + "u{1FAFF}" + BS + "u{2600}-" + BS + "u{27BF}" + BS + "u{FE0F}]", "u");
+  for (const f of walk(join(RACINE, "public"))) {
+    const rel = relative(RACINE, f);
+    if (rel.includes("/vendor/")) continue;
+    if (!/\.(js|html|css)$/.test(rel)) continue;
+    const c = readFileSync(f, "utf8");
+    const m = reEmoji.exec(c);
+    if (m) erreurs.push(rel + " : emoji dans l'interface (" + m[0] + ")");
+  }
+  controle("vue-publique — page autonome, lecture seule, sans emoji", erreurs.length === 0, erreurs.join(" | "));
+}
+
 // ---------- main ----------
 async function main() {
   console.log("=== audit grist-sd-agri v3 — " + new Date().toISOString() + " ===");
@@ -380,6 +419,7 @@ async function main() {
   controleAria();
   controleContraste();
   controleTaille();
+  controlePublic();
   const echoues = resultats.filter((r) => !r.ok);
   console.log("=== " + resultats.length + " contrôles, " + echoues.length + " échec(s) ===");
   process.exit(echoues.length ? 1 : 0);
