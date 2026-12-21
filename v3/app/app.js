@@ -22,6 +22,7 @@ import { renderCorbeille } from "./views/corbeille.js";
 import { renderTextes } from "./views/textes.js";
 import { renderParametres } from "./views/parametres.js";
 import { renderDocument } from "./views/document.js";
+import { brancheSelectsRecherche } from "./select-recherche.js";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 const POLL_MS = 20000;
@@ -34,6 +35,7 @@ window.addEventListener("error", (e) => window.__sdErreurs.push(String(e.message
 
 async function main() {
   appliqueTheme();
+  brancheSelectsRecherche();
   const racine = document.getElementById("app");
 
   if (DEMO) {
