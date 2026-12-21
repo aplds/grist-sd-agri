@@ -16,6 +16,8 @@
   --bg-alt: #f6f6f6;
   --bg-contrast: #eeeeee;
   --radius: 4px;
+  --radius-carte: 14px;
+  --radius-bouton: 8px;
   --focus: #0a76f6;
   --success: #18753c;
   --success-bg: #b8fec9;
@@ -57,6 +59,8 @@
   --info: #9dbcff;
   --info-bg: #1f2b49;
   --focus: #7fb0ff;
+  --ombre-carte: 0 2px 10px rgba(0, 0, 0, 0.3);
+  --ombre-carte-forte: 0 10px 30px rgba(0, 0, 0, 0.45);
   --brand: #8f92ff;
   --brand-soft: #262a44;
   color-scheme: dark;
@@ -90,4 +94,6 @@
   --ombre: 0 1px 3px rgba(0, 0, 0, 0.12);
   --ombre-forte: 0 8px 30px rgba(0, 0, 0, 0.25);
   --ombre-vive: 0 2px 8px rgba(0, 0, 0, 0.18);
+  --ombre-carte: 0 2px 10px rgba(22, 22, 22, 0.05);
+  --ombre-carte-forte: 0 10px 30px rgba(22, 22, 22, 0.08);
 }

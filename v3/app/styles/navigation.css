@@ -71,7 +71,7 @@
   padding: 5px 10px;
   min-height: 30px;
   border: none;
-  border-radius: var(--radius);
+  border-radius: var(--radius-bouton);
   background: transparent;
   font: inherit;
   font-size: var(--t-sm);
