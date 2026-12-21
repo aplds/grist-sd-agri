@@ -106,8 +106,12 @@ widget principal : elle peut évoluer sans risque pour lui.
 1. Héberger le dossier `public/` en HTTPS, à côté du widget principal.
 2. Dans le même document Grist : **Ajouter au widget → Personnalisé (Custom
    URL)**, coller l'adresse de la page publique, puis régler l'accès du
-   widget sur **Lecture de table (Read table)**. Aucun autre accès n'est
-   nécessaire : la vue ne demande ni écriture, ni jeton, ni sélection de rôle.
+   widget sur **Complet (Full access)**. Ce niveau est nécessaire car la vue
+   lit quatre tables de publication alors que « Lecture de table » ne donne,
+   en Grist 1.7.22, accès qu'à la seule table liée au widget. Le code reste
+   strictement lecteur : ni écriture, ni jeton, ni sélection de rôle ; la vraie
+   frontière est l'ACL du document, qui ne laisse à chaque compte que ses
+   propres lignes.
 3. Depuis la fiche d'une affaire (carte « Espace du mis en cause »), le
    secrétariat active le suivi d'un mis en cause avec le courriel de son
    compte Grist : les événements et documents communicables sont copiés
