@@ -139,6 +139,8 @@ export function demo() {
       { id: 1, fields: { Affaire: 2, Personne: 1, Qualite: "Mis en cause" } },
       { id: 2, fields: { Affaire: 3, Personne: 3, Qualite: "Mis en cause" } },
     ],
+    Attributions: [],
+    Recours: [],
     Suivi_Acces: [],
     Suivi_Journal: [],
     Pub_Habilitations: [],

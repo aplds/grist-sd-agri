@@ -5,7 +5,7 @@
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
-import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE } from "../../schema.js";
+import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, estSusceptibleDeRecours } from "../../schema.js";
 import { rendDocument, telecharge } from "../generation.js";
 import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
@@ -46,6 +46,7 @@ export function renderAffaire(cont, ctx) {
         h("td", {}, d.fields.Sanction ? store.libelleCatalogue(d.fields.Sanction) : (d.fields.Autre_issue || "—")),
         h("td", {}, fmtDate(d.fields.Date_notification)),
         h("td", {}, fmtDate(d.fields.Fin_delai_appel)))))));
+    colonneGauche.append(carteRecours(affaire, ctx));
   }
 
 
@@ -1286,4 +1287,133 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
     else actions.push(["AddRecord", "Pub_Parametres", null, { Cle: "courriel", Valeur: courriel }]);
   }
   return actions;
+}
+
+/* ---- Recours : les recours formés contre les décisions définitives ---- */
+
+// Seules les décisions qui prononcent une sanction ou l'abandon des
+// poursuites se contestent (estSusceptibleDeRecours) : ni un classement,
+// ni une relaxe, ni une décision interlocutoire, ni une ordonnance. Un
+// recours en cours maintient l'affaire dans la file (état « Appel ») et
+// suspend l'archivage automatique (formules du schéma).
+function carteRecours(affaire, ctx) {
+  const { store } = ctx;
+  const role = roleActif();
+  const recours = store.table("Recours").filter((r) => r.fields.Affaire === affaire.id);
+  const recourables = store.decisions(affaire.id).filter((d) => estSusceptibleDeRecours(d.fields));
+  const carte = h("section", { class: "carte", id: "carte-recours" });
+  carte.append(h("h3", { class: "titre-bloc" }, "Recours"));
+  if (!recours.length) {
+    carte.append(h("p", { class: "muted petit" }, recourables.length
+      ? "Aucun recours formé. La décision qui prononce une sanction (ou l'abandon des poursuites) peut être déférée au CNESER ou au juge administratif."
+      : "Aucun recours ouvert : ni un classement, ni une relaxe, ni une décision interlocutoire ne se contestent."));
+  } else {
+    carte.append(h("table", { class: "tableau" },
+      h("thead", {}, h("tr", {},
+        h("th", {}, "Juridiction"), h("th", {}, "Type"), h("th", {}, "Introduit le"), h("th", {}, "Issue"),
+        h("th", { class: "sr-only", scope: "col" }, "Actions"))),
+      h("tbody", {}, ...recours.map((r) => rangeeRecours(affaire, r, ctx)))));
+  }
+  if (role.ecriture && recourables.length) {
+    carte.append(h("div", { style: "margin-top:0.6rem" },
+      h("button", {
+        class: "btn btn-secondaire btn-petit", id: "btn-nouveau-recours",
+        title: "Enregistrer un recours formé contre la décision",
+        onclick: () => formeRecours(affaire, null, ctx),
+      }, icone("plus"), "Enregistrer un recours")));
+  }
+  return carte;
+}
+
+function libelleDecision(store, d) {
+  const sanction = d.fields.Sanction ? store.libelleCatalogue(d.fields.Sanction) : "";
+  return (d.fields.Nature || "Décision") + (sanction ? " — " + sanction : d.fields.Autre_issue ? " — " + d.fields.Autre_issue : "");
+}
+
+function rangeeRecours(affaire, r, ctx) {
+  const role = roleActif();
+  const actions = [];
+  if (role.ecriture) actions.push(
+    h("button", {
+      class: "btn btn-petit btn-secondaire",
+      "aria-label": "Modifier le recours",
+      onclick: () => formeRecours(affaire, r, ctx),
+    }, icone("crayon"), "Modifier"),
+    h("button", {
+      class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+      title: "Supprimer ce recours",
+      "aria-label": "Supprimer ce recours",
+      onclick: () => supprimeRecours(r, ctx),
+    }, icone("corbeille")));
+  return h("tr", {},
+    h("td", {}, r.fields.Juridiction || "—"),
+    h("td", {}, r.fields.Type_de_recours || "—"),
+    h("td", {}, fmtDate(r.fields.Date_d_introduction)),
+    h("td", {}, r.fields.Issue || "En cours"),
+    h("td", { style: "white-space:nowrap" }, ...actions));
+}
+
+function formeRecours(affaire, recours, ctx) {
+  const { store } = ctx;
+  const recourables = store.decisions(affaire.id).filter((d) => estSusceptibleDeRecours(d.fields));
+  const selDecision = h("select", { name: "decision", required: true },
+    h("option", { value: "" }, "— choisir —"),
+    ...recourables.map((d) => h("option", { value: String(d.id) }, libelleDecision(store, d))));
+  const selJuridiction = h("select", { name: "juridiction" },
+    ...JURIDICTIONS.map((j) => h("option", { value: j }, j)));
+  const selType = h("select", { name: "type" },
+    ...TYPES_RECOURS.map((t) => h("option", { value: t }, t)));
+  const inpDate = h("input", { type: "date", name: "date", value: aujourdhui() });
+  const selIssue = h("select", { name: "issue" },
+    ...ISSUES_RECOURS.map((i) => h("option", { value: i }, i)));
+  const inpObs = h("textarea", { name: "observations", rows: "2", style: "width:100%" });
+  if (recours) {
+    if (recours.fields.Decision) selDecision.value = String(recours.fields.Decision);
+    if (recours.fields.Juridiction && JURIDICTIONS.includes(recours.fields.Juridiction)) selJuridiction.value = recours.fields.Juridiction;
+    if (recours.fields.Type_de_recours && TYPES_RECOURS.includes(recours.fields.Type_de_recours)) selType.value = recours.fields.Type_de_recours;
+    inpDate.value = recours.fields.Date_d_introduction || aujourdhui();
+    if (recours.fields.Issue && ISSUES_RECOURS.includes(recours.fields.Issue)) selIssue.value = recours.fields.Issue;
+    inpObs.value = recours.fields.Observations || "";
+  }
+  const corps = h("form", {},
+    champLibelle("Décision contestée", selDecision),
+    champLibelle("Juridiction", selJuridiction),
+    champLibelle("Type de recours", selType),
+    champLibelle("Date d'introduction", inpDate),
+    champLibelle("Issue", selIssue),
+    champLibelle("Observations", inpObs));
+  modal(recours ? "Modifier le recours" : "Enregistrer un recours", corps, [{
+    libelle: recours ? "Enregistrer" : "Enregistrer le recours",
+    fait: async () => {
+      if (!selDecision.value) throw new Error("Choisir la décision contestée.");
+      const champs = {
+        Affaire: affaire.id,
+        Decision: Number(selDecision.value),
+        Juridiction: selJuridiction.value,
+        Type_de_recours: selType.value,
+        Date_d_introduction: inpDate.value || null,
+        Issue: selIssue.value,
+        Observations: inpObs.value.trim(),
+      };
+      if (recours) await ctx.api.update("Recours", recours.id, champs);
+      else await ctx.api.create("Recours", champs);
+      await ctx.recharge();
+      annonce(recours ? "Recours enregistré." : "Recours enregistré : l'affaire vit son appel.");
+    },
+  }]);
+}
+
+function supprimeRecours(recours, ctx) {
+  modal("Supprimer le recours",
+    h("p", { style: "margin-top:0" },
+      "Le recours " + (recours.fields.Type_de_recours || "") + " devant " + (recours.fields.Juridiction || "la juridiction saisie") +
+      " va être supprimé de l'affaire. Cette action est irréversible."),
+    [{
+      libelle: "Supprimer définitivement",
+      fait: async () => {
+        await ctx.api.applique([["BulkRemoveRecord", "Recours", [recours.id]]]);
+        await ctx.recharge();
+        annonce("Recours supprimé.");
+      },
+    }]);
 }
