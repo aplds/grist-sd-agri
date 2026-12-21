@@ -69,9 +69,12 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   sont surlignées dans le texte même. Seule l'instruction en première
   instance est couverte.
 - **Paramètres** : réglages du document en sous-navigation (Section :
-  sections et membres, secrétaires, attribution des affaires, personnes,
-  destinataires ; Bibliothèque : suivi des décisions, trames ; Outil :
-  établissement, assistant IA, statistiques, données, import, profil).
+  sections et membres (mandats datés, fin précalculée, durées
+  paramétrables par catégorie), secrétaires, attribution des affaires,
+  personnes, destinataires ; Bibliothèque : suivi des décisions, trames ;
+  Outil : établissement, assistant IA, statistiques, données, import,
+  profil). Chaque ligne des listes s'édite (crayon) et se supprime
+  (corbeille, confirmation avec détail des liens emportés).
   Une page à la fois, sans tableau ; les destinataires et le
   profil sont à la main de tous les secrétaires, le reste des
   propriétaires. L'attribution des affaires répartit la file entre
@@ -98,9 +101,10 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   président. La navigation (onglets, bouton nouvelle affaire) vit dans le
   bandeau ; l'outil garde sa marque « Cérès », le logo de l'établissement
   restant réservé à l'en-tête des documents générés.
-  Le bandeau affiche en permanence le nom et le rôle de l'utilisateur, et
-  les actions des tables (télécharger, corbeille, restaurer) sont des
-  icônes seules, libellées au survol.
+  Le bandeau affiche en permanence le nom reconnu de l'utilisateur (lu du
+  compte Grist, plus jamais choisi à la main), et les actions des tables
+  (télécharger, corbeille, restaurer) sont des icônes seules, libellées
+  au survol.
 
 ## Installation
 
@@ -161,10 +165,13 @@ démonstration fictive est disponible avec `?demo=1`.
 
 - Sans document Grist, un mode démonstration s'ouvre en ajoutant `?demo=1`
   à l'adresse (données fictives, rien n'est écrit).
-- Le rôle se choisit dans le bandeau : le **secrétaire** mène la procédure et
-  écrit ; le **directeur** voit l'avancement et les documents ; l'**agent**
-  ne voit que l'état ; le **président** voit les documents finalisés de sa
-  section.
+- Le rôle ne se choisit plus : l'identité se lit du compte Grist
+  (l'adresse du compte se détecte au chargement et se rattache d'elle-même
+  à la ligne de secrétaire ou de membre qui porte ce courriel ; à défaut,
+  le profil déclaré dans Paramètres fait foi). Le **secrétaire** mène la
+  procédure et écrit ; le **directeur** voit l'avancement et les documents ;
+  l'**agent** ne voit que l'état ; le **président** voit les documents
+  finalisés de sa section.
 
 ## Accessibilité et qualité
 
