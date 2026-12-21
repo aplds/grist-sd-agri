@@ -21,6 +21,7 @@ import { renderArchives } from "./views/archives.js";
 import { renderCorbeille } from "./views/corbeille.js";
 import { renderTextes } from "./views/textes.js";
 import { renderParametres } from "./views/parametres.js";
+import { renderAide } from "./views/aide.js";
 import { renderDocument } from "./views/document.js";
 import { brancheSelectsRecherche } from "./select-recherche.js";
 
@@ -135,7 +136,8 @@ function construisCoquille(racine) {
         onglet("#/archives", "Archives", "archives", "archives"),
         onglet("#/corbeille", "Corbeille", "corbeille", "corbeille"),
         onglet("#/textes", "Textes", "textes", "textes"),
-        onglet("#/parametres", "Paramètres", "parametres", "parametres")),
+        onglet("#/parametres", "Paramètres", "parametres", "parametres"),
+        onglet("#/aide", "Aide", "aide", "doc")),
       btnNouvelle,
       h("div", { class: "bandeau-outils" }, identite, btnTheme, btnRafraichit)),
     h("main", { id: "contenu", class: "contenu" }),
@@ -191,6 +193,7 @@ function rend() {
   else if (route === "corbeille") renderCorbeille(cont, ctx);
   else if (route === "textes") renderTextes(cont, ctx);
   else if (route === "parametres" && roleActif().parametres) renderParametres(cont, ctx);
+  else if (route === "aide") renderAide(cont, ctx);
   else renderAccueil(cont, ctx);
   majOnglets(route === "affaire" || route === "document" || route === "nouvelle-affaire" ? "accueil" : route || "accueil");
   const noms = { accueil: "Affaires", seances: "Séances", archives: "Archives", corbeille: "Corbeille", textes: "Textes", parametres: "Paramètres" };

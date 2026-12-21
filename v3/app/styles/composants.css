@@ -791,3 +791,13 @@ button.agenda-num-lien:hover { color: var(--brand); }
 .select-recherche-vide {
   margin: 8px 10px;
 }
+
+/* ---- Aide intégrée : accordéons de sections ---- */
+.aide-sec { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); margin-bottom: 0.8rem; overflow: hidden; }
+.aide-sec summary { display: flex; align-items: center; gap: 0.6rem; padding: 0.8rem 1rem; cursor: pointer; font-weight: 700; list-style: none; }
+.aide-sec summary::-webkit-details-marker { display: none; }
+.aide-sec summary .aide-chev { margin-left: auto; color: var(--ink-muted); display: inline-flex; transition: transform 0.15s; }
+.aide-sec[open] summary .aide-chev { transform: rotate(90deg); }
+.aide-corps { padding: 0 1.2rem 1rem; border-top: 1px solid var(--border); }
+.aide-intertitre { font-size: 0.95rem; margin: 0.9rem 0 0.3rem; }
+.aide-corps p { margin: 0.35rem 0; line-height: 1.55; }
