@@ -5,7 +5,7 @@
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
-import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE } from "../../schema.js";
+import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE } from "../../schema.js";
 import { rendDocument, telecharge } from "../generation.js";
 import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
@@ -48,6 +48,11 @@ export function renderAffaire(cont, ctx) {
         h("td", {}, fmtDate(d.fields.Fin_delai_appel)))))));
   }
 
+
+  // Espace du mis en cause : suivi privé et double écriture vers la zone
+  // publique (tables Pub_). Réservé au secrétariat : toute validation ou
+  // tout retrait passe par le widget, jamais par une édition directe.
+  if (role.ecriture) colonneGauche.append(carteSuivi(affaire, ctx));
 
   // Dossier de l'affaire : explorateur unique (pièces, documents générés),
   // recherche, dossiers repliables et export .zip (sauvegarde hors Grist).
@@ -851,3 +856,322 @@ function formeActe(affaire, ctx) {
 }
 
 
+
+/* ---- Espace du mis en cause : suivi privé et double écriture Pub_ ---- */
+
+// La carte de suivi : personnes de l'affaire (qualités) et, pour chaque
+// mis en cause, l'habilitation de l'espace public. La zone Pub_ est une
+// copie figée de valeurs scalaires, jamais une fenêtre vive sur les
+// tables privées ; les ACL restent la vraie frontière de sécurité.
+function carteSuivi(affaire, ctx) {
+  const { store } = ctx;
+  const carte = h("section", { class: "carte", id: "espace-mis-en-cause" });
+  carte.append(h("h3", { class: "titre-bloc" }, "Espace du mis en cause"));
+  carte.append(h("p", { class: "muted petit" },
+    "Personnes de l'affaire et suivi en ligne du mis en cause. La validation enregistre l'habilitation côté privé, puis copie les seules données communicables vers la zone publique, en un seul groupe d'actions contrôlé et journalisé."));
+
+  const lignes = store.table("Affaire_Personnes").filter((l) => l.fields.Affaire === affaire.id);
+  if (!lignes.length) {
+    carte.append(h("p", { class: "vide" }, "Aucune personne rattachée à l'affaire."));
+  } else {
+    carte.append(h("table", { class: "tableau" },
+      h("thead", {}, h("tr", {},
+        h("th", {}, "Personne"), h("th", {}, "Qualité"), h("th", {}, "Suivi en ligne"),
+        h("th", { class: "sr-only", scope: "col" }, "Actions"))),
+      h("tbody", {}, ...lignes.map((l) => rangeeSuivi(affaire, l, ctx)))));
+  }
+  carte.append(h("div", { style: "margin-top:0.6rem" },
+    h("button", {
+      class: "btn btn-secondaire btn-petit", id: "btn-ajouter-personne",
+      onclick: () => formePersonneAffaire(affaire, null, ctx),
+    }, icone("plus"), "Ajouter une personne")));
+  return carte;
+}
+
+function nomPersonneAffaire(store, ligne) {
+  const p = store.parId("Personnes", ligne.fields.Personne);
+  return p ? ((p.fields.Civilite || "") + " " + (p.fields.Prenom || "") + " " + (p.fields.NOM || "")).trim() : "—";
+}
+
+function rangeeSuivi(affaire, ligne, ctx) {
+  const { store } = ctx;
+  const nom = nomPersonneAffaire(store, ligne);
+  const acces = store.table("Suivi_Acces").find((s) =>
+    s.fields.Affaire === affaire.id && s.fields.Personne === ligne.fields.Personne);
+  const cellules = [
+    h("td", {}, nom),
+    h("td", {}, ligne.fields.Qualite || "—"),
+    h("td", {}, acces && acces.fields.Actif
+      ? h("span", { class: "badge badge-vert" }, "actif — " + (acces.fields.Email_compte || "compte non renseigné"))
+      : acces && !acces.fields.Actif
+        ? h("span", { class: "badge badge-neutre" }, "retiré" + (acces.fields.Date_retrait ? " le " + fmtDate(acces.fields.Date_retrait) : ""))
+        : "—"),
+  ];
+  const actions = [];
+  if (ligne.fields.Qualite === "Mis en cause") {
+    if (acces && acces.fields.Actif) {
+      actions.push(
+        h("button", {
+          class: "btn btn-petit btn-secondaire", id: "btn-resynchroniser",
+          title: "Recopier les événements et documents vers la zone publique",
+          onclick: () => resynchronise(affaire, ligne, acces, ctx),
+        }, icone("rafraichir"), "Resynchroniser"),
+        h("button", {
+          class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+          title: "Révoquer le suivi",
+          "aria-label": "Révoquer le suivi de " + nom,
+          onclick: () => revoqueSuivi(affaire, ligne, acces, ctx),
+        }, icone("corbeille")));
+    } else {
+      actions.push(h("button", {
+        class: "btn btn-petit", id: "btn-activer-suivi",
+        onclick: () => activeSuivi(affaire, ligne, acces, ctx),
+      }, icone("check"), acces ? "Réactiver le suivi" : "Activer le suivi"));
+    }
+  }
+  actions.push(
+    h("button", {
+      class: "btn btn-petit btn-secondaire",
+      "aria-label": "Modifier " + nom,
+      onclick: () => formePersonneAffaire(affaire, ligne, ctx),
+    }, icone("crayon"), "Modifier"),
+    h("button", {
+      class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+      title: "Retirer la personne de l'affaire",
+      "aria-label": "Retirer " + nom + " de l'affaire",
+      onclick: () => supprimePersonneAffaire(affaire, ligne, ctx),
+    }, icone("corbeille")));
+  cellules.push(h("td", { style: "white-space:nowrap" }, ...actions));
+  return h("tr", {}, ...cellules);
+}
+
+function formePersonneAffaire(affaire, ligne, ctx) {
+  const { store } = ctx;
+  const personnes = store.table("Personnes");
+  const selP = h("select", { name: "personne", required: true },
+    h("option", { value: "" }, "— choisir —"),
+    ...personnes.map((p) => h("option", { value: String(p.id) },
+      ((p.fields.Civilite || "") + " " + (p.fields.Prenom || "") + " " + (p.fields.NOM || "")).trim())));
+  const selQ = h("select", { name: "qualite" },
+    ...QUALITES_AFFAIRE.map((q) => h("option", { value: q }, q)));
+  if (ligne) {
+    if (ligne.fields.Personne) selP.value = String(ligne.fields.Personne);
+    if (ligne.fields.Qualite && QUALITES_AFFAIRE.includes(ligne.fields.Qualite)) selQ.value = ligne.fields.Qualite;
+  }
+  const corps = h("form", {},
+    champLibelle("Personne", selP),
+    champLibelle("Qualité", selQ));
+  modal(ligne ? "Modifier la personne" : "Ajouter une personne", corps, [{
+    libelle: ligne ? "Enregistrer" : "Ajouter",
+    fait: async () => {
+      if (!selP.value) throw new Error("Choisir une personne.");
+      const champs = { Affaire: affaire.id, Personne: Number(selP.value), Qualite: selQ.value };
+      if (ligne) await ctx.api.update("Affaire_Personnes", ligne.id, champs);
+      else await ctx.api.create("Affaire_Personnes", champs);
+      await ctx.recharge();
+      annonce(ligne ? "Personne enregistrée." : "Personne ajoutée.");
+    },
+  }]);
+}
+
+function supprimePersonneAffaire(affaire, ligne, ctx) {
+  const { store } = ctx;
+  const nom = nomPersonneAffaire(store, ligne);
+  modal("Retirer la personne",
+    h("p", { style: "margin-top:0" },
+      nom + " va être retiré des personnes de l'affaire " + (affaire.fields.Numero || "") + ". Cette action est irréversible."),
+    [{
+      libelle: "Retirer définitivement",
+      fait: async () => {
+        await ctx.api.applique([["BulkRemoveRecord", "Affaire_Personnes", [ligne.id]]]);
+        await ctx.recharge();
+        annonce("Personne retirée.");
+      },
+    }]);
+}
+
+function activeSuivi(affaire, ligne, acces, ctx) {
+  const { store } = ctx;
+  const nom = nomPersonneAffaire(store, ligne);
+  const inpMail = h("input", { type: "email", name: "courriel", required: true, value: (acces && acces.fields.Email_compte) || "" });
+  modal((acces ? "Réactiver" : "Activer") + " le suivi — " + nom,
+    h("div", {},
+      h("p", { style: "margin-top:0" },
+        "Le compte Grist indiqué ci-dessous pourra ouvrir l'espace du mis en cause et suivre l'affaire " +
+        (affaire.fields.Numero || "") + ", en lecture seule."),
+      champLibelle("Courriel du compte Grist", inpMail),
+      h("p", { class: "muted petit" },
+        "La validation enregistre l'habilitation côté privé, puis copie les événements et documents communicables vers la zone publique, en un seul groupe d'actions.")),
+    [{
+      libelle: "Activer le suivi",
+      fait: async () => {
+        const mail = inpMail.value.trim();
+        if (!mail || mail.indexOf("@") < 1) throw new Error("Renseigner le courriel du compte Grist.");
+        await publieSuivi(affaire, ligne, acces, ctx, mail, true);
+      },
+    }]);
+}
+
+function revoqueSuivi(affaire, ligne, acces, ctx) {
+  modal("Révoquer le suivi",
+    h("p", { style: "margin-top:0" },
+      "L'accès au suivi en ligne va être retiré : l'habilitation est désactivée et les lignes publiques disparaissent. Cette action est irréversible."),
+    [{
+      libelle: "Révoquer le suivi",
+      fait: async () => { await publieSuivi(affaire, ligne, acces, ctx, acces.fields.Email_compte || "", false); },
+    }]);
+}
+
+async function resynchronise(affaire, ligne, acces, ctx) {
+  await publieSuivi(affaire, ligne, acces, ctx, acces.fields.Email_compte || "", true);
+}
+
+// Double écriture : validation privée d'abord, puis copie Pub_ en un seul
+// groupe d'actions (applyUserActions, droits de l'Editor courant). Sans
+// présumer d'atomicité : le résultat est contrôlé, l'écart signalé et
+// journalisé (Suivi_Journal), la reprise possible par un nouveau geste.
+async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
+  const { store } = ctx;
+  const personne = store.parId("Personnes", ligne.fields.Personne) || { fields: {} };
+  const cle = "S" + affaire.id + "-P" + (ligne.fields.Personne || 0);
+  const auj = aujourdhui();
+  const journal = async (action, succes, detail) => {
+    try {
+      await ctx.api.create("Suivi_Journal", {
+        Date: new Date().toISOString(), Action: action, Cle_habilitation: cle,
+        Succes: succes, Detail: String(detail || "").slice(0, 500),
+      });
+    } catch { /* la journalisation ne doit jamais casser le geste */ }
+  };
+  try {
+    // 1. Validation privée : l'habilitation, créée ou réactivée.
+    if (acces) {
+      const champs = {
+        Qualite: ligne.fields.Qualite || "", Email_compte: mail, Cle_habilitation: cle,
+        Actif: actif,
+      };
+      champs.Date_activation = actif ? (acces.fields.Date_activation || auj) : acces.fields.Date_activation;
+      champs.Date_retrait = actif ? null : auj;
+      await ctx.api.update("Suivi_Acces", acces.id, champs);
+    } else {
+      const champs = {
+        Affaire: affaire.id, Personne: ligne.fields.Personne,
+        Qualite: ligne.fields.Qualite || "", Email_compte: mail, Cle_habilitation: cle,
+        Actif: actif,
+      };
+      champs.Date_activation = actif ? auj : null;
+      champs.Date_retrait = actif ? null : auj;
+      await ctx.api.create("Suivi_Acces", champs);
+    }
+    // 2. Zone publique : un seul groupe d'actions, contrôle au retour.
+    const actions = actionsPubliques(store, affaire, personne, { cle, mail, actif });
+    await ctx.api.applique(actions);
+    await journal(actif ? "activation" : "revocation", true, actions.length + " action(s)");
+    await ctx.recharge();
+    annonce(actif
+      ? "Suivi actif : l'espace du mis en cause est publié."
+      : "Suivi révoqué : l'espace public est retiré.");
+  } catch (e) {
+    await journal(actif ? "activation" : "revocation", false, e);
+    await ctx.recharge();
+    alerte(document.body, "Échec de la " + (actif ? "publication" : "révocation") + " : " + e +
+      " — l'habilitation privée est enregistrée, la zone publique peut être incohérente. Refaire le geste pour reprendre.");
+  }
+}
+
+// La copie publique : valeurs scalaires figées, jamais de référence ni de
+// formule vers les tables privées. À l'activation : remplacement des lignes
+// de la clé (applyUserActions sait supprimer, lui) puis recopie complète ;
+// à la révocation : retrait des lignes, habilitation désactivée (la trace
+// reste). Le courriel du secrétariat suit, pour la vue publique.
+// Grist attend des actions orientées colonnes (colonne -> liste de
+// valeurs) : c'est le format réel de applyUserActions, respecté aussi par
+// l'interpréteur de démonstration.
+function enColonnes(lignes) {
+  const cols = {};
+  const cles = [...new Set(lignes.flatMap((l) => Object.keys(l)))];
+  for (const c of cles) cols[c] = lignes.map((l) => (c in l ? l[c] : null));
+  return cols;
+}
+
+function actionsPubliques(store, affaire, personne, { cle, mail, actif }) {
+  const actions = [];
+  const idsCle = (table) => store.table(table)
+    .filter((r) => r.fields.Cle_habilitation === cle).map((r) => r.id);
+  const hab = store.table("Pub_Habilitations").find((r) => r.fields.Cle_habilitation === cle);
+
+  for (const table of ["Pub_Evenements", "Pub_Documents"]) {
+    const ids = idsCle(table);
+    if (ids.length) actions.push(["BulkRemoveRecord", table, ids]);
+  }
+
+  if (!actif) {
+    if (hab) actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, { Actif: false, Etape: "" }]);
+    return actions;
+  }
+
+  const champsHab = {
+    Cle_habilitation: cle, Email_compte: mail, Qualite: "Mis en cause", Actif: true,
+    Numero_affaire: affaire.fields.Numero || "",
+    Prenom: personne.fields.Prenom || "", NOM: personne.fields.NOM || "",
+    Etape: affaire.fields.Etat || "",
+  };
+  if (hab) actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, champsHab]);
+  else actions.push(["AddRecord", "Pub_Habilitations", null, champsHab]);
+
+  // Événements : les étapes de la voie (le chemin), les actes (le parcouru),
+  // les séances de l'affaire (l'audience, tenue ou à venir).
+  const voie = affaire.fields.Voie_procedure;
+  const etapes = store.table("Etapes").filter((e) => e.fields.Voie === voie)
+    .sort((a, b) => (a.fields.Ordre || 0) - (b.fields.Ordre || 0));
+  const etapeDeclenchee = (type) => {
+    const m = etapes.filter((e) => e.fields.Acte_declencheur === type);
+    return m.length ? m[m.length - 1] : null;
+  };
+  const evts = [];
+  for (const e of etapes) {
+    evts.push({ Cle_habilitation: cle, Email_compte: mail, Actif: true, Date: null,
+      Titre: e.fields.Libelle || "", Detail: "", Etape: e.fields.Libelle || "",
+      Type: "etape", Ordre: e.fields.Ordre || 0 });
+  }
+  for (const a of store.actes(affaire.id)) {
+    const eta = etapeDeclenchee(a.fields.Type);
+    evts.push({ Cle_habilitation: cle, Email_compte: mail, Actif: true, Date: a.fields.Date || null,
+      Titre: a.fields.Type || "", Detail: a.fields.Objet || "",
+      Etape: eta ? eta.fields.Libelle : "", Type: "acte", Ordre: eta ? eta.fields.Ordre : 999 });
+  }
+  for (const s of store.seances().filter((s) =>
+    Array.isArray(s.fields.Affaires) && s.fields.Affaires.includes(affaire.id))) {
+    const eta = etapeDeclenchee("Séance");
+    evts.push({ Cle_habilitation: cle, Email_compte: mail, Actif: true, Date: s.fields.Date || null,
+      Titre: "Séance d'examen",
+      Detail: [s.fields.Heure, s.fields.Lieu].filter(Boolean).join(" — "),
+      Etape: eta ? eta.fields.Libelle : "", Type: "seance", Ordre: eta ? eta.fields.Ordre : 500 });
+  }
+  if (evts.length) actions.push(["BulkAddRecord", "Pub_Evenements", evts.map(() => null), enColonnes(evts)]);
+
+  // Documents communicables : ceux de l'affaire destinés à la personne
+  // (aucune pièce jointe publique en V1 : la vue n'affiche que des métadonnées).
+  const lignesDocs = store.documents(affaire.id)
+    .filter((d) => d.fields.Destinataire_pers === personne.id)
+    .map((d) => {
+      const trame = store.parId("Trames", d.fields.Trame) || { fields: {} };
+      const format = store.parId("Formats", trame.fields.Format) || { fields: {} };
+      return {
+        Cle_habilitation: cle, Email_compte: mail, Actif: true,
+        Nom: trame.fields.Nom || "Document", Objet: trame.fields.Objet || "",
+        Categorie: format.fields.Nom || "", Statut: d.fields.Statut || "", Date: d.fields.Date || null,
+      };
+    });
+  if (lignesDocs.length) actions.push(["BulkAddRecord", "Pub_Documents", lignesDocs.map(() => null), enColonnes(lignesDocs)]);
+
+  // Courriel du secrétariat : la vue publique l'affiche comme contact.
+  const section = store.parId("Sections", affaire.fields.Section);
+  const courriel = section ? section.fields.Email || "" : "";
+  if (courriel) {
+    const ligne = store.table("Pub_Parametres").find((r) => r.fields.Cle === "courriel");
+    if (ligne) actions.push(["UpdateRecord", "Pub_Parametres", ligne.id, { Valeur: courriel }]);
+    else actions.push(["AddRecord", "Pub_Parametres", null, { Cle: "courriel", Valeur: courriel }]);
+  }
+  return actions;
+}

@@ -42,6 +42,9 @@ async function main() {
     window.__SD_DEMO = true;
     const { demo } = await import("./demo/fixture.js");
     api = new ApiDemo(demo());
+    // Poignée de recette, mode démo uniquement : la recette lit les
+    // tables en mémoire (double écriture Pub_) sans toucher au code.
+    window.__SD_API = api;
   } else {
     api = new ApiGrist();
     try {

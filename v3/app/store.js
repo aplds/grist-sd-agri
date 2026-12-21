@@ -9,12 +9,15 @@ const TABLES = [
   "Affaires", "Actes", "Pieces", "Seances", "Participations",
   "Decisions", "Documents", "Catalogues", "Etapes", "Documents_actes",
   "Trames", "Formats", "Destinataires", "Messages", "GristHidden_IA",
+  "Affaire_Personnes", "Suivi_Acces", "Suivi_Journal",
+  "Pub_Habilitations", "Pub_Evenements", "Pub_Documents", "Pub_Parametres",
 ];
 
 const COLONNES_DATE = new Set([
   "Date", "Echeance", "Prochaine_echeance", "Fin_delai_appel", "Effacement_prevu",
   "Date_naissance", "Date_piece", "Date_seance", "Date_prononcement",
   "Date_notification", "Mandat_debut", "Mandat_fin", "Date_enregistrement",
+  "Date_activation", "Date_retrait",
 ]);
 
 const isoDate = (epoch) => new Date(epoch * 1000).toISOString().slice(0, 10);
