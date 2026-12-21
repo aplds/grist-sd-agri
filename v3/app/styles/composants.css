@@ -681,3 +681,16 @@
 .pipeline-vide { margin: 6px 4px; font-size: var(--t-xs); color: var(--ink-muted); }
 @media (max-width: 1100px) { .pipeline { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) { .pipeline { grid-template-columns: 1fr; } }
+
+/* ---- Contrôles de régularité (carte Régularité de la fiche affaire) ---- */
+.controles { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.controle { display: flex; gap: 0.6rem; align-items: flex-start; }
+.controle-pastille { width: 10px; height: 10px; min-width: 10px; border-radius: 50%; margin-top: 7px; }
+.controle-ok .controle-pastille { background: var(--success); }
+.controle-alerte .controle-pastille { background: var(--error); }
+.controle-manquant .controle-pastille { background: var(--warning); }
+.controle-info .controle-pastille { background: var(--bg-contrast); box-shadow: inset 0 0 0 1px var(--border); }
+.controle-titre { margin: 0; font-weight: 600; }
+.controle-statut { font-weight: 400; color: var(--ink-2); }
+.controle-detail { margin: 0.15rem 0 0; color: var(--ink-2); }
+.liste-nue { list-style: none; margin: 0.3rem 0 0; padding: 0; display: grid; gap: 0.25rem; }

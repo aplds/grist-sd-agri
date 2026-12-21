@@ -12,6 +12,7 @@ import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
 import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 import { construitZip } from "../zip.js";
+import { controlesRegularite, controlesEnDefaut, LIBELLE_STATUT_CONTROLE, CLASSE_STATUT_CONTROLE } from "../controles.js";
 
 export function renderAffaire(cont, ctx) {
   const { store } = ctx;
@@ -43,6 +44,10 @@ export function renderAffaire(cont, ctx) {
   // Commission : composer la formation qui examinera l'affaire et la
   // rattacher à une séance — depuis la fiche, sans détour par Séances.
   colonneGauche.append(carteCommission(affaire, ctx));
+
+  // Régularité : les contrôles indicatifs de la procédure (composition,
+  // instruction et son échéance, convocation, décision, recours, visas).
+  colonneGauche.append(carteRegularite(affaire, ctx));
 
   if (role.documents === true) {
     const carteDecisions = h("section", { class: "carte", id: "carte-decisions" },
@@ -1679,3 +1684,32 @@ function modalSeanceExamen(affaire, ctx) {
   }]);
 }
 
+
+// Régularité de l'affaire : la carte des contrôles (portage v1). Chaque
+// contrôle porte sa pastille de statut — conforme, à corriger, à
+// compléter, pour information — et son explication en clair, avec les
+// textes qui fondent la règle. Les contrôles signalent, ils ne bloquent
+// jamais.
+function carteRegularite(affaire, ctx) {
+  const controles = controlesRegularite(ctx.store, affaire);
+  const defauts = controlesEnDefaut(controles);
+  const carte = h("section", { class: "carte", id: "carte-regularite" },
+    h("h3", { class: "titre-bloc" }, "Régularité",
+      defauts
+        ? h("span", { class: "badge badge-orange", style: "margin-left:0.5rem" },
+            defauts + " point" + (defauts > 1 ? "s" : "") + " à revoir")
+        : h("span", { class: "badge badge-vert", style: "margin-left:0.5rem" }, "Rien à signaler")));
+  const liste = h("ul", { class: "controles" });
+  for (const c of controles) {
+    liste.append(h("li", { class: "controle " + CLASSE_STATUT_CONTROLE[c.statut] },
+      h("span", { class: "controle-pastille", "aria-hidden": "true" }),
+      h("div", {},
+        h("p", { class: "controle-titre" },
+          c.libelle,
+          " ",
+          h("span", { class: "controle-statut" }, LIBELLE_STATUT_CONTROLE[c.statut])),
+        h("p", { class: "controle-detail" }, c.detail))));
+  }
+  carte.append(liste);
+  return carte;
+}
