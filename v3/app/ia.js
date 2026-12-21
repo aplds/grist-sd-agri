@@ -11,7 +11,9 @@
 //    connaissance de cause ;
 //  - les appels partent du NAVIGATEUR vers l'API configurée : le
 //    contexte de l'affaire quitte le document, et l'API doit autoriser
-//    les appels navigateur (CORS) ;
+//    les appels navigateur (CORS) ; un proxy CORS facultatif (champ
+//    Proxy, préfixe se terminant par ?url=) relaie les API qui le
+//    refusent, comme Albert ;
 //  - la clé ne s'affiche jamais dans l'interface, les messages d'erreur
 //    ni les journaux.
 
@@ -31,6 +33,7 @@ export async function litConfig(api) {
     modele: String(f.Modele || "").trim(),
     cle: String(f.Cle || "").trim(),
     instructions: String(f.Instructions || "").trim(),
+    proxy: String(f.Proxy || "").trim(),
     actif: !!f.Actif,
   };
 }
@@ -42,6 +45,7 @@ export async function ecritConfig(api, cfg) {
     Modele: cfg.modele,
     Cle: cfg.cle,
     Instructions: cfg.instructions,
+    Proxy: cfg.proxy || "",
     Actif: !!cfg.actif,
   };
   if (actuelle) await api.update("GristHidden_IA", actuelle.id, champs);
@@ -70,11 +74,17 @@ export async function appelIA(cfg, messages, opts = {}) {
   if (!base) throw new Error("URL de l'API IA non renseignée.");
   if (!cfg.cle) throw new Error("Clé API non renseignée.");
   if (!cfg.modele) throw new Error("Modèle non renseigné.");
+  // Proxy CORS facultatif : préfixe se terminant par ?url= suivi de
+  // l'URL cible encodée (schéma du widget grist-aichat). Sans proxy,
+  // l'appel part en direct — réservé aux API compatibles navigateur.
+  const proxy = String((cfg && cfg.proxy) || "").trim();
+  const cible = base + "/chat/completions";
+  const urlAppel = proxy ? proxy + encodeURIComponent(cible) : cible;
   const controle = new AbortController();
   const minuteur = setTimeout(() => controle.abort(), opts.delaiMs || 90000);
   let reponse;
   try {
-    reponse = await fetch(base + "/chat/completions", {
+    reponse = await fetch(urlAppel, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + cfg.cle },
       body: JSON.stringify({
@@ -88,8 +98,10 @@ export async function appelIA(cfg, messages, opts = {}) {
     // L'échec le plus courant n'est pas le réseau mais le CORS : beaucoup
     // d'API (Albert notamment) refusent les appels venus d'un navigateur
     // (preflight rejeté), quand d'autres les acceptent explicitement
-    // (api.mistral.ai, OpenAI…). Le message nomme la cause et la parade.
-    throw new Error("API IA injoignable (" + base + "). Cause la plus fréquente : l'API refuse les appels depuis un navigateur (CORS) — Albert le fait, par exemple. Utilisez une API compatible navigateur, comme https://api.mistral.ai/v1, ou vérifiez l'URL et la connexion.");
+    // (api.mistral.ai, OpenAI…). Le message nomme la cause et la parade :
+    // un proxy CORS (champ Proxy de la configuration) ou une API
+    // compatible navigateur.
+    throw new Error("API IA injoignable (" + base + "). Cause la plus fréquente : l'API refuse les appels depuis un navigateur (CORS) — Albert le fait, par exemple. Renseignez un proxy CORS dans la configuration (préfixe se terminant par ?url=), utilisez une API compatible navigateur comme https://api.mistral.ai/v1, ou vérifiez l'URL et la connexion.");
   } finally {
     clearTimeout(minuteur);
   }

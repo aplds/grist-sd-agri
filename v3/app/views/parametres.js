@@ -800,8 +800,13 @@ function nomMembre(m) {
 
 function pageProfil(ctx) {
   const { store } = ctx;
+  // Hors maquette, l'identité ne se déclare plus à la main : le compte
+  // Grist se rattache tout seul par son adresse de courriel (roles.js,
+  // rattacheIdentite). Les deux selects ne servent qu'en démo, où il
+  // n'y a pas de compte derrière.
+  const demo = !!window.__SD_DEMO;
   const membres = store.table("Membres");
-  const sel = h("select", { id: "sel-moi", "aria-label": "Qui suis-je" },
+  const sel = h("select", { id: "sel-moi", "aria-label": "Qui suis-je", disabled: !demo || null },
     h("option", { value: "" }, "— non déclaré —"),
     ...membres.map((m) => h("option", { value: String(m.id), selected: moiId() === m.id || null },
       nomMembre(m) + " — " + (store.structureSection(m.fields.Section) || "section ?"))));
@@ -810,7 +815,7 @@ function pageProfil(ctx) {
     annonce(sel.value ? "Profil enregistré : vos formulaires partiront pré-remplis." : "Profil effacé.");
   });
   const secretaires = store.table("Secretaires");
-  const selSec = h("select", { id: "sel-moi-secretaire", "aria-label": "Je suis secrétaire" },
+  const selSec = h("select", { id: "sel-moi-secretaire", "aria-label": "Je suis secrétaire", disabled: !demo || null },
     h("option", { value: "" }, "— non déclaré —"),
     ...secretaires.map((s) => h("option", { value: String(s.id), selected: moiSecretaire() === s.id || null },
       ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim())));
@@ -820,12 +825,14 @@ function pageProfil(ctx) {
   });
   const email = identiteGrist();
   return panneau("Mon profil",
-    "Le compte Grist détermine l'identité : son adresse se lit du document au chargement et se rattache d'elle-même à votre ligne de secrétaire (courriel) et, s'il existe, de membre. Les déclarations ci-dessous ne servent plus qu'en secours — compte sans courriel connu, lecture seule, mode démo.",
+    demo
+      ? "Mode maquette : l'identité se déclare ci-dessous, il n'y a pas de compte Grist derrière. Sur un document réel, la reconnaissance est automatique par l'adresse du compte."
+      : "Le compte Grist détermine l'identité : son adresse se lit du document au chargement et se rattache d'elle-même à votre ligne de secrétaire (courriel) et, s'il existe, de membre. Rien à déclarer, la reconnaissance est automatique.",
     email ? h("p", { class: "muted petit" }, "Compte détecté : " + email) : null,
     // Label manuel : champLibelle forcerait son propre id et écraserait
     // « sel-moi », que la recette et le futur branchement Grist visent.
-    h("div", { class: "champ" }, h("label", { for: "sel-moi" }, "Qui suis-je (membre)"), sel),
-    h("div", { class: "champ" }, h("label", { for: "sel-moi-secretaire" }, "Je suis secrétaire"), selSec));
+    h("div", { class: "champ" }, h("label", { for: "sel-moi" }, "Qui suis-je (membre)" + (demo ? "" : " (maquette uniquement)")), sel),
+    h("div", { class: "champ" }, h("label", { for: "sel-moi-secretaire" }, "Je suis secrétaire" + (demo ? "" : " (maquette uniquement)")), selSec));
 }
 
 // ---- Outil : assistant IA (moteur : ../ia.js ; configuration : GristHidden_IA) ----
@@ -1030,13 +1037,25 @@ function formeEdition(ctx, titre, specs, rec, enregistre) {
 // Modale de configuration : URL, modèle, clé, instructions, drapeau actif.
 // Enregistrer écrit la ligne unique de GristHidden_IA : la configuration
 // persiste dans le document et sert tous ses utilisateurs.
+// Modèles proposés quand l'URL pointe vers Albert (liste indicative,
+// issue du widget grist-aichat : l'offre d'Albert évolue).
+const MODELES_ALBERT = [
+  "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+  "mistralai/Ministral-3-8B-Instruct-2512",
+  "openai/gpt-oss-120b",
+  "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+];
+
 function ouvreModaleConfigIA(ctx) {
   litConfig(ctx.api).then((cfg) => {
-    const c = cfg || { url: URL_DEFAUT, modele: "", cle: "", instructions: "", actif: false };
+    const c = cfg || { url: URL_DEFAUT, modele: "", cle: "", instructions: "", proxy: "", actif: false };
     const inUrl = h("input", { type: "text", value: c.url, style: STYLE_CHAMP_IA });
-    const inModele = h("input", { type: "text", value: c.modele, placeholder: "ex. openweight-small", style: STYLE_CHAMP_IA });
+    const inModele = h("input", { type: "text", value: c.modele, list: "dl-modeles-ia", placeholder: "ex. mistralai/Mistral-Small-3.2-24B-Instruct-2506", style: STYLE_CHAMP_IA });
+    const dlModeles = h("datalist", { id: "dl-modeles-ia" },
+      ...MODELES_ALBERT.map((m) => h("option", { value: m })));
     const inCle = h("input", { type: "password", value: c.cle, placeholder: "sk-…", autocomplete: "off", style: STYLE_CHAMP_IA });
     const inInstr = h("textarea", { rows: 3, value: c.instructions, style: STYLE_CHAMP_IA + ";resize:vertical" });
+    const inProxy = h("input", { type: "text", value: c.proxy, placeholder: "https://xxx.workers.dev/?url=", style: STYLE_CHAMP_IA });
     const inActif = h("input", { type: "checkbox" });
     inActif.checked = !!c.actif;
     const corps = h("div", {},
@@ -1045,8 +1064,14 @@ function ouvreModaleConfigIA(ctx) {
         "L'appel part du navigateur : l'API doit autoriser le CORS. Albert le refuse ; " +
         "api.mistral.ai (https://api.mistral.ai/v1) l'accepte."),
       champLibelle("Modèle", inModele),
+      dlModeles,
       champLibelle("Clé API (Bearer)", inCle),
       champLibelle("Instructions système (facultatif)", inInstr),
+      champLibelle("Proxy CORS (optionnel)", inProxy),
+      h("p", { class: "muted petit" },
+        "Pour une API qui refuse le navigateur (Albert) : préfixe se terminant par ?url=, " +
+        "ex. https://mon-worker.workers.dev/?url= ; l'URL de l'API y est ajoutée encodée. " +
+        "Voir le README pour déployer un worker en quelques minutes."),
       champLibelle("Assistant activé", inActif),
       h("p", { class: "muted petit", style: "margin-top:0.6rem" },
         "La clé est enregistrée dans le document (table masquée de l'interface Grist) : " +
@@ -1056,6 +1081,7 @@ function ouvreModaleConfigIA(ctx) {
       modele: inModele.value.trim(),
       cle: inCle.value.trim(),
       instructions: inInstr.value.trim(),
+      proxy: inProxy.value.trim(),
       actif: inActif.checked,
     });
     modal("Assistant IA — configuration", corps, [

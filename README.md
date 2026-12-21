@@ -95,7 +95,8 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   contexte de l'affaire est envoyé à l'API configurée. L'assistant vit
   dans l'onglet **Paramètres**, réservé aux propriétaires du document.
   L'appel part du navigateur : l'API doit autoriser le CORS (Albert le
-  refuse ; api.mistral.ai ou OpenAI l'acceptent) ;
+  refuse ; api.mistral.ai ou OpenAI l'acceptent), sinon un proxy CORS
+  se règle dans la configuration (voir ci-dessous) ;
   une fois activé, il apparaît aussi comme carte conversationnelle sur la
   fiche de l'affaire ouverte (secrétariat et présidence), l'historique de
   la conversation vivant le temps de la fiche.
@@ -107,6 +108,39 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   compte Grist, plus jamais choisi à la main), et les actions des tables
   (télécharger, corbeille, restaurer) sont des icônes seules, libellées
   au survol.
+
+### Proxy CORS pour l'assistant IA
+
+Albert (api.etalab) refuse tout appel venant d'un navigateur : aucune
+origine n'est autorisée, le preflight échoue. La configuration de
+l'assistant offre un champ **Proxy CORS** pour passer par un relais :
+un préfixe se terminant par `?url=`, auquel le widget ajoute l'URL de
+l'API encodée. Un Worker Cloudflare fait l'affaire en quelques minutes
+(compte gratuit, `https://mon-worker.workers.dev/?url=` en préfixe) :
+
+```js
+export default {
+  async fetch(request) {
+    const cible = new URL(request.url).searchParams.get("url");
+    if (!cible) return new Response("param url manquant", { status: 400 });
+    const rep = await fetch(cible, {
+      method: request.method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: request.headers.get("Authorization") || "",
+      },
+      body: request.method === "GET" ? undefined : await request.text(),
+    });
+    const cors = new Response(rep.body, rep);
+    cors.headers.set("Access-Control-Allow-Origin", "*");
+    return cors;
+  },
+};
+```
+
+Le worker voit passer la clé API : ne le partager qu'avec les
+utilisateurs du document, ou le protéger (Cloudflare Workers accepte
+un secret d'application).
 
 ## Installation
 
