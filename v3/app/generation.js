@@ -453,6 +453,8 @@ export const CSS_DOCUMENT = [
   "h1, h2, h3 { break-after: avoid; }",
   "table { break-inside: avoid; }",
   ".signature, .signature-container, .signature-block { break-inside: avoid; }",
+  ".print-footer { margin-top: 24px; font-size: 9.5pt; color: #666; }",
+  "@media print { .print-footer { position: fixed; bottom: 0; left: 0; right: 0; padding: 0 1cm; } }",
   "@media print { body { max-width: none; padding: 0; } }",
 ].join("\n");
 
