@@ -55,6 +55,16 @@ export function moiId() {
 }
 export function setMoi(id) { localStorage.setItem(CLE_MOI, id ? String(id) : ""); }
 
+// Profil secrétaire : identifiant (table Secretaires) de la personne au
+// clavier, pour l'attribution des affaires. Nul tant qu'elle ne s'est pas
+// déclarée dans Paramètres, Mon profil.
+const CLE_MOI_SECRETAIRE = "sd-moi-secretaire";
+export function moiSecretaire() {
+  const v = Number(localStorage.getItem(CLE_MOI_SECRETAIRE));
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+export function setMoiSecretaire(id) { localStorage.setItem(CLE_MOI_SECRETAIRE, id ? String(id) : ""); }
+
 export function themeCourant() { return localStorage.getItem(CLE_THEME) || "clair"; }
 export function appliqueTheme() { document.documentElement.dataset.theme = themeCourant() === "sombre" ? "sombre" : "clair"; }
 export function basculeTheme() {

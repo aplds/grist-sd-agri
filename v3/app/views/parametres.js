@@ -8,9 +8,10 @@
 
 import { h, modal, alerte, annonce, champLibelle, fmtDate } from "../ui.js";
 import { icone } from "../icons.js";
-import { moiId, setMoi } from "../roles.js";
+import { moiId, setMoi, moiSecretaire, setMoiSecretaire } from "../roles.js";
 import { litConfig, ecritConfig, configUtilisable, appelIA, messagesIA, testConnexion, URL_DEFAUT } from "../ia.js";
-import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME } from "../../schema.js";
+import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME, TABLES } from "../../schema.js";
+import { construitClasseur } from "../xlsx.js";
 import { BALISES_TRAME } from "../generation.js";
 import { barreOutils } from "./document.js";
 
@@ -22,6 +23,7 @@ const SOUS_PAGES = [
   { id: "sections", label: "Sections et membres", groupe: "Section" },
   { id: "personnes", label: "Personnes", groupe: "Section" },
   { id: "secretaires", label: "Secrétaires", groupe: "Section" },
+  { id: "attribution", label: "Attribution des affaires", groupe: "Section" },
   { id: "destinataires", label: "Destinataires", groupe: "Section" },
   { id: "decisions", label: "Suivi des décisions", groupe: "Bibliothèque" },
   { id: "trames", label: "Trames", groupe: "Bibliothèque" },
@@ -29,6 +31,7 @@ const SOUS_PAGES = [
   { id: "assistant", label: "Assistant IA", groupe: "Outil" },
   { id: "stats", label: "Statistiques", groupe: "Outil" },
   { id: "donnees", label: "Données", groupe: "Outil" },
+  { id: "import", label: "Import", groupe: "Outil" },
   { id: "profil", label: "Mon profil", groupe: "Outil" },
 ];
 
@@ -41,6 +44,7 @@ const PAGES = {
   sections: pageSections,
   personnes: pagePersonnes,
   secretaires: pageSecretaires,
+  attribution: pageAttribution,
   destinataires: pageDestinataires,
   decisions: pageDecisions,
   trames: pageTrames,
@@ -48,6 +52,7 @@ const PAGES = {
   assistant: pageAssistant,
   stats: pageStats,
   donnees: pageDonnees,
+  import: pageImport,
   profil: pageProfil,
 };
 
@@ -538,9 +543,26 @@ function pageDonnees(ctx) {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
   const csv = (ligne) => ligne.map((c) => '"' + String(c === null || c === undefined ? '' : c).replace(/"/g, '""') + '"').join(';');
+  // Entêtes et lignes d'une table : les colonnes du schéma (hors formules),
+  // à défaut les champs de la première ligne (tables hors schéma).
+  const defTable = (t) => TABLES.find((x) => x.id === t) || null;
+  const entetesTable = (t) => {
+    const def = defTable(t);
+    if (def) return def.columns.filter((c) => !c.fields.isFormula).map((c) => c.label || c.id);
+    const premiere = store.table(t)[0];
+    return premiere ? Object.keys(premiere.fields) : [];
+  };
+  const lignesTable = (t) => {
+    const def = defTable(t);
+    const cols = def ? def.columns.filter((c) => !c.fields.isFormula).map((c) => c.id) : null;
+    return store.table(t).map((r) => (cols || Object.keys(r.fields)).map((c) => r.fields[c]));
+  };
+  const nomsTables = () => Object.keys(store.donnees).sort();
+  const selTable = h("select", { id: "sel-export-table", "aria-label": "Table à exporter" },
+    ...nomsTables().map((t) => h("option", { value: t }, t)));
   return panneau("Données",
-    "Emportez les données du document hors de Grist, sans quitter l'outil.",
-    h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap" },
+    "Emportez les données du document hors de Grist, sans quitter l'outil : sauvegarde complète, table au choix en CSV, ou classeur Excel (une feuille par table).",
+    h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center" },
       h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
         const tables = {};
         for (const t of Object.keys(store.donnees)) tables[t] = store.table(t).map((r) => ({ id: r.id, ...r.fields }));
@@ -548,12 +570,24 @@ function pageDonnees(ctx) {
         annonce("Export JSON téléchargé.");
       } }, icone("telecharger"), "Sauvegarde complète (JSON)"),
       h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
+        const t = selTable.value;
+        telecharge(t + ".csv", "\ufeff" + [csv(entetesTable(t)), ...lignesTable(t).map(csv)].join("\r\n"), "text/csv");
+        annonce("Export CSV de " + t + " téléchargé.");
+      } }, icone("telecharger"), "Table (CSV)"),
+      selTable,
+      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
+        const feuilles = nomsTables().map((t) => ({ nom: t, lignes: [entetesTable(t), ...lignesTable(t)] }));
+        telecharge("donnees-sections-disciplinaires.xlsx", construitClasseur(feuilles), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        annonce("Classeur Excel téléchargé (" + feuilles.length + " feuilles).");
+      } }, icone("telecharger"), "Classeur Excel (.xlsx)")),
+    h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap" },
+      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
         const entetes = ["Numero", "Etat", "Section", "Personne poursuivie", "Procedure", "Enregistrement"];
         const lignes = store.affaires().map((a) => [
           a.fields.Numero, a.fields.Etat, store.structureSection(a.fields.Section),
           store.nomPersonne(a.fields.Poursuivi), a.fields.Procedure, a.fields.Date_enregistrement,
         ]);
-        telecharge("affaires.csv", [csv(entetes), ...lignes.map(csv)].join("\r\n"), "text/csv");
+        telecharge("affaires.csv", "\ufeff" + [csv(entetes), ...lignes.map(csv)].join("\r\n"), "text/csv");
         annonce("Export CSV téléchargé.");
       } }, icone("telecharger"), "Affaires (CSV)")));
 }
@@ -573,11 +607,21 @@ function pageProfil(ctx) {
     setMoi(sel.value ? Number(sel.value) : null);
     annonce(sel.value ? "Profil enregistré : vos formulaires partiront pré-remplis." : "Profil effacé.");
   });
+  const secretaires = store.table("Secretaires");
+  const selSec = h("select", { id: "sel-moi-secretaire", "aria-label": "Je suis secrétaire" },
+    h("option", { value: "" }, "— non déclaré —"),
+    ...secretaires.map((s) => h("option", { value: String(s.id), selected: moiSecretaire() === s.id || null },
+      ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim())));
+  selSec.addEventListener("change", () => {
+    setMoiSecretaire(selSec.value ? Number(selSec.value) : null);
+    annonce(selSec.value ? "Profil secrétaire enregistré : la file n'affichera que vos affaires attribuées." : "Profil secrétaire effacé.");
+  });
   return panneau("Mon profil",
-    "Le profil pré-sélectionne votre nom dans les formulaires (participation à une séance). En production, le compte Grist déterminera l'identité : plus rien à choisir.",
+    "Le profil pré-sélectionne votre nom dans les formulaires (participation à une séance) et, côté secrétariat, limite la file aux affaires qui vous sont attribuées. En production, le compte Grist déterminera l'identité : plus rien à choisir.",
     // Label manuel : champLibelle forcerait son propre id et écraserait
     // « sel-moi », que la recette et le futur branchement Grist visent.
-    h("div", { class: "champ" }, h("label", { for: "sel-moi" }, "Qui suis-je"), sel));
+    h("div", { class: "champ" }, h("label", { for: "sel-moi" }, "Qui suis-je (membre)"), sel),
+    h("div", { class: "champ" }, h("label", { for: "sel-moi-secretaire" }, "Je suis secrétaire"), selSec));
 }
 
 // ---- Outil : assistant IA (moteur : ../ia.js ; configuration : GristHidden_IA) ----
@@ -730,4 +774,328 @@ function ouvreModaleConfigIA(ctx) {
         } },
     ]);
   }).catch((e) => alerte(document.body, String(e.message || e)));
+}
+
+/* ---- Section : Attribution des affaires ---- */
+
+// Le poste de commande de la répartition : chaque affaire active porte
+// son titulaire. Un secrétaire déclaré titulaire (Mon profil) ne voit
+// dans la file que ses affaires ; les autres rôles voient leur périmètre.
+function pageAttribution(ctx) {
+  const { store } = ctx;
+  const secretaires = store.table("Secretaires");
+  if (!secretaires.length) {
+    return panneau("Attribution des affaires",
+      "La répartition suppose des secrétaires déclarés : commencez par la page Secrétaires.");
+  }
+  const affaires = store.affaires().filter((a) => !a.fields.Archivee);
+  const attributions = store.table("Attributions");
+  const parAffaire = new Map(attributions.map((t) => [t.fields.Affaire, t]));
+  const compte = new Map();
+  for (const t of attributions) compte.set(t.fields.Secretaire, (compte.get(t.fields.Secretaire) || 0) + 1);
+  const charge = h("p", { class: "muted petit", id: "charge-attribution" },
+    secretaires.map((s) => ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim() + " : " + (compte.get(s.id) || 0)).join(" · ")
+    + " · non attribuées : " + affaires.filter((a) => !parAffaire.has(a.id)).length);
+  const corps = h("table", { class: "tableau" },
+    h("thead", {}, h("tr", {},
+      h("th", {}, "Affaire"), h("th", {}, "Section"), h("th", {}, "État"), h("th", {}, "Titulaire"))),
+    h("tbody", {}, ...affaires.map((a) => {
+      const ligne = parAffaire.get(a.id);
+      const sel = h("select", {
+        "data-affaire": String(a.id),
+        "aria-label": "Titulaire de " + (a.fields.Numero || "l'affaire"),
+      },
+        h("option", { value: "" }, "— non attribuée —"),
+        ...secretaires.map((s) => h("option", { value: String(s.id), selected: (ligne && ligne.fields.Secretaire === s.id) || null },
+          ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim())));
+      sel.addEventListener("change", async () => {
+        try {
+          if (!sel.value) {
+            if (ligne) await ctx.api.applique([["BulkRemoveRecord", "Attributions", [ligne.id]]]);
+          } else if (ligne) {
+            await ctx.api.update("Attributions", ligne.id, { Secretaire: Number(sel.value) });
+          } else {
+            await ctx.api.create("Attributions", { Affaire: a.id, Secretaire: Number(sel.value) });
+          }
+          await ctx.recharge();
+        } catch (err) { alerte(document.body, String(err.message || err)); }
+      });
+      return h("tr", {},
+        h("td", {}, a.fields.Numero || "—"),
+        h("td", {}, store.structureSection(a.fields.Section) || "—"),
+        h("td", {}, a.fields.Etat || "—"),
+        h("td", {}, sel));
+    })));
+  return panneau("Attribution des affaires",
+    "Qui suit quelle affaire. Un secrétaire déclaré titulaire (Mon profil) ne voit dans la file que ses affaires ; sans attribution, chacun voit tout le périmètre.",
+    charge, corps);
+}
+
+/* ---- Outil : Import (composition CSV d'une section, reprise JSON) ---- */
+
+// Colonnes du fichier de composition, dans l'ordre. La première ligne du
+// CSV porte les libellés : l'ordre des colonnes peut varier, la
+// reconnaissance se fait par libellé.
+const COLONNES_IMPORT_MEMBRES = [
+  { id: "Civilite", label: "Civilité" },
+  { id: "Prenom", label: "Prénom" },
+  { id: "NOM", label: "NOM" },
+  { id: "Genre", label: "Genre" },
+  { id: "College", label: "Collège" },
+  { id: "Statut", label: "Titulaire ou suppléant" },
+  { id: "Email", label: "Courriel" },
+  { id: "Mandat_debut", label: "Début du mandat" },
+  { id: "Mandat_fin", label: "Fin du mandat" },
+];
+
+// Analyse CSV : séparateur détecté (« ; » comme Excel en français, « , »
+// sinon), champs entre guillemets acceptés (guillemet doublé pour y
+// échapper), retours de ligne dans les champs supportés.
+function parseCsv(texte) {
+  const sep = texte.indexOf(";") >= 0 ? ";" : ",";
+  const lignes = [];
+  let ligne = [];
+  let champ = "";
+  let dansQ = false;
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte[i];
+    if (dansQ) {
+      if (c === '"') {
+        if (texte[i + 1] === '"') { champ += '"'; i++; }
+        else dansQ = false;
+      } else champ += c;
+    } else if (c === '"') dansQ = true;
+    else if (c === sep) { ligne.push(champ); champ = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && texte[i + 1] === "\n") i++;
+      ligne.push(champ); champ = "";
+      if (ligne.some((x) => String(x).trim() !== "")) lignes.push(ligne);
+      ligne = [];
+    } else champ += c;
+  }
+  ligne.push(champ);
+  if (ligne.some((x) => String(x).trim() !== "")) lignes.push(ligne);
+  return lignes;
+}
+
+async function appliqueMembresCsv(ctx, sectionId, lignes, entete) {
+  const { store } = ctx;
+  const idx = {};
+  entete.forEach((l, i) => {
+    const c = COLONNES_IMPORT_MEMBRES.find((x) =>
+      x.label.toLowerCase() === l.trim().toLowerCase() || x.id.toLowerCase() === l.trim().toLowerCase());
+    if (c) idx[c.id] = i;
+  });
+  const existants = store.table("Membres").filter((m) => m.fields.Section === sectionId);
+  let crees = 0;
+  let maj = 0;
+  for (const ligne of lignes) {
+    const val = (id) => (idx[id] !== undefined ? String(ligne[idx[id]] || "").trim() : "");
+    const prenom = val("Prenom");
+    const nom = val("NOM");
+    if (!prenom && !nom) continue;
+    const champs = {
+      Section: sectionId,
+      Civilite: val("Civilite"),
+      Prenom: prenom,
+      NOM: nom.toUpperCase(),
+      Genre: val("Genre"),
+      College: val("College"),
+      Statut: val("Statut"),
+      Email: val("Email"),
+      Mandat_debut: val("Mandat_debut") || null,
+      Mandat_fin: val("Mandat_fin") || null,
+    };
+    const email = champs.Email.toLowerCase();
+    const existant = existants.find((m) =>
+      (email && String(m.fields.Email || "").toLowerCase() === email) ||
+      (!email && (m.fields.Prenom || "").trim().toLowerCase() === prenom.toLowerCase()
+        && (m.fields.NOM || "").trim().toLowerCase() === nom.toLowerCase()));
+    if (existant) { await ctx.api.update("Membres", existant.id, champs); maj++; }
+    else { await ctx.api.create("Membres", champs); crees++; }
+  }
+  return { crees, maj };
+}
+
+// Reprise JSON (format de la sauvegarde complète, page Données) : les
+// lignes existantes sont mises à jour (même id), les autres créées ; les
+// références sont réécrites vers les nouveaux identifiants en seconde
+// passe. Seules les tables du schéma sont reprises : la zone publique
+// (Pub_) et les habilitations de suivi ne se restaurent pas, elles se
+// régénèrent par le widget.
+async function appliqueReprise(ctx, donnees) {
+  const defTable = (t) => TABLES.find((x) => x.id === t) || null;
+  const ordre = TABLES.map((t) => t.id).filter((t) => Array.isArray(donnees[t]));
+  const colonnesRef = (t) => {
+    const def = defTable(t);
+    return def ? def.columns.filter((c) => String(c.fields.type || "").startsWith("Reference")) : [];
+  };
+  const refs = new Map();
+  let crees = 0;
+  let maj = 0;
+  for (const t of ordre) {
+    refs.set(t, new Map());
+    const def = defTable(t);
+    const refIds = new Set(colonnesRef(t).map((c) => c.id));
+    const formules = new Set(def ? def.columns.filter((c) => c.fields.isFormula).map((c) => c.id) : []);
+    for (const ligne of donnees[t]) {
+      const champs = {};
+      for (const [c, v] of Object.entries(ligne)) {
+        if (c === "id" || refIds.has(c) || formules.has(c)) continue;
+        champs[c] = v;
+      }
+      const existant = ctx.store.parId(t, ligne.id);
+      if (existant) {
+        await ctx.api.update(t, existant.id, champs);
+        maj++;
+        refs.get(t).set(ligne.id, existant.id);
+      } else {
+        const nid = await ctx.api.create(t, champs);
+        crees++;
+        refs.get(t).set(ligne.id, nid);
+      }
+    }
+  }
+  // Les lignes créées doivent exister côté store avant de réécrire les
+  // références : un rechargement sépare les deux passes.
+  await ctx.recharge();
+  for (const t of ordre) {
+    const cols = colonnesRef(t);
+    if (!cols.length) continue;
+    for (const ligne of donnees[t]) {
+      const nid = refs.get(t).get(ligne.id);
+      const existant = ctx.store.parId(t, nid);
+      if (!existant) continue;
+      const champs = {};
+      let touche = false;
+      for (const c of cols) {
+        const cible = String(c.fields.type).split(":")[1];
+        const map = refs.get(cible);
+        const v = ligne[c.id];
+        if (String(c.fields.type).startsWith("ReferenceList:")) {
+          const liste = Array.isArray(v) ? v : [];
+          const nv = liste.map((x) => (map && map.has(x)) ? map.get(x) : x);
+          if (JSON.stringify(nv) !== JSON.stringify(liste)) { champs[c.id] = nv; touche = true; }
+        } else {
+          const nv = (v === null || v === undefined || v === "") ? null : (map && map.has(v)) ? map.get(v) : v;
+          if (nv !== v) { champs[c.id] = nv; touche = true; }
+        }
+      }
+      if (touche) await ctx.api.update(t, existant.id, champs);
+    }
+  }
+  return { crees, maj };
+}
+
+function pageImport(ctx) {
+  const { store } = ctx;
+  const telecharge = (nom, contenu, mime) => {
+    const url = URL.createObjectURL(new Blob([contenu], { type: mime }));
+    const a = h("a", { href: url, download: nom });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  const csvLigne = (ligne) => ligne.map((c) => '"' + String(c === null || c === undefined ? "" : c).replace(/"/g, '""') + '"').join(";");
+
+  // -- Composition d'une section par CSV --
+  const selSection = h("select", { id: "import-section", "aria-label": "Section à composer" },
+    ...store.sections().map((s) => h("option", { value: String(s.id) }, s.fields.Structure || "Section")));
+  const inpCsv = h("input", { type: "file", id: "import-csv-membres", accept: ".csv,text/csv" });
+  const etatCsv = h("p", { class: "muted petit", role: "status", id: "etat-import-csv" }, "Aucun fichier choisi.");
+  let aImporter = null;
+  inpCsv.addEventListener("change", () => {
+    const f = inpCsv.files && inpCsv.files[0];
+    if (!f) return;
+    f.text().then((texte) => {
+      const brutes = parseCsv(texte.replace(/^\ufeff/, ""));
+      if (!brutes.length) { etatCsv.textContent = "Fichier vide."; aImporter = null; return; }
+      aImporter = { entete: brutes[0], lignes: brutes.slice(1) };
+      etatCsv.textContent = aImporter.lignes.length + " ligne(s) lue(s). « Importer » crée les membres manquants et met à jour les existants, reconnus par courriel, à défaut par prénom et nom.";
+    });
+  });
+  const btnCsv = h("button", { class: "btn btn-petit", id: "btn-import-membres" }, icone("plus"), "Importer les membres");
+  btnCsv.addEventListener("click", async () => {
+    if (!aImporter) { alerte(document.body, "Choisir d'abord un fichier CSV."); return; }
+    btnCsv.disabled = true;
+    try {
+      const r = await appliqueMembresCsv(ctx, Number(selSection.value), aImporter.lignes, aImporter.entete);
+      await ctx.recharge();
+      annonce(r.crees + " membre(s) créé(s), " + r.maj + " mis à jour.");
+      aImporter = null;
+      inpCsv.value = "";
+    } catch (e) {
+      alerte(document.body, String(e.message || e));
+      btnCsv.disabled = false;
+    }
+  });
+  const btnModele = h("button", { class: "btn btn-secondaire btn-petit", id: "btn-modele-membres" }, icone("telecharger"), "Modèle (CSV)");
+  btnModele.addEventListener("click", () => {
+    telecharge("composition-modele.csv", "\ufeff" + csvLigne(COLONNES_IMPORT_MEMBRES.map((c) => c.label)) + "\r\n", "text/csv");
+    annonce("Modèle CSV téléchargé.");
+  });
+  const btnComposition = h("button", { class: "btn btn-secondaire btn-petit", id: "btn-export-composition" }, icone("telecharger"), "Composition actuelle (CSV)");
+  btnComposition.addEventListener("click", () => {
+    const sectionId = Number(selSection.value);
+    const lignes = store.table("Membres").filter((m) => m.fields.Section === sectionId)
+      .map((m) => COLONNES_IMPORT_MEMBRES.map((c) => m.fields[c.id]));
+    telecharge("composition-section.csv",
+      "\ufeff" + [csvLigne(COLONNES_IMPORT_MEMBRES.map((c) => c.label)), ...lignes.map(csvLigne)].join("\r\n"),
+      "text/csv");
+    annonce("Composition téléchargée (" + lignes.length + " membres).");
+  });
+
+  // -- Reprise JSON (sauvegarde complète) --
+  const inpJson = h("input", { type: "file", id: "import-json", accept: ".json,application/json" });
+  const etatJson = h("p", { class: "muted petit", role: "status", id: "etat-import-json" }, "Aucun fichier choisi.");
+  let reprise = null;
+  inpJson.addEventListener("change", () => {
+    const f = inpJson.files && inpJson.files[0];
+    if (!f) return;
+    f.text().then((texte) => {
+      try {
+        const donnees = JSON.parse(texte);
+        if (!donnees || typeof donnees !== "object" || Array.isArray(donnees)) throw new Error("pas un objet");
+        const tables = Object.keys(donnees).filter((t) => TABLES.some((x) => x.id === t) && Array.isArray(donnees[t]));
+        if (!tables.length) throw new Error("aucune table du schéma trouvée");
+        reprise = donnees;
+        const n = tables.reduce((s, t) => s + donnees[t].length, 0);
+        etatJson.textContent = "Sauvegarde lue : " + n + " ligne(s) sur " + tables.length + " table(s). « Appliquer » met à jour les lignes existantes et crée les autres, références réécrites.";
+      } catch (e) {
+        reprise = null;
+        etatJson.textContent = "Fichier illisible : " + String(e.message || e);
+      }
+    });
+  });
+  const btnJson = h("button", { class: "btn btn-petit", id: "btn-import-json" }, icone("plus"), "Appliquer la reprise");
+  btnJson.addEventListener("click", async () => {
+    if (!reprise) { alerte(document.body, "Choisir d'abord un fichier JSON."); return; }
+    btnJson.disabled = true;
+    try {
+      const r = await appliqueReprise(ctx, reprise);
+      await ctx.recharge();
+      annonce("Reprise appliquée : " + r.crees + " ligne(s) créée(s), " + r.maj + " mise(s) à jour.");
+      reprise = null;
+      inpJson.value = "";
+    } catch (e) {
+      alerte(document.body, String(e.message || e));
+      btnJson.disabled = false;
+    }
+  });
+
+  return panneau("Import",
+    "Reprendre des données en masse, sans saisir fiche par fiche.",
+    h("h3", { class: "reglage-titre" }, "Composition d'une section (CSV)"),
+    h("p", { class: "muted petit" },
+      "Colonnes attendues : " + COLONNES_IMPORT_MEMBRES.map((c) => c.label).join(", ") +
+      ". La première ligne porte les libellés ; séparateur « ; » ou « , ». Les membres déjà présents sont reconnus par courriel, à défaut par prénom et nom, et mis à jour ; les autres sont créés."),
+    h("div", { style: "display:grid;gap:0.6rem;max-width:42rem" },
+      selSection, inpCsv, etatCsv,
+      h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap" }, btnCsv, btnModele, btnComposition)),
+    h("h3", { class: "reglage-titre" }, "Reprise de données (JSON)"),
+    h("p", { class: "muted petit" },
+      "Le format attendu est celui de la sauvegarde complète (page Données). Les lignes existantes sont mises à jour, les autres créées, et les références réécrites vers les nouveaux identifiants. La zone publique et les habilitations de suivi ne se restaurent pas : elles se régénèrent par le widget."),
+    h("div", { style: "display:grid;gap:0.6rem;max-width:42rem" },
+      inpJson, etatJson, btnJson));
 }

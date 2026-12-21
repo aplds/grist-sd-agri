@@ -4,6 +4,7 @@
 // et les sections s'étalent sur la largeur disponible.
 
 import { h, badgeEtat, badgeEcheance, joursRestes } from "../ui.js";
+import { roleActif, moiSecretaire } from "../roles.js";
 
 const ETATS_EXAMEN = ["Examen", "Audience", "Délibéré"];
 const ETATS_NOTIFIER = ["Décision rendue", "Homologation"];
@@ -90,10 +91,21 @@ export function renderAccueil(cont, ctx) {
 
 /* ---- File d'affaires, section par section ---- */
 
+// Attribution : un secrétaire déclaré titulaire d'affaires (Paramètres,
+// Attribution des affaires) ne voit dans la file que les siennes. Les
+// autres rôles, et les secrétaires sans attribution, voient tout leur
+// périmètre.
+function mesAttribuees(store) {
+  if (!roleActif().ecriture || !moiSecretaire()) return null;
+  const lignes = store.table("Attributions").filter((t) => t.fields.Secretaire === moiSecretaire());
+  return lignes.length ? new Set(lignes.map((t) => t.fields.Affaire)) : null;
+}
+
 function actives(store, sectionId) {
+  const attribuees = mesAttribuees(store);
   return store
     .affaires()
-    .filter((a) => a.fields.Section === sectionId && !a.fields.Archivee)
+    .filter((a) => a.fields.Section === sectionId && !a.fields.Archivee && (!attribuees || attribuees.has(a.id)))
     .sort((a, b) => {
       const ea = a.fields.Prochaine_echeance || "9999";
       const eb = b.fields.Prochaine_echeance || "9999";
@@ -105,6 +117,13 @@ function dessineFile(zone, ctx) {
   const { store } = ctx;
   const sections = ctx.sectionsVisibles;
   zone.replaceChildren();
+  const attribuees = mesAttribuees(store);
+  if (attribuees) {
+    const nom = store.champ("Secretaires", moiSecretaire(), "NOM");
+    zone.append(h("p", { class: "muted petit", id: "note-attribution" },
+      "File limitée à vos affaires attribuées (" + attribuees.size + (nom ? " — " + nom : "") + "). " +
+      "La répartition se règle dans Paramètres, Attribution des affaires."));
+  }
   const boite = h("div", { class: "sections-colonnes" });
   for (const s of sections) boite.append(blocSection(store, s, ctx));
   zone.append(boite);

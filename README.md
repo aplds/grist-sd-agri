@@ -18,11 +18,11 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
 
 ## Ce qu'il fait
 
-- **File des affaires** par section, triée par prochaine échéance, en une à
-  trois colonnes au choix ; ou **tableau de bord** (indicateurs, prochaines
-  séances, échéances approchant, table du périmètre). Filtres d'état en un
-  clic, recherche par numéro, nom ou INE. L'état d'une affaire n'est jamais
-  saisi à la main, il découle des actes.
+- **File des affaires** par section, triée par prochaine échéance ; le
+  secrétaire déclaré titulaire d'affaires (Paramètres, Attribution) ne voit
+  que les siennes. Filtres d'état en un clic, recherche par numéro, nom ou
+  INE. L'état d'une affaire n'est jamais saisi à la main, il découle des
+  actes.
 - **Nouvelle affaire** : une vue entière enregistre l'affaire (numéro
   automatique, personne poursuivie existante ou nouvelle avec son INE et sa
   date de naissance, victime éventuelle choisie dans l'annuaire et rattachée
@@ -34,6 +34,12 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   connus), affichée en liste ou en grille au choix ; le dépôt de la version
   signée (PDF) passe le statut à Signé, et le nom d'un document rouvre
   l'éditeur.
+- **Recours** : les décisions qui prononcent une sanction (ou l'abandon
+  des poursuites) se contestent ; la fiche enregistre les recours formés
+  (CNESER, tribunal administratif, cour administrative d'appel...), leur
+  type, leur date et leur issue. Un recours en cours affiche l'affaire à
+  l'état « Appel » et la retient hors des archives tant que la procédure
+  n'est pas jugée.
 - **Séances** : préparation, quorum et effectifs légaux, commission par
   affaire ; vue agenda (mois ou semaine) ou liste, programmation d'une
   séance en un clic, impression de la feuille de séance, export
@@ -63,13 +69,22 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   sont surlignées dans le texte même. Seule l'instruction en première
   instance est couverte.
 - **Paramètres** : réglages du document en sous-navigation (Section :
-  établissement, sections et membres, secrétaires, personnes,
-  destinataires ; Bibliothèque : catalogues, trames, formats ; Outil :
-  identité, assistant IA, suivi des décisions, statistiques, export des
-  données). Une page à la fois, sans tableau ; les destinataires et le
+  sections et membres, secrétaires, attribution des affaires, personnes,
+  destinataires ; Bibliothèque : suivi des décisions, trames ; Outil :
+  établissement, assistant IA, statistiques, données, import, profil).
+  Une page à la fois, sans tableau ; les destinataires et le
   profil sont à la main de tous les secrétaires, le reste des
-  propriétaires. L'en-tête des documents se règle côté établissement
+  propriétaires. L'attribution des affaires répartit la file entre
+  secrétaires : déclaré titulaire dans Mon profil, un secrétaire ne voit
+  que ses affaires. L'en-tête des documents se règle côté établissement
   (logo et nom, logo seul, ou texte seul).
+- **Import et export** : la composition d'une section se reprend par CSV
+  (modèle téléchargeable, membres reconnus par courriel, à défaut par
+  prénom et nom) ; la page Données emporte tout hors de Grist : sauvegarde
+  complète JSON, table au choix en CSV, classeur Excel, ou la liste des
+  affaires. La sauvegarde JSON se réimporte telle quelle : les lignes
+  existantes sont mises à jour, les autres créées, les références
+  réécrites.
 - **Assistant IA (optionnel)** : une question sur l'affaire, une réponse
   du modèle pour aider à préparer les actes. Branché sur toute API
   compatible OpenAI (Albert par défaut) ; la configuration et la clé sont
@@ -81,7 +96,8 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   la conversation vivant le temps de la fiche.
 - **Archives** par année, **rôles** : secrétaire, directeur, agent,
   président. La navigation (onglets, bouton nouvelle affaire) vit dans le
-  bandeau ; la marque « Cérès » cède la place au logo de l'établissement.
+  bandeau ; l'outil garde sa marque « Cérès », le logo de l'établissement
+  restant réservé à l'en-tête des documents générés.
   Le bandeau affiche en permanence le nom et le rôle de l'utilisateur, et
   les actions des tables (télécharger, corbeille, restaurer) sont des
   icônes seules, libellées au survol.

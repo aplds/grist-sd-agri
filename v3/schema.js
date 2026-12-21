@@ -116,6 +116,32 @@ export const NATURES_DECISION = [
   "Homologation (R. 811-40)",
 ];
 export const NULLITES = ["Inscription", "Épreuve", "Session"];
+// Recours : seules les décisions qui prononcent une sanction ou l'abandon
+// des poursuites se contestent (ni un classement, ni une relaxe, ni une
+// décision interlocutoire, ni une ordonnance). Le prédicat ci-dessous
+// commande l'offre de recours dans la fiche de l'affaire.
+export const JURIDICTIONS = [
+  "CNESER",
+  "CNESERAAV",
+  "Tribunal administratif",
+  "Cour administrative d'appel",
+  "Conseil d'État",
+  "Autre",
+];
+export const TYPES_RECOURS = [
+  "Recours gracieux",
+  "Recours hiérarchique",
+  "Recours contentieux",
+  "Appel",
+  "Pourvoi en cassation",
+];
+export const ISSUES_RECOURS = ["En cours", "Rejeté", "Annulé", "Réformé", "Désistement", "Irrecevable"];
+export function estSusceptibleDeRecours(fields) {
+  if (!fields) return false;
+  if (fields.Nature === "Sanction") return true;
+  if (fields.Nature !== "Issue de procédure") return false;
+  return String(fields.Autre_issue || "").trim().toLowerCase() === "abandon des poursuites";
+}
 export const STATUTS_DOCUMENT = ["Brouillon", "À signer", "Signé", "Envoyé"];
 export const QUALITES_AFFAIRE = [
   "Mis en cause",
@@ -239,6 +265,17 @@ export const TABLES = [
     ],
   },
 
+  // Attributions : qui suit quelle affaire. Le poste de commande vit dans
+  // les Paramètres (sous-page Attribution) ; un secrétaire déclaré comme
+  // titulaire d'affaires ne voit, dans la file, que les siennes.
+  {
+    id: "Attributions",
+    columns: [
+      ref("Affaire", "Affaire", "Affaires", "Numero"),
+      ref("Secretaire", "Secrétaire titulaire", "Secretaires", "NOM"),
+    ],
+  },
+
   // 4. Membres : composition des sections, mandats, incompatibilités.
   {
     id: "Membres",
@@ -329,7 +366,11 @@ export const TABLES = [
           return None
         types = set(a.Type for a in Actes.lookupRecords(Affaire=$id))
         atteintes = [e for e in etapes if e.Acte_declencheur in types]
-        return atteintes[-1].Libelle if atteintes else etapes[0].Libelle
+        etat = atteintes[-1].Libelle if atteintes else etapes[0].Libelle
+        # Un recours en cours suspend le cycle : l'affaire vit son appel,
+        # même après la notification de la décision.
+        recours = [r for r in Recours.lookupRecords(Affaire=$id) if (r.Issue or "En cours") == "En cours"]
+        return "Appel" if recours else etat
         `),
         },
       },
@@ -356,8 +397,12 @@ export const TABLES = [
       fml("Archivee", "Archivée", "Bool", `
         # Archivage (16 décembre 2026) : une affaire close
         # bascule en archives à la fin du délai d'appel — deux mois après la
-        # notification — ou dès l'acte de clôture enregistré. Les archives
-        # restent consultables par année.
+        # notification — ou dès l'acte de clôture enregistré. Un recours
+        # en cours suspend la bascule : l'affaire reste dans la file
+        # jusqu'à son issue. Les archives restent consultables par année.
+        recours = [r for r in Recours.lookupRecords(Affaire=$id) if (r.Issue or "En cours") == "En cours"]
+        if recours:
+          return False
         types = set(a.Type for a in Actes.lookupRecords(Affaire=$id))
         if "Clôture" in types:
           return True
@@ -650,6 +695,22 @@ export const TABLES = [
             return datetime.date(d.year + 3, 3, 1)
         return None
       `),
+    ],
+  },
+
+  // Recours : les recours formés contre les décisions définitives. Un
+  // recours en cours maintient l'affaire dans la file (état « Appel »,
+  // pas d'archivage automatique à la fin du délai d'appel).
+  {
+    id: "Recours",
+    columns: [
+      ref("Affaire", "Affaire", "Affaires", "Numero"),
+      ref("Decision", "Décision contestée", "Decisions", "Nature"),
+      col("Juridiction", "Juridiction", { type: "Choice", widgetOptions: choice(JURIDICTIONS) }),
+      col("Type_de_recours", "Type de recours", { type: "Choice", widgetOptions: choice(TYPES_RECOURS) }),
+      col("Date_d_introduction", "Date d'introduction", { type: "Date" }),
+      col("Issue", "Issue", { type: "Choice", widgetOptions: choice(ISSUES_RECOURS) }),
+      col("Observations", "Observations", { type: "LongText" }),
     ],
   },
 
