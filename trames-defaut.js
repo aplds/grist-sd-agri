@@ -232,6 +232,11 @@ export const TITRES_LIVRES = [
   [/ class="ql-align-left"/g, " style=\"text-align: left;\""],
 ];
 
+// Les trames « enseignement supérieur classique » (tutelle MESR, code de
+// l'éducation non transposé) ont été retirées le 21 décembre 2026 : l'outil
+// sert les établissements sous tutelle agriculture (code rural) ; les trames
+// enseignants-chercheurs, transposées, restent.
+
 export const TRAMES_PAR_DEFAUT = [
  {
   "id": 1,
@@ -721,97 +726,6 @@ export const TRAMES_PAR_DEFAUT = [
   "Decision_definitive": 0,
   "Concerne_l_instruction": 1,
   "Template_contenu": "<p style=\"text-align: center; font-size: 14pt; line-height: 1.2; color: #161616; margin: 18px 0 12px; page-break-after: avoid;\"><strong>RAPPORT D&#39;INSTRUCTION</strong></p><p style=\"text-align: justify;\"><u>Affaire :</u> {{Affaire}}.Numero — {mec_formule} {mec_nom}</p><p style=\"text-align: justify;\"><u>Rapporteur :</u> {rapporteur}</p><p style=\"text-align: justify;\">La section disciplinaire a &eacute;t&eacute; saisie le {{Affaire_Date_de_saisine}}.date(@long) par {autorite_poursuites}, &agrave; raison des faits expos&eacute;s ci-apr&egrave;s.</p><p style=\"text-align: justify; font-size: 12pt; line-height: 1.2; color: #161616;\"><strong>I. Expos&eacute; des faits et de la proc&eacute;dure</strong></p><p style=\"text-align: justify;\">Les faits reproch&eacute;s &agrave; {mec_formule} {mec_nom} sont les suivants :</p><p style=\"text-align: justify;\">{{Affaire}}.Motif</p><p style=\"text-align: justify;\">Le rapporteur a &eacute;t&eacute; d&eacute;sign&eacute; par {commission_president}, qui pr&eacute;side la section disciplinaire. Conform&eacute;ment &agrave; l&#39;article R.712-32 du code de l&#39;&eacute;ducation, l&#39;instruction de l&#39;affaire a &eacute;t&eacute; confi&eacute;e &agrave; une commission d&#39;instruction compos&eacute;e de deux membres, dont un rapporteur.</p><p style=\"text-align: justify;\">Le mis en cause a &eacute;t&eacute; mis en mesure de pr&eacute;senter ses observations, oralement ou par &eacute;crit, et de se faire assister ou repr&eacute;senter par le conseil de son choix.</p><p style=\"text-align: justify; font-size: 12pt; line-height: 1.2; color: #161616;\"><strong>II. Diligences accomplies</strong></p><p style=\"text-align: justify;\">La commission d&#39;instruction a pris connaissance de l&#39;ensemble du dossier et des pi&egrave;ces transmises &agrave; l&#39;appui de la saisine. Elle a proc&eacute;d&eacute; &agrave; l&#39;audition du mis en cause et, le cas &eacute;ch&eacute;ant, de la victime et des t&eacute;moins, et s&#39;est fait communiquer tous documents utiles &agrave; la manifestation de la v&eacute;rit&eacute;.</p><p style=\"text-align: justify; font-size: 12pt; line-height: 1.2; color: #161616;\"><strong>III. Observations pr&eacute;sent&eacute;es par les parties</strong></p><p style=\"text-align: justify;\">Le mis en cause a fait valoir les observations suivantes : [ &agrave; compl&eacute;ter ]</p><p style=\"text-align: justify;\">[ Observations de la victime et, le cas &eacute;ch&eacute;ant, de l&#39;autorit&eacute; ayant engag&eacute; les poursuites. ]</p><p style=\"text-align: justify; font-size: 12pt; line-height: 1.2; color: #161616;\"><strong>IV. Analyse et conclusion</strong></p><p style=\"text-align: justify;\">[ Analyse des faits, de leur mat&eacute;rialit&eacute; et de leur imputabilit&eacute;, au vu des &eacute;l&eacute;ments du dossier. ]</p><p style=\"text-align: justify;\">En cons&eacute;quence, la commission d&#39;instruction estime que l&#39;affaire est en &eacute;tat d&#39;&ecirc;tre examin&eacute;e par la section disciplinaire.</p>"
- },
- {
-  "id": 45,
-  "Nom": "Lettre de saisine (enseignement supérieur)",
-  "Type": 1,
-  "Auteur": "Autorité ayant engagé les poursuites",
-  "Destinataire": "Président de la section disciplinaire",
-  "Objet": "Saisine de la section disciplinaire",
-  "Public": "Usagers",
-  "Tutelle": "Enseignement supérieur",
-  "Type_de_section": "Toutes",
-  "Decision_definitive": 0,
-  "Template_contenu": "<p style=\"text-align: justify;\"><u>Objet :</u> {{Template}}.Objet</p><p style=\"text-align: justify;\">{{Affaire_Section}}.Formule_complete,</p><p style=\"text-align: justify;\">Conformément aux dispositions de l'article R.811-25 du code de l'éducation, j'ai l'honneur de vous informer que je saisis la section disciplinaire que vous présidez, afin d'instruire l'affaire :</p><p style=\"text-align: justify;\"><strong>Nom, prénom de l'usager mis en cause : </strong>{mec_nom}</p><p style=\"text-align: justify;\"><strong>Né le :</strong> {{Affaire_Date_de_naissance}}.date(@long)</p><p style=\"text-align: justify;\"><strong>Domicilié(e) à :</strong> {mec_adresse}</p><p style=\"text-align: justify;\"><strong>Numéro INE : </strong>{{Affaire}}.Poursuivi.INE</p><p style=\"text-align: justify;\"><strong>Motifs :</strong></p><p style=\"text-align: justify;\"><strong>{{Affaire}}.Motif</strong></p><p style=\"text-align: justify;\">Vous trouverez joint au présent courrier l'ensemble des éléments justifiant cette saisine.</p>"
- },
- {
-  "id": 46,
-  "Nom": "Composition de la commission de discipline (enseignement supérieur)",
-  "Type": 3,
-  "Auteur": "Président de la section disciplinaire",
-  "Destinataire": "",
-  "Objet": "Composition de la commission de discipline",
-  "Public": "Usagers",
-  "Tutelle": "Enseignement supérieur",
-  "Type_de_section": "Toutes",
-  "Decision_definitive": 0,
-  "Template_contenu": "<p>Considérant ce qui suit :</p><p style=\"text-align: justify;\">Aux termes des articles R.811-14 et R.811-20 du code de l'éducation : « <em>La section disciplinaire comprend quatre professeurs des universités ou assimilés, quatre maîtres de conférences ou assimilés et huit usagers. Elle est présidée par le président de l'université. / La commission de discipline comprend, outre le président de la section, deux professeurs des universités ou assimilés, deux maîtres de conférences ou assimilés et quatre usagers. Le nombre des représentants des usagers ne peut être supérieur à celui des représentants des enseignants.</em> »</p><p style=\"text-align: center; font-size: 14pt; line-height: 1.2; color: #161616; margin: 18px 0 12px; page-break-after: avoid;\\\"><strong>ORDONNE</strong></p><p style=\"text-align: justify;\"><u>Article 1er :</u> Une commission de discipline présidée par {commission_president} est instituée afin d'examiner l'affaire {{Affaire}}.Numero - {mec_nom}.</p><p style=\"text-align: justify;\"><u>Article 2 :</u> La commission est composée des membres suivants : {commission_membres}.</p>"
- },
- {
-  "id": 47,
-  "Nom": "Désignation des rapporteurs (enseignement supérieur)",
-  "Type": 6,
-  "Auteur": "Président de la commission de discipline",
-  "Destinataire": "",
-  "Objet": "Désignation des rapporteurs",
-  "Public": "Usagers",
-  "Tutelle": "Enseignement supérieur",
-  "Type_de_section": "Toutes",
-  "Decision_definitive": 0,
-  "Template_contenu": "<p>Considérant ce qui suit :</p><p style=\"text-align: justify;\">Aux termes de l'article R.811-28 du code de l'éducation : « (...) <em>Le rapporteur et, s'il y a lieu, le rapporteur adjoint sont désignés par le président de la commission de discipline, le rapporteur parmi les membres des collèges des professeurs et des maîtres de conférences, le rapporteur adjoint parmi les représentants des usagers.</em> (...) »</p><p style=\"text-align: center; font-size: 14pt; line-height: 1.2; color: #161616; margin: 18px 0 12px; page-break-after: avoid;\\\"><strong>ORDONNE</strong></p><p style=\"text-align: justify;\"><u>Article 1er :</u> {rapporteur} est nommé en qualité de rapporteur dans l'affaire en cause. {rapporteur_adjoint} est nommé en qualité de rapporteur adjoint.</p><p style=\"text-align: justify;\"><u>Article 2 :</u> L'instruction sera close le {{Date_butoir_instruction}}.date(@long). Si le rapport présenté ne permet pas à l'affaire d'être examinée, un complément d'instruction sera ordonné.</p>"
- },
- {
-  "id": 48,
-  "Nom": "R.811-40 / Demande de désignation d'un représentant étudiant (enseignement supérieur)",
-  "Type": 1,
-  "Auteur": "Autorité ayant engagé les poursuites",
-  "Destinataire": "Président de la section disciplinaire",
-  "Objet": "Demande de désignation d'un représentant étudiant",
-  "Public": "Usagers",
-  "Tutelle": "Enseignement supérieur",
-  "Type_de_section": "Toutes",
-  "Decision_definitive": 0,
-  "Template_contenu": "<p style=\"text-align: justify;\"><u>Objet :</u> {{Template}}.Objet</p><p style=\"text-align: justify;\">{{Affaire_Section}}.Formule_complete,</p><p style=\"text-align: justify;\">Conformément aux dispositions de l'article R.811-40 du code de l'éducation, j'ai l'honneur de vous informer que je convoque l'usager <strong>{mec_nom}</strong>, né(e) le {{Affaire_Date_de_naissance}}.date(@long) à un entretien afin de lui proposer une sanction concernant les faits qui lui sont reprochés et dont il a reconnu l'existence.</p><p style=\"text-align: justify;\">Je vous prie, {{Affaire_Section}}.Formule_complete, de bien vouloir désigner au sein de la section disciplinaire le représentant des usagers qui sera présent à cet entretien.</p>"
- },
- {
-  "id": 49,
-  "Nom": "R.811-40 / Désignation d'un représentant des usagers (enseignement supérieur)",
-  "Type": 3,
-  "Auteur": "Président de la section disciplinaire",
-  "Destinataire": "",
-  "Objet": "Désignation d'un représentant des usagers",
-  "Public": "Usagers",
-  "Tutelle": "Enseignement supérieur",
-  "Type_de_section": "Toutes",
-  "Decision_definitive": 0,
-  "Template_contenu": "<p>Considérant ce qui suit :</p><p style=\"text-align: justify;\">Aux termes de l'article R.811-40 du code de l'éducation : « <em>Le président de l'université ou son représentant entend l'usager et, le cas échéant, son conseil, en présence d'un membre du collège défini au 3° de l'article R.811-14 désigné par le président de la section disciplinaire. L'absence de ce membre dûment convoqué n'empêche pas la tenue régulière de l'entretien. Ce membre ne pourra être désigné à la commission de discipline appelée à se prononcer sur la proposition du président de l'université.</em> »</p><p style=\"text-align: center; font-size: 14pt; line-height: 1.2; color: #161616; margin: 18px 0 12px; page-break-after: avoid;\\\"><strong>ORDONNE</strong></p><p style=\"text-align: justify;\"><u>Article 1er :</u> {{Champ_libre}} est désigné en qualité de représentant des usagers pour l'entretien disciplinaire concernant {mec_formule} {mec_nom}.</p><p style=\"text-align: justify;\"><u>Article 2 :</u> {{Champ_libre}} ne pourra être nommé au sein de la commission de discipline chargée d'examiner l'affaire {{Affaire}}.Numero.</p><p style=\"text-align: justify;\"><u>Article 3 :</u> La présente ordonnance sera notifiée à l'autorité ayant engagé les poursuites et à son représentant.</p>"
- },
- {
-  "id": 50,
-  "Nom": "Composition de la section disciplinaire académique",
-  "Type": 3,
-  "Auteur": "Président de la section disciplinaire",
-  "Destinataire": "",
-  "Objet": "Composition de la section disciplinaire académique",
-  "Public": "Usagers",
-  "Tutelle": "Enseignement supérieur",
-  "Type_de_section": "Section disciplinaire académique",
-  "Decision_definitive": 0,
-  "Template_contenu": "<p>Considérant ce qui suit :</p><p style=\"text-align: justify;\">Aux termes de l'article R.811-46 du code de l'éducation : « <em>La section disciplinaire commune est présidée par un magistrat de l'ordre administratif, désigné par le président du tribunal administratif. Elle comprend, outre son président, deux professeurs des universités ou assimilés, deux maîtres de conférences ou assimilés, deux représentants de l'administration des établissements et quatre usagers.</em> »</p><p style=\"text-align: center; font-size: 14pt; line-height: 1.2; color: #161616; margin: 18px 0 12px; page-break-after: avoid;\\\"><strong>ORDONNE</strong></p><p style=\"text-align: justify;\"><u>Article 1er :</u> La section disciplinaire académique est constituée pour examiner l'affaire {{Affaire}}.Numero - {mec_nom}.</p><p style=\"text-align: justify;\"><u>Article 2 :</u> Elle est composée des membres suivants : {commission_membres}.</p>"
- },
- {
-  "id": 51,
-  "Nom": "Convocation à la séance — section disciplinaire académique",
-  "Type": 1,
-  "Auteur": "Président de la section disciplinaire",
-  "Destinataire": "Mis en cause",
-  "Objet": "Convocation à la séance d'examen",
-  "Public": "Usagers",
-  "Tutelle": "Enseignement supérieur",
-  "Type_de_section": "Section disciplinaire académique",
-  "Decision_definitive": 0,
-  "Template_contenu": "<p style=\"text-align: justify;\">Dossier n° : {{Affaire}}.Numero - {mec_nom}</p><p style=\"text-align: justify;\"><em>(à rappeler dans toute correspondance)</em></p><p style=\"text-align: justify;\"><u>Objet :</u> {{Template}}.Objet</p><p style=\"text-align: justify;\">{mec_appel},</p><p style=\"text-align: justify;\">Je vous informe que la section disciplinaire académique examinera l'affaire {{Affaire}}.Numero à la séance suivante :</p><p style=\"text-align: justify;\"><strong>Date et heure :</strong> {{Seance_d_examen_Date}}.date(@long) à {{Affaire_Heure_de_passage}}</p><p style=\"text-align: justify;\"><strong>Lieu :</strong> {{Seance_d_examen}}.Lieu</p><p style=\"text-align: justify;\">Vous êtes prié de vous présenter à cette date. <u>En cas d'absence injustifiée, la section continuera de siéger.</u></p><p style=\"text-align: justify;\">Conformément aux dispositions du code de l'éducation, vous avez la possibilité de présenter votre défense oralement, par écrit, et par le conseil de votre choix, et disposez du droit de vous taire durant l'ensemble de la procédure et de l'audience.</p><p style=\"text-align: justify;\">Veuillez agréer, {mec_appel}, l'expression de mes salutations distinguées.</p>"
  },
 ];
 
