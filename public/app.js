@@ -1,7 +1,8 @@
 // Cérès — vue publique : l'espace du mis en cause. Page autonome en
 // lecture seule, sans dépendance au bundle du back-office : elle peut
 // évoluer sans risque pour lui. En mode widget, seule la lecture des
-// quatre tables de publication est demandée (requiredAccess "read
+// quatre tables de publication est demandée (requiredAccess "full" : lire
+// plusieurs tables exige ce niveau en Grist 1.7.22 ; l ACL reste la frontière
 // table") : aucune écriture, aucun jeton d'accès, aucun sélecteur de
 // rôle. Les ACL du document restent la vraie frontière : cette page
 // n'affiche jamais les colonnes techniques (Cle_habilitation,
@@ -162,16 +163,44 @@ const FIXTURE = {
 // normalise() accepte les deux formes de fetchTable (liste de lignes
 // ou dictionnaire) et les enregistrements à plat ou sous "fields".
 function normalise(rows) {
-  if (rows && !Array.isArray(rows) && typeof rows === "object") rows = Object.values(rows);
-  return (rows || [])
+  // fetchTable renvoie un dictionnaire orienté colonnes {colonne: [valeurs]} :
+  // on le transpose en liste d enregistrements à plat (le format attendu
+  // par le reste de la vue, qui accepte aussi des lignes {id, fields}).
+  if (rows && !Array.isArray(rows) && typeof rows === "object") {
+    const colonnes = Object.keys(rows);
+    const n = (rows.id || []).length;
+    const lignes = [];
+    for (let i = 0; i < n; i++) {
+      const r = {};
+      for (const c of colonnes) r[c] = rows[c][i];
+      lignes.push(r);
+    }
+    rows = lignes;
+  }
+  const plats = (rows || [])
     .map((r) => (r && typeof r === "object" && r.fields) ? r.fields : r)
     .filter((r) => r && typeof r === "object");
+  // Grist livre les dates en secondes écoulées : la vue travaille en ISO.
+  for (const r of plats) {
+    if (typeof r.Date === "number" && r.Date > 0) {
+      r.Date = new Date(r.Date * 1000).toISOString().slice(0, 10);
+    }
+  }
+  return plats;
 }
 
 async function chargeDonnees() {
   if (DEMO) return FIXTURE;
-  const grist = await import("./vendor/grist-plugin-api.js");
-  await grist.ready({ requiredAccess: "read table" });
+  // Le plugin API est un bundle UMD charge en script classique par
+  // index.html (il definit window.grist) : un import ESM n expose rien.
+  const grist = globalThis.grist;
+  if (!grist || typeof grist.ready !== "function") throw new Error("plugin API Grist absent");
+  // Niveau "full" requis : en Grist 1.7.22, le niveau "read table" ne
+  // donne acces qu a la table liee a la section (API View), or cette vue
+  // lit quatre tables Pub_. Le code reste strictement lecteur : aucun
+  // applyUserActions, aucun jeton d acces ; la vraie frontiere est l ACL
+  // du document, qui ne laisse a chaque compte que ses propres lignes.
+  await grist.ready({ requiredAccess: "full" });
   const lit = (table) => grist.docApi.fetchTable(table).then(normalise);
   const [habilitations, evenements, documents, parametres] = await Promise.all([
     lit("Pub_Habilitations"), lit("Pub_Evenements"), lit("Pub_Documents"), lit("Pub_Parametres"),
