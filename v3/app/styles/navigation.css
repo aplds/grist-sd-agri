@@ -41,6 +41,8 @@
   appearance: none;
   cursor: pointer;
 }
+.bandeau-outils select:hover { border-color: var(--ink-muted); }
+.bandeau-outils select:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 2px var(--brand-soft); }
 .bandeau-outils select:focus-visible { outline-offset: 0; }
 
 .bandeau-lien {

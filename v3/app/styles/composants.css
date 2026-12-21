@@ -32,8 +32,8 @@
 .carte-entete { margin-bottom: 16px; box-shadow: var(--ombre-carte-forte); }
 .etat-bleu, .etat-orange, .etat-vert, .etat-neutre { /* no-op : conservées pour les vues */ }
 
-.carte-cliquable { cursor: pointer; transition: border-color 0.15s ease; }
-.carte-cliquable:hover { border-color: var(--border-strong); }
+.carte-cliquable { cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.carte-cliquable:hover { border-color: var(--border-strong); box-shadow: var(--ombre-carte-forte); }
 
 /* ---- Badges (fr-badge : pilule) ---- */
 .badge {
@@ -125,13 +125,24 @@
 .select-petit {
   min-height: 28px;
   margin-left: 6px;
-  padding: 3px 8px;
+  padding: 3px 26px 3px 9px;
   font-family: inherit;
   font-size: var(--t-xs);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-bouton);
   background: var(--bg);
   color: var(--ink);
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23929292' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.select-petit:hover { border-color: var(--ink-muted); }
+.select-petit:focus {
+  outline: none; border-color: var(--focus);
+  box-shadow: 0 0 0 2px var(--brand-soft);
 }
 
 /* Bascule File / Tableau de bord : groupe segmenté sobre. */
@@ -165,25 +176,47 @@
 .tableau td { border-bottom: 1px solid var(--border); padding: 8px 10px; vertical-align: top; }
 .tableau tbody tr:hover td { background: var(--bg-alt); }
 
-/* ---- Champs (fr-field) ---- */
+/* ---- Champs (fr-field) : entrées posées, chevron dessiné, anneau doux ---- */
 .champ { margin-bottom: 14px; }
-.champ label { display: block; font-weight: 600; font-size: var(--t-sm); margin-bottom: 4px; }
+.champ label { display: block; font-weight: 600; font-size: var(--t-sm); margin-bottom: 5px; }
 .champ input, .champ select, .champ textarea {
   width: 100%;
   font-family: inherit;
   font-size: var(--t-md);
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 38px;
+  padding: 7px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-bouton);
   background: var(--bg);
   color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.champ textarea { min-height: 5rem; resize: vertical; }
+.champ input:hover, .champ select:hover, .champ textarea:hover { border-color: var(--ink-muted); }
 .champ input:focus, .champ select:focus, .champ textarea:focus {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+  outline: none;
   border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.champ textarea { min-height: 5rem; resize: vertical; line-height: 1.5; }
+.champ input { font-variant-numeric: tabular-nums; }
+.champ select {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23929292' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  cursor: pointer;
+}
+/* Lien de suivi dans la modale : même langage, monospace pour l'URL. */
+#champ-lien-suivi {
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-bouton);
+  background: var(--bg-alt);
+  color: var(--ink);
 }
 
 /* ---- Modale (fr-modal) ---- */
@@ -246,34 +279,38 @@
 .file-titre { font-weight: 600; font-size: var(--t-md); }
 .file-sous { font-size: var(--t-xs); color: var(--ink-muted); margin-top: 2px; }
 
-/* ---- Chronologie : timeline sobre, dates discrètes ---- */
+/* ---- Chronologie : frise verticale, pastille de date, point haloé ---- */
 .chrono { list-style: none; }
 .chrono li {
   position: relative;
-  padding: 8px 0 8px 22px;
+  padding: 10px 0 10px 26px;
   border-left: 2px solid var(--border);
-  margin-left: 5px;
+  margin-left: 6px;
 }
 .chrono li::before {
   content: "";
   position: absolute;
-  left: -7px;
-  top: 14px;
-  width: 8px;
-  height: 8px;
+  left: -6px;
+  top: 15px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--brand);
   border: 2px solid var(--bg);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 .chrono li:last-child { border-left-color: transparent; }
 .chrono-date {
   display: inline-block;
   font-size: var(--t-xs);
-  color: var(--ink-muted);
-  margin-bottom: 2px;
+  color: var(--ink-2);
+  background: var(--bg-alt);
+  border-radius: 999px;
+  padding: 2px 9px;
+  margin-bottom: 6px;
   font-variant-numeric: tabular-nums;
 }
-.chrono-docs { font-size: var(--t-xs); color: var(--ink-muted); margin-top: 4px; }
+.chrono-docs { font-size: var(--t-xs); color: var(--ink-muted); margin-top: 5px; }
 
 /* ---- Compteurs (tableau de bord) ---- */
 .compteurs { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -342,11 +379,16 @@
 .textes-nav-item:hover { background: var(--bg-contrast); }
 .textes-nav-item.actif { background: var(--brand-soft); color: var(--ink); font-weight: 600; }
 #textes-recherche {
-  font: inherit; font-size: var(--t-sm); padding: 6px 10px; min-width: 16rem;
-  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  font: inherit; font-size: var(--t-sm); padding: 6px 12px; min-width: 16rem;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-bouton);
   background: var(--bg); color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-#textes-recherche:focus { outline: 2px solid var(--focus); outline-offset: -1px; }
+#textes-recherche:hover { border-color: var(--ink-muted); }
+#textes-recherche:focus {
+  outline: none; border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
 .textes-titre { margin: 0 0 0.3rem; }
 .textes-chapeau { font-size: var(--t-sm); color: var(--ink-2); margin: 0.3rem 0 0.8rem; }
 .textes-groupe { font-size: var(--t-md); margin: 1.1rem 0 0.5rem; color: var(--ink-2); }
@@ -404,7 +446,9 @@
 .disc-tete { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
 .disc-texte { margin-top: 0.15rem; white-space: pre-wrap; }
 .disc-composeur { padding: 10px 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: flex-end; }
-.disc-composeur textarea { flex: 1; font: inherit; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); color: var(--ink); resize: vertical; }
+.disc-composeur textarea { flex: 1; font: inherit; padding: 7px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-bouton); background: var(--bg); color: var(--ink); resize: vertical; line-height: 1.5; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.disc-composeur textarea:hover { border-color: var(--ink-muted); }
+.disc-composeur textarea:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--brand-soft); }
 
 /* ---- Barre de filtres (affaires) : chips d'état + recherche ---- */
 .barre-filtres { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
@@ -425,14 +469,20 @@
 [data-theme="sombre"] .chip.actif { color: #14161d; }
 .barre-filtres input[type="search"] {
   min-height: 30px;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-bouton);
   background: var(--bg);
   color: var(--ink);
   font: inherit;
   font-size: var(--t-sm);
   min-width: 16rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.barre-filtres input[type="search"]:hover { border-color: var(--ink-muted); }
+.barre-filtres input[type="search"]:focus {
+  outline: none; border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 
 /* ---- File d'affaires : présentation unique, sections sur la largeur ---- */
@@ -568,7 +618,16 @@
 .dossier-compteurs { margin: 0; font-size: var(--t-xs); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .dossier-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dossier-outils .dossier-recherche { flex: 1; min-width: 130px; }
-.dossier-recherche { min-width: 150px; margin: 0; }
+.dossier-recherche {
+  min-width: 150px; margin: 0;
+  min-height: 30px; padding: 4px 12px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-bouton);
+  background: var(--bg); color: var(--ink);
+  font: inherit; font-size: var(--t-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.dossier-recherche:hover { border-color: var(--ink-muted); }
+.dossier-recherche:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--brand-soft); }
 .dossier-onglets { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--border); }
 .dossier-onglet { background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 14px; font: inherit; font-size: var(--t-sm); font-weight: 400; color: var(--ink-muted); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
 .dossier-onglet.actif { background: none; color: var(--brand); font-weight: 600; border-bottom-color: var(--brand); }
