@@ -7,6 +7,7 @@
 
 import { roleActif, moiId, auteurDefautDemo } from "./roles.js";
 import { isoLocale } from "./ui.js";
+import { journalise, sauveEtat } from "./autonome.js";
 
 // ---- Limite d'upload des pièces jointes ----
 // Le serveur Grist applique GRIST_MAX_UPLOAD_ATTACHMENT_MB (réponse 413 si
@@ -221,8 +222,11 @@ export class ApiGrist {
 }
 
 export class ApiDemo {
-  constructor(donnees) {
+  constructor(donnees, opts = {}) {
     this.donnees = donnees;
+    // Mode autonome : la démo persistante (?demo=1&autonome=1). Chaque
+    // écriture part dans le stockage du navigateur et se journalise.
+    this._autonome = !!(opts && opts.autonome);
     this.pret = true;
     this._seq = {};
     this._fichiers = new Map(); // id simulé -> { nom, blob }
@@ -249,6 +253,15 @@ export class ApiDemo {
 
   async list(table) {
     return JSON.parse(JSON.stringify(this._table(table)));
+  }
+
+  // Mode autonome : chaque écriture part dans le stockage du navigateur
+  // et laisse sa trace au journal des opérations. En démo simple, rien
+  // ne se passe : la page reste éphémère.
+  _noteAutonome(action, table, detail) {
+    if (!this._autonome) return;
+    journalise({ action, table, detail });
+    sauveEtat(this.donnees);
   }
 
   // Démo : la colonne Affaires des séances est dérivée des actes (colonne
@@ -373,6 +386,7 @@ export class ApiDemo {
     }
     t.push({ id, fields: { ...fields } });
     if (table === "Actes") this._resyncAffairesSeances();
+    this._noteAutonome("création", table, "ligne " + id);
     return id;
   }
 
@@ -409,6 +423,7 @@ export class ApiDemo {
       }
     }
     if (table === "Actes") this._resyncAffairesSeances();
+    this._noteAutonome("modification", table, "ligne " + id + " (" + Object.keys(fields).join(", ") + ")");
   }
 
   async supprime(table, id) {
@@ -416,6 +431,7 @@ export class ApiDemo {
     const i = t.findIndex((x) => x.id === id);
     if (i >= 0) t.splice(i, 1);
     if (table === "Actes") this._resyncAffairesSeances();
+    this._noteAutonome("suppression", table, "ligne " + id);
     return true;
   }
 
