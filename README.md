@@ -25,7 +25,8 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   saisi à la main, il découle des actes.
 - **Nouvelle affaire** : une vue entière enregistre l'affaire (numéro
   automatique, personne poursuivie existante ou nouvelle avec son INE et sa
-  date de naissance), crée l'acte de saisine et, si un fichier est fourni,
+  date de naissance, victime éventuelle choisie dans l'annuaire et rattachée
+  d'office), crée l'acte de saisine et, si un fichier est fourni,
   le range dans le dossier Saisine ; la fiche s'ouvre aussitôt.
 - **Fiche d'affaire** : chronologie des actes, décisions, et le dossier de
   l'affaire : pièces et documents générés réunis dans une seule arborescence
@@ -120,8 +121,10 @@ widget principal : elle peut évoluer sans risque pour lui.
    et documents communicables sont copiés vers les tables de publication
    (`Pub_`), en valeurs figées. Le mis en cause, connu du dossier dès
    la saisine (colonne « Personne poursuivie »), figure d'office dans la
-   carte : il n'y a qu'à générer le lien ; la victime éventuelle y est
-   ajoutée en un geste.
+   carte : il n'y a qu'à générer le lien ; la victime, si elle a été
+   désignée à l'enregistrement de l'affaire, y figure elle aussi d'office ;
+   toute autre personne (victime tardive, conseil, témoin) s'y ajoute en
+   un geste.
 5. La personne concernée ouvre ce lien sans compte : le paramètre d'URL
    `jeton_` (suffixe souligné, mécanique LinkKey de Grist) ne laisse lire
    que ses lignes actives, en lecture seule (Synthèse, Chronologie,

@@ -23,6 +23,13 @@ export function renderNouvelleAffaire(cont, ctx) {
     h("option", { value: "__nouvelle" }, "Nouvelle personne"),
     ...store.table("Personnes").map((p) =>
       h("option", { value: String(p.id) }, (p.fields.Prenom || "") + " " + (p.fields.NOM || ""))));
+  // Victime éventuelle, choisie dans l'annuaire des personnes : rattachée
+  // d'office à l'affaire (qualité Victime), elle figurera dans la carte
+  // Suivi en ligne sans geste supplémentaire.
+  const selVictime = h("select", { id: "na-victime" },
+    h("option", { value: "" }, "— aucune —"),
+    ...store.table("Personnes").map((p) =>
+      h("option", { value: String(p.id) }, (p.fields.Prenom || "") + " " + (p.fields.NOM || ""))));
   const selCivilite = h("select", { id: "na-civilite" },
     h("option", { value: "M." }, "M."), h("option", { value: "Mme" }, "Mme"));
   const inpPrenom = h("input", { type: "text", id: "na-prenom", autocomplete: "off" });
@@ -116,6 +123,15 @@ export function renderNouvelleAffaire(cont, ctx) {
         Objet: "Saisine du président de section",
         Documents_attendus: "Lettre de saisine",
       });
+      // La victime désignée à la saisine est rattachée d'office (qualité
+      // Victime). Donnée aberrante : la victime serait la personne poursuivie
+      // — on ignore alors le rattachement, le mis en cause figure déjà.
+      const victimeId = selVictime.value ? Number(selVictime.value) : null;
+      if (victimeId && victimeId !== poursuiviId) {
+        await ctx.api.create("Affaire_Personnes", {
+          Affaire: id, Personne: victimeId, Qualite: "Victime",
+        });
+      }
       const f = inpFichier.files && inpFichier.files[0];
       if (f) {
         zoneEtat.textContent = "Dépôt du fichier de saisine en cours…";
@@ -152,6 +168,9 @@ export function renderNouvelleAffaire(cont, ctx) {
       champLibelle("Section compétente", selSection),
       champLibelle("Personne poursuivie", selPoursuivi),
       zonePersonne,
+      champLibelle("Victime (facultatif)", selVictime),
+      h("p", { class: "muted petit", style: "margin:0" },
+        "Si elle est connue à la saisine, la victime figure d'office dans la carte « Suivi en ligne » de l'affaire."),
       champLibelle("Auteur des poursuites", selAuteur),
       champLibelle("Procédure", selProcedure),
       champLibelle("Catégorie de faits", selMotif),
