@@ -1018,7 +1018,8 @@ function genereJeton() {
 // Le lien personnel : origine du document (le référent de la page Grist
 // hôte, déjà résolue par l'API au démarrage) + page publique dont le numéro
 // vit dans Pub_Parametres (clé « page_suivi ») + jeton en paramètre LinkKey
-// (suffixe souligné : jeton_). Null si le numéro de page n'est pas réglé.
+// (suffixe souligné : jeton_) + embed=true (interface Grist allégée, sans
+// barre ni panneau latéral). Null si le numéro de page n'est pas réglé.
 function lienSuivi(ctx, jeton) {
   const p = ctx.store.table("Pub_Parametres").find((r) => r.fields.Cle === "page_suivi");
   const numPage = p && p.fields.Valeur ? String(p.fields.Valeur).replace(new RegExp("[^0-9]", "g"), "") : "";
@@ -1028,7 +1029,7 @@ function lienSuivi(ctx, jeton) {
     const parties = u.pathname.replace(new RegExp("/+$"), "").split("/");
     const docId = parties.pop();
     const org = parties.length > 2 && parties[1] === "o" ? parties[2] : "docs";
-    return u.origin + "/o/" + org + "/doc/" + docId + "/p/" + numPage + "?jeton_=" + encodeURIComponent(jeton);
+    return u.origin + "/o/" + org + "/doc/" + docId + "/p/" + numPage + "?jeton_=" + encodeURIComponent(jeton) + "&embed=true";
   } catch (e) { return null; }
 }
 
