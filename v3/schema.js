@@ -183,8 +183,20 @@ export const CATEGORIES_CATALOGUE = [
 
 const choice = (choices) => JSON.stringify({ choices });
 
+// Types de colonnes réellement acceptés par l'API Grist. Le modèle décrit
+// les colonnes au plus près de l'usage à l'écran : « LongText » pour un
+// texte long, « Link » pour une adresse web. Ces deux-là n'existent pas
+// dans Grist (constat v1, grist-backend.js) et feraient échouer tout le
+// lot d'actions ; un texte Grist n'ayant pas de longueur maximale, le
+// remapping ne perd rien.
+const GRIST_TYPES = { LongText: "Text", Link: "Text" };
+
 // Colonne simple (saisie).
-const col = (id, label, fields) => ({ id, label, fields });
+const col = (id, label, fields) => {
+  const f = { ...fields };
+  if (f.type && GRIST_TYPES[f.type]) f.type = GRIST_TYPES[f.type];
+  return { id, label, fields: f };
+};
 // Colonne formule. Les formules sont écrites indentées dans les template
 // literals : on retire l'indentation commune, sinon le sandbox Python jette
 // une IndentationError (constat P1, 16/12/2026).
@@ -920,7 +932,26 @@ export const TABLES = [
     ],
   },
 
-  // 24-27. Tables Pub_ : la zone de publication. Aucune formule, aucune
+  // 24. Parametres : réglages internes du document, en clé/valeur. Les
+  // durées de mandat y vivent (R. 812-24-20 : la fin d'un mandat suit la
+  // catégorie du membre, chaque établissement règle ses durées) ; le
+  // widget les lit pour précalculer la fin de mandat. La ligne
+  // « qui_suis_je » sert de miroir d'identité : le widget y pose un ping
+  // (horodatage), ce qui recalcule la formule USER() de la colonne
+  // Utilisateur dans le contexte du compte qui écrit — c'est ainsi que
+  // le widget connaît l'adresse du compte Grist courant, que le plugin
+  // API n'expose pas.
+  {
+    id: "Parametres",
+    columns: [
+      col("Cle", "Clé", { type: "Text" }),
+      col("Valeur", "Valeur", { type: "Text" }),
+      col("Ping", "Ping (interne)", { type: "Text" }),
+      fml("Utilisateur", "Utilisateur (USER())", "Text", "return USER()"),
+    ],
+  },
+
+  // 25-28. Tables Pub_ : la zone de publication. Aucune formule, aucune
   // référence : des valeurs scalaires copiées par le widget au moment de la
   // validation, jamais reliées aux tables privées. Les ACL sont la vraie
   // frontière (le widget n'est jamais une frontière de sécurité), en

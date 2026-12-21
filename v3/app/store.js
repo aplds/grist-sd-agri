@@ -9,7 +9,7 @@ const TABLES = [
   "Affaires", "Actes", "Pieces", "Seances", "Participations",
   "Decisions", "Recours", "Documents", "Catalogues", "Etapes", "Documents_actes",
   "Trames", "Formats", "Destinataires", "Messages", "GristHidden_IA",
-  "Affaire_Personnes", "Suivi_Acces", "Suivi_Journal",
+  "Affaire_Personnes", "Suivi_Acces", "Suivi_Journal", "Parametres",
   "Pub_Habilitations", "Pub_Evenements", "Pub_Documents", "Pub_Parametres",
 ];
 
@@ -68,6 +68,13 @@ export class Store {
   champ(t, id, col) { const r = this.parId(t, id); return r ? r.fields[col] : null; }
 
   etablissement() { return this.table("Etablissement")[0] || null; }
+  // Réglage interne du document (table Parametres, clé/valeur) : la
+  // valeur brute, ou le défaut si la clé n'existe pas (ou est vide).
+  parametre(cle, defaut = null) {
+    const ligne = this.table("Parametres").find((p) => p.fields.Cle === cle);
+    const v = ligne && ligne.fields.Valeur;
+    return v !== undefined && v !== null && v !== "" ? v : defaut;
+  }
   sections() { return this.table("Sections"); }
   membres(sectionId) {
     return this.table("Membres").filter((m) => m.fields.Section === sectionId);
