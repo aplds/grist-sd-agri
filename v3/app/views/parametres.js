@@ -1039,6 +1039,9 @@ function ouvreModaleConfigIA(ctx) {
     inActif.checked = !!c.actif;
     const corps = h("div", {},
       champLibelle("URL de base de l'API (compatible OpenAI)", inUrl),
+      h("p", { class: "muted petit" },
+        "L'appel part du navigateur : l'API doit autoriser le CORS. Albert le refuse ; " +
+        "api.mistral.ai (https://api.mistral.ai/v1) l'accepte."),
       champLibelle("Modèle", inModele),
       champLibelle("Clé API (Bearer)", inCle),
       champLibelle("Instructions système (facultatif)", inInstr),

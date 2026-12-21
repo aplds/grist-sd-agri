@@ -90,10 +90,12 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   réécrites.
 - **Assistant IA (optionnel)** : une question sur l'affaire, une réponse
   du modèle pour aider à préparer les actes. Branché sur toute API
-  compatible OpenAI (Albert par défaut) ; la configuration et la clé sont
+  compatible OpenAI ; la configuration et la clé sont
   enregistrées dans le document et servent tous ses utilisateurs, et le
   contexte de l'affaire est envoyé à l'API configurée. L'assistant vit
-  dans l'onglet **Paramètres**, réservé aux propriétaires du document ;
+  dans l'onglet **Paramètres**, réservé aux propriétaires du document.
+  L'appel part du navigateur : l'API doit autoriser le CORS (Albert le
+  refuse ; api.mistral.ai ou OpenAI l'acceptent) ;
   une fois activé, il apparaît aussi comme carte conversationnelle sur la
   fiche de l'affaire ouverte (secrétariat et présidence), l'historique de
   la conversation vivant le temps de la fiche.

@@ -93,9 +93,11 @@ export const ENTETES_DOCUMENT = ["Logo et nom de létablissement", "Logo seul", 
 export const TYPES_SEANCE = [
   "Installation (section)",
   "Examen (usagers)",
+  "Entretien disciplinaire (R. 811-40)",
   "Audience (enseignants-chercheurs)",
-  "Délibéré",
+  "Instruction (rapporteurs)",
   "Commission d'instruction",
+  "Délibéré",
 ];
 export const ROLES_PARTICIPATION = [
   "Président",
