@@ -265,6 +265,62 @@ export class ApiDemo {
     }
   }
 
+  // Démo : portage JS de la formule Grist de Actes.Echeance (schema.js).
+  // Les délais vivent dans Catalogues (catégorie Paramètre) ; à défaut,
+  // les délais légaux font foi. En production, la colonne à formule
+  // recalcule à chaque écriture — ici, le calcul suit create/update.
+  _echeanceActe(champs) {
+    const JOURS = {
+      "Convocation": ["delai_convocation_jours", 15],
+      "Consultation du dossier": ["delai_consultation_dossier_jours", null],
+      "Entretien simplifié": ["delai_entretien_r811_40_jours", 8],
+      "Réponse à la proposition": ["delai_reponse_proposition_jours", null],
+      "Récusation": ["delai_recusation_jours", null],
+      "Clôture": ["delai_cloture_instruction_jours", null],
+    };
+    const MOIS = {
+      "Renvoi de section": ["delai_decision_renvoi_mois", null],
+      "Supplément d'instruction": ["delai_supplement_mois", 2],
+      "Notification": ["delai_recours_mois", 2],
+    };
+    const param = (cle, defaut) => {
+      const ligne = this._table("Catalogues").find((r) =>
+        r.fields.Categorie === "Paramètre" && r.fields.Cle === cle);
+      const v = Number(ligne && ligne.fields.Valeur);
+      return Number.isFinite(v) && v > 0 ? v : defaut;
+    };
+    const plusMois = (iso, n) => {
+      const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      const mo = +m[2] + Math.trunc(n) - 1;
+      const y = +m[1] + Math.floor(mo / 12);
+      const mm = ((mo % 12) + 12) % 12 + 1;
+      const fin = new Date(Date.UTC(y, mm, 0)).getUTCDate();
+      return y + "-" + String(mm).padStart(2, "0") + "-" + String(Math.min(+m[3], fin)).padStart(2, "0");
+    };
+    const decaleJours = (iso, n) => {
+      const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + n * 86400000).toISOString().slice(0, 10);
+    };
+    if (!champs.Date) return null;
+    const affaire = champs.Affaire ? this._table("Affaires").find((a) => a.id === champs.Affaire) : null;
+    const voie = affaire ? String(affaire.fields.Voie_procedure || "") : "";
+    let cle = null, defaut = null, unite = null;
+    if (champs.Type === "Désignation du rapporteur" && voie.startsWith("Usagers")) {
+      cle = "delai_rapport_usagers_mois"; defaut = 2; unite = "mois";
+    } else if (champs.Type === "Commission d'instruction") {
+      cle = "delai_rapport_ec_mois"; defaut = 4; unite = "mois";
+    } else if (JOURS[champs.Type]) {
+      [cle, defaut] = JOURS[champs.Type]; unite = "jours";
+    } else if (MOIS[champs.Type]) {
+      [cle, defaut] = MOIS[champs.Type]; unite = "mois";
+    } else return null;
+    const v = param(cle, defaut);
+    if (v === null || v === undefined) return null;
+    return unite === "jours" ? decaleJours(champs.Date, v) : plusMois(champs.Date, v);
+  }
+
   async create(table, fields) {
     const t = this._table(table);
     const max = t.reduce((m, r) => Math.max(m, r.id), 0);
@@ -279,6 +335,9 @@ export class ApiDemo {
       fields = { ...fields };
       if (!fields.Auteur) fields.Auteur = this.auteurMessage();
       if (typeof fields.Date === "string") fields.Date = isoLocale(new Date(fields.Date));
+    }
+    if (table === "Actes" && !fields.Echeance) {
+      fields = { ...fields, Echeance: this._echeanceActe(fields) || null };
     }
     t.push({ id, fields: { ...fields } });
     if (table === "Actes") this._resyncAffairesSeances();
@@ -298,7 +357,15 @@ export class ApiDemo {
 
   async update(table, id, fields) {
     const r = this._table(table).find((x) => x.id === id);
-    if (r) Object.assign(r.fields, fields);
+    if (r) {
+      Object.assign(r.fields, fields);
+      // Démo : l'échéance dérivée suit la date, le type ou l'affaire,
+      // comme la formule Grist (sauf échéance fournie à la main).
+      if (table === "Actes" && !("Echeance" in fields) &&
+          ("Date" in fields || "Type" in fields || "Affaire" in fields)) {
+        r.fields.Echeance = this._echeanceActe(r.fields) || null;
+      }
+    }
     if (table === "Actes") this._resyncAffairesSeances();
   }
 
