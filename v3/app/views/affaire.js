@@ -6,7 +6,8 @@ import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal,
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
 import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, estSusceptibleDeRecours } from "../../schema.js";
-import { rendDocument, telecharge } from "../generation.js";
+import { rendDocument, telecharge, nomComplet } from "../generation.js";
+import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
 import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 import { construitZip } from "../zip.js";
@@ -65,6 +66,12 @@ export function renderAffaire(cont, ctx) {
   // jamais par une édition directe.
   if (role.ecriture) colonneGauche.append(carteSuivi(affaire, ctx));
 
+  // Contacts : qui joindre sur cette affaire, et d'un clic. Les liens
+  // mailto ouvrent le logiciel de messagerie, le dossier rappelé en
+  // objet — comme la v1 le faisait depuis sa synthèse.
+  const carteContactsAffaire = carteContacts(affaire, ctx);
+  if (carteContactsAffaire) colonneGauche.append(carteContactsAffaire);
+
   // Dossier de l'affaire : explorateur unique (pièces, documents générés),
   // recherche, dossiers repliables et export .zip (sauvegarde hors Grist).
   if (role.documents) {
@@ -99,6 +106,66 @@ function partieTextes(f) {
   if (v.startsWith("Usagers")) return "usagers";
   if (v.startsWith("Enseignants")) return "ec";
   return "";
+}
+
+// Contacts de l'affaire : présidence effective de la section (le
+// vice-président quand le président est empêché), commission de
+// l'affaire (ses participations), rapporteurs, secrétariat, et les
+// personnes liées qui ont une adresse. Les boutons ne paraissent que
+// si l'adresse existe ; les gens sans adresse sont nommés, c'est leur
+// fiche qu'il faut compléter.
+function carteContacts(affaire, ctx) {
+  const { store } = ctx;
+  const f = affaire.fields;
+  const section = store.parId("Sections", f.Section);
+  if (!section) return null;
+  const sujet = "Dossier " + (f.Numero || "sans numéro") + " — " + store.nomPersonne(f.Poursuivi);
+  const signataire = presidentEffectif(store, section);
+  const participations = store.table("Participations").filter((p) => p.fields.Affaire === affaire.id);
+  const gensDe = (p) => {
+    const m = store.parId("Membres", p.fields.Membre);
+    return m ? { nom: nomComplet(m.fields), email: m.fields.Email, role: p.fields.Role || "" } : null;
+  };
+  const commission = participations.map(gensDe).filter(Boolean);
+  const rapporteurs = commission.filter((g) => g.role === "Rapporteur" || g.role === "Rapporteur adjoint");
+  const boutons = [
+    signataire.membre
+      ? boutonEcrire("Écrire au " + signataire.role.toLowerCase() + " de la section",
+          [{ nom: nomComplet(signataire.membre.fields), email: signataire.membre.fields.Email }], sujet)
+      : null,
+    boutonEcrire("Écrire à la commission", commission, sujet),
+    boutonEcrire("Écrire aux rapporteurs", rapporteurs, sujet),
+    boutonEcrire("Écrire au secrétariat",
+      section.fields.Email ? [{ nom: "Secrétariat de la section", email: section.fields.Email }] : [], sujet),
+  ].filter(Boolean);
+  // Personnes liées à l'affaire : chacune s'écrit depuis son nom.
+  const rattachees = store.table("Affaire_Personnes").filter((l) => l.fields.Affaire === affaire.id);
+  const gensPers = rattachees
+    .map((l) => {
+      const p = store.personne(l.fields.Personne);
+      return p
+        ? { nom: nomComplet(p.fields) + (l.fields.Qualite ? " (" + l.fields.Qualite.toLowerCase() + ")" : ""), email: p.fields.Email }
+        : null;
+    })
+    .filter(Boolean);
+  const sansAdresse = gensPers.filter((g) => !String(g.email || "").trim()).map((g) => g.nom);
+  const liens = gensPers.filter((g) => String(g.email || "").trim())
+    .map((g) => h("a", { href: mailtoDe([g.email], sujet) }, g.nom));
+  return h("section", { class: "carte", id: "carte-contacts" },
+    h("h3", { class: "titre-bloc" }, "Contacts"),
+    boutons.length
+      ? h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem" }, ...boutons)
+      : h("p", { class: "muted petit" },
+          "Aucune adresse à joindre : le courriel se renseigne dans les fiches (membres, personnes, section)."),
+    liens.length
+      ? h("p", { class: "muted petit" },
+          ...liens.flatMap((l, i) => (i ? [", ", l] : [l])), " — personnes de l'affaire.")
+      : null,
+    sansAdresse.length
+      ? h("p", { class: "muted petit" }, "Adresses manquantes : " + sansAdresse.join(", ") + ".")
+      : null,
+    h("p", { class: "muted petit" },
+      "Ces liens ouvrent votre logiciel de messagerie, le dossier déjà rappelé en objet."));
 }
 
 function entete(affaire, ctx) {

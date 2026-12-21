@@ -280,6 +280,11 @@ export const TABLES = [
       col("Adresse_secreteriat", "Adresse du secrétariat", { type: "Text" }),
       col("Logo", "Logo (chemin ou URL)", { type: "Text" }),
       col("Active", "Active", { type: "Bool" }),
+      // Président empêché : le vice-président signe toutes les pièces de
+      // la section (remplacement durable). L'absence brève, le temps
+      // d'un document, se règle document par document (colonne VP de
+      // Documents, case dans l'espace de rédaction).
+      col("VP", "Président empêché (le vice-président signe)", { type: "Bool" }),
     ],
   },
 
@@ -757,6 +762,9 @@ export const TABLES = [
       ref("Destinataire_inst", "Destinataire (institutionnel)", "Destinataires", "Nom_complet"),
       col("Contenu", "Contenu figé", { type: "Text" }),
       col("Fichier", "Version signée", { type: "Attachments" }),
+      // Absence brève du président : ce document seul est signé par le
+      // vice-président (voir contacts.js, presidentEffectif).
+      col("VP", "Signé par le vice-président", { type: "Bool" }),
     ],
   },
 

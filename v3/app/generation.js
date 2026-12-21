@@ -278,7 +278,16 @@ function genreFeminin(p) {
 }
 
 function auteurDocument(store, section, trame, ctx) {
-  const president = store.parId("Membres", section.fields.President);
+  // Signataire effectif : le président, ou son vice-président quand il
+  // est empêché — durablement (colonne VP de la section) ou pour ce
+  // document seul (case de l'espace de rédaction, ctx.vp).
+  const vice = store.parId("Membres", section.fields.Vice_president);
+  const empeche = !!section.fields.VP || !!(ctx && ctx.vp);
+  const presidentBrut = store.parId("Membres", section.fields.President);
+  const president = empeche && vice ? vice : presidentBrut;
+  const formulePresidence = (suffixe) => (empeche && vice
+    ? (genreFeminin(vice) ? "La vice-présidente " : "Le vice-président ") + suffixe
+    : "Le président " + suffixe);
   const secretaire = secreteDeSection(store, section);
   const etab = (store.etablissement() || { fields: {} }).fields;
   const a = trame.fields.Auteur || "";
@@ -293,9 +302,9 @@ function auteurDocument(store, section, trame, ctx) {
     return { nom: etab.Dirigeant || "", formule: etab.Qualite_dirigeant || "Le dirigeant" };
   }
   if (a === "Président de la commission de discipline" || a === "Formation de jugement") {
-    return { nom: president ? nomComplet(president.fields) : "", formule: "Le président de la formation de jugement" };
+    return { nom: president ? nomComplet(president.fields) : "", formule: formulePresidence("de la formation de jugement") };
   }
-  return { nom: president ? nomComplet(president.fields) : "", formule: "Le président de la section disciplinaire" };
+  return { nom: president ? nomComplet(president.fields) : "", formule: formulePresidence("de la section disciplinaire") };
 }
 
 function destinataireDocument(store, section, affaire, trame, etab) {
@@ -329,7 +338,7 @@ export const CHAMPS_LIBRES = {
   Date_butoir_instruction: { label: "Date butoir d'instruction", type: "date" },
 };
 
-export function contexte(store, affaireId, trameId, libres = {}) {
+export function contexte(store, affaireId, trameId, libres = {}, opts = {}) {
   const affaire = store.affaire(affaireId);
   const trame = store.parId("Trames", trameId);
   if (!affaire || !trame) return null;
@@ -362,7 +371,7 @@ export function contexte(store, affaireId, trameId, libres = {}) {
   const acteSaisine = store.actes(affaireId).filter((a) => a.fields.Type === "Saisine").pop();
   const secretaire = secreteDeSection(store, section);
 
-  const auteur = auteurDocument(store, section, trame, { rapporteur });
+  const auteur = auteurDocument(store, section, trame, { rapporteur, vp: !!opts.vp });
   const destinataire = destinataireDocument(store, section, affaire, trame, etab);
   const feminin = genreFeminin(poursuivi);
   const agri = /agri/i.test(String(etab.Tutelle || ""));
@@ -460,8 +469,8 @@ export const CSS_DOCUMENT = [
 
 // corpsSurcharge : corps du document retouché à la main dans l'éditeur avant
 // figage du brouillon ; il remplace alors le rendu de la trame.
-export function rendDocument(store, affaireId, trameId, libres = {}, corpsSurcharge = null) {
-  const ctx = contexte(store, affaireId, trameId, libres);
+export function rendDocument(store, affaireId, trameId, libres = {}, corpsSurcharge = null, opts = {}) {
+  const ctx = contexte(store, affaireId, trameId, libres, opts);
   if (!ctx) return null;
   const format = store.parId("Formats", ctx.trame.fields.Format);
   const feuille = (format && format.fields.Feuille_de_style && format.fields.Feuille_de_style.includes("{{Corps}}"))

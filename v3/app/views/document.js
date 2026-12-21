@@ -19,7 +19,7 @@
 import { h, modal, alerte, annonce, champLibelle, fmtDate, aujourdhui, echap } from "../ui.js";
 import { roleActif } from "../roles.js";
 import { icone } from "../icons.js";
-import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge, habille, corpsDe, paletteVariables } from "../generation.js";
+import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge, habille, corpsDe, paletteVariables, nomComplet } from "../generation.js";
 import { BLOC_MARIANNE } from "../marianne.js";
 import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 
@@ -107,6 +107,21 @@ export function renderDocument(cont, ctx) {
     h("option", { value: "" }, "— aucun —"),
     ...actes.map((a) => h("option", { value: String(a.id) },
       (a.fields.Type || "Acte") + (a.fields.Date ? " du " + fmtDate(a.fields.Date) : ""))));
+  // Absence brève du président : ce document seul sera signé par le
+  // vice-président (l'empêchement durable de la section se règle dans
+  // Paramètres, colonne VP de la section ; les deux se cumulent).
+  // La case ne paraît que si la section a un vice-président désigné.
+  const sectionDoc = store.parId("Sections", f.Section);
+  const viceDoc = sectionDoc ? store.parId("Membres", sectionDoc.fields.Vice_president) : null;
+  const caseVP = h("input", { type: "checkbox" });
+  caseVP.checked = !!(docExistant && docExistant.fields.VP) || !!(sectionDoc && sectionDoc.fields.VP);
+  caseVP.addEventListener("change", () => rendPage());
+  const blocVP = viceDoc
+    ? h("p", { class: "muted petit", style: "margin:0.6rem 0 0" },
+        h("label", { style: "display:flex;gap:0.4rem;align-items:flex-start" }, caseVP,
+          h("span", {}, "Le président est empêché : ", h("strong", {}, "ce document"),
+            " sera signé par le vice-président (" + nomComplet(viceDoc.fields) + ").")))
+    : null;
   const zoneLibres = h("div", { class: "doc-libres" });
   const noteRetouche = h("p", { class: "muted petit", style: "display:none;margin:0" },
     "Le texte a été retouché à la main : les réglages ne rechargent plus la page. " +
@@ -156,7 +171,7 @@ export function renderDocument(cont, ctx) {
   };
 
   const rendPage = () => {
-    const r = rendDocument(store, affaire.id, Number(sel.value), libres);
+    const r = rendDocument(store, affaire.id, Number(sel.value), libres, null, { vp: caseVP.checked });
     if (r) appliquePage(corpsDe(r.html));
   };
 
@@ -277,6 +292,7 @@ export function renderDocument(cont, ctx) {
           Affaire: affaire.id, Trame: trameId(),
           Acte: selActe.value ? Number(selActe.value) : null,
           Statut: "Brouillon", Date: aujourdhui(), Contenu: contenu,
+          VP: !!caseVP.checked,
         });
         await store.charge();
         annonce("Brouillon enregistré dans l'affaire.");
@@ -350,7 +366,7 @@ export function renderDocument(cont, ctx) {
                 "Document " + (docExistant.fields.Statut ? docExistant.fields.Statut.toLowerCase() : "enregistré") +
                 (docExistant.fields.Date ? " le " + fmtDate(docExistant.fields.Date) : "") +
                 " — modifiez le texte directement dans la page.")
-            : h("div", {}, champLibelle("Trame", sel), zoneLibres, champLibelle("Acte appelant (facultatif)", selActe)),
+            : h("div", {}, champLibelle("Trame", sel), zoneLibres, champLibelle("Acte appelant (facultatif)", selActe), blocVP),
           noteRetouche),
         h("div", { class: "carte" },
           h("h2", { class: "titre-bloc" }, "Données de l'affaire"),
