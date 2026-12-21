@@ -901,6 +901,7 @@ export const TABLES = [
       col("Modele", "Modèle", { type: "Text" }),
       col("Cle", "Clé API", { type: "Text" }),
       col("Instructions", "Instructions système", { type: "Text" }),
+      col("Proxy", "Proxy CORS (optionnel)", { type: "Text" }),
       col("Actif", "Assistant activé", { type: "Bool" }),
     ],
   },
