@@ -98,7 +98,7 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
    L'opération est sans risque et peut être relancée : elle ne recrée jamais
    ce qui existe déjà.
 
-### Vue publique (espace du mis en cause)
+### Vue publique (espace des personnes concernées)
 
 La vue publique est une page autonome (`public/`), sans dépendance au
 widget principal : elle peut évoluer sans risque pour lui.
@@ -110,21 +110,28 @@ widget principal : elle peut évoluer sans risque pour lui.
    lit quatre tables de publication alors que « Lecture de table » ne donne,
    en Grist 1.7.22, accès qu'à la seule table liée au widget. Le code reste
    strictement lecteur : ni écriture, ni jeton, ni sélection de rôle ; la vraie
-   frontière est l'ACL du document, qui ne laisse à chaque compte que ses
-   propres lignes.
-3. Depuis la fiche d'une affaire (carte « Espace du mis en cause »), le
-   secrétariat active le suivi d'un mis en cause avec le courriel de son
-   compte Grist : les événements et documents communicables sont copiés
-   vers les tables de publication (`Pub_`), en valeurs figées.
-4. Le mis en cause ouvre ensuite la page avec son compte : il ne voit que
-   ses lignes actives, en lecture seule (Synthèse, Chronologie, Documents,
-   Séance, Mes informations). La révocation retire l'accès et les lignes
-   publiques.
+   frontière est l'ACL du document.
+3. Activer le partage public du document en lecture (« toute personne ayant
+   le lien ») : les personnes concernées n'ont pas de compte Grist.
+4. Depuis la fiche d'une affaire (carte « Suivi en ligne »), le secrétariat
+   active le suivi d'un mis en cause ou d'une victime : un lien personnel
+   porteur d'un jeton opaque (144 bits, régénéré à chaque activation) est
+   généré et affiché pour être transmis par un canal sûr, et les événements
+   et documents communicables sont copiés vers les tables de publication
+   (`Pub_`), en valeurs figées.
+5. La personne concernée ouvre ce lien sans compte : le paramètre d'URL
+   `jeton_` (suffixe souligné, mécanique LinkKey de Grist) ne laisse lire
+   que ses lignes actives, en lecture seule (Synthèse, Chronologie,
+   Documents, Séance, Mes informations). La révocation retire l'accès et
+   les lignes publiques, et rend le lien inerte.
 
-La sécurité repose sur les règles d'accès du document (ACL), jamais sur la
-page elle-même : les colonnes techniques ne sont pas affichées et les
-tables `Pub_` ne portent aucune formule ni référence vers les tables
-privées. Une démonstration fictive est disponible avec `?demo=1`.
+La sécurité repose sur des ACL en liste blanche, jamais sur la page
+elle-même : tout est interdit par défaut aux non-propriétaires et
+non-éditeurs, puis ouvert explicitement, table par table, par la formule
+`user.LinkKey.jeton == rec.Jeton and rec.Actif` ; les colonnes techniques
+(jeton, qualité, courriel de contact) sont interdites et les tables `Pub_`
+ne portent aucune formule ni référence vers les tables privées. Une
+démonstration fictive est disponible avec `?demo=1`.
 
 ## Utilisation
 
