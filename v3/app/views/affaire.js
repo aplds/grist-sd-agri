@@ -3,7 +3,7 @@
 // l'état ; le président ne voit que les documents finalisés).
 
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
-import { roleActif, moiId } from "../roles.js";
+import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
 import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE } from "../../schema.js";
 import { rendDocument, telecharge } from "../generation.js";
@@ -252,10 +252,11 @@ function contenuDiscussion(affaire, ctx) {
   const role = roleActif();
   const messages = ctx.store.messages(affaire.id);
 
-  // « Moi » : le profil déclaré dans Paramètres, sinon le rôle actif
-  // (c'est lui qui signe en démo) — les bulles s'en distinguent.
+  // « Moi » : le profil déclaré dans Paramètres, sinon la personne
+  // titulaire du rôle (c'est elle qui signe en démo) — les bulles
+  // s'en distinguent.
   const moi = ctx.store.parId("Membres", moiId());
-  const nomMoi = moi ? nomMembre(moi) : role.libelle;
+  const nomMoi = moi ? nomMembre(moi) : auteurDefautDemo();
 
   const fil = h("div", { class: "disc-fil", role: "log", "aria-label": "Messages du dossier" });
   if (!messages.length) {
