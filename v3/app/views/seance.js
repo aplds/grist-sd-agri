@@ -1,12 +1,14 @@
 // Écran séances v3 : la liste des séances, et pour chacune la
 // préparation — compositions affaire par affaire, quorum par commission,
-// convocations — puis la tenue (participations, présence).
+// convocations — puis la tenue (participations, présence). Les
+// participations s'ajoutent, se corrigent et se suppriment ici : jamais
+// besoin d'éditer le document Grist à la main.
 
 import { h, fmtDate, modal, champLibelle, annonce } from "../ui.js";
 import { roleActif, moiId, vueSeances, setVueSeances, vueAgendaMode, setVueAgendaMode } from "../roles.js";
 import { construitIcs } from "../ics.js";
 import { icone } from "../icons.js";
-import { ROLES_PARTICIPATION } from "../../schema.js";
+import { ROLES_PARTICIPATION, ETATS_RECUSATION } from "../../schema.js";
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin",
   "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -382,7 +384,9 @@ export function renderSeance(cont, ctx) {
 function blocCommission(store, seance, affaireId, ctx) {
   const affaire = store.affaire(affaireId);
   const f = affaire ? affaire.fields : {};
-  const parts = store.participations(seance.id, affaireId);
+  // Une participation vit sous un membre : les coquilles vidées par une
+  // suppression sans DELETE serveur ne remontent pas dans la composition.
+  const parts = store.participations(seance.id, affaireId).filter((p) => p.fields.Membre);
   const acte = store.acteSeance(affaireId, seance.id);
 
   const carte = h("section", { class: "carte", style: "margin-bottom:1rem" });
@@ -396,13 +400,41 @@ function blocCommission(store, seance, affaireId, ctx) {
       : null));
 
   if (parts.length) {
-    carte.append(h("table", { class: "tableau" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Membre"), h("th", {}, "Rôle"), h("th", {}, "Présent"), h("th", {}, "Récusation"))),
-      h("tbody", {}, ...parts.map((p) => h("tr", {},
-        h("td", {}, nomMembre(store, p.fields.Membre)),
+    const ecriture = roleActif().ecriture;
+    const ligne = (p) => {
+      const nom = nomMembre(store, p.fields.Membre);
+      const cellules = [
+        h("td", {}, nom),
         h("td", {}, p.fields.Role || "—"),
         h("td", {}, p.fields.Present ? "oui" : "non"),
-        h("td", {}, p.fields.Recusation && p.fields.Recusation !== "Non" ? p.fields.Recusation : "—"))))));
+        h("td", {}, p.fields.Recusation && p.fields.Recusation !== "Non" ? p.fields.Recusation : "—"),
+        h("td", {}, p.fields.Remplace ? nomMembre(store, p.fields.Remplace) : "—"),
+        h("td", {}, p.fields.Audience_entiere ? "oui" : "—"),
+      ];
+      if (ecriture) {
+        cellules.push(h("td", { style: "white-space:nowrap" },
+          h("button", {
+            class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+            title: "Modifier la participation",
+            "aria-label": "Modifier la participation de " + nom,
+            onclick: () => formeParticipation(seance, affaireId, ctx, p),
+          }, icone("crayon")),
+          " ",
+          h("button", {
+            class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+            title: "Supprimer la participation",
+            "aria-label": "Supprimer la participation de " + nom,
+            onclick: () => supprimeParticipation(ctx, p),
+          }, icone("corbeille"))));
+      }
+      return cellules;
+    };
+    carte.append(h("table", { class: "tableau" },
+      h("thead", {}, h("tr", {},
+        h("th", {}, "Membre"), h("th", {}, "Rôle"), h("th", {}, "Présent"),
+        h("th", {}, "Récusation"), h("th", {}, "Remplace"), h("th", {}, "Audience entière"),
+        ecriture ? h("th", { class: "sr-only", scope: "col" }, "Actions") : null)),
+      h("tbody", {}, ...parts.map((p) => h("tr", {}, ...ligne(p))))));
   } else {
     carte.append(h("p", { class: "vide" }, "Aucune participation enregistrée pour cette affaire."));
   }
@@ -419,7 +451,12 @@ function nomMembre(store, id) {
   return m ? ((m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || "")).trim() : "—";
 }
 
-function formeParticipation(seance, affaireId, ctx) {
+/* ---- Participations : ajouter, corriger, supprimer (secrétariat) ---- */
+
+// Un seul formulaire pour créer et modifier : le rôle, la présence, la
+// récusation, le remplacement et l'assistance à toute l'audience s'y règlent
+// (R. 712-40 : nul ne délibère s'il n'a assisté à toute l'audience).
+function formeParticipation(seance, affaireId, ctx, participation = null) {
   const { store } = ctx;
   const membres = store.membres(seance.fields.Section);
   const corps = h("form", {});
@@ -427,26 +464,87 @@ function formeParticipation(seance, affaireId, ctx) {
     h("option", { value: "" }, "— choisir —"),
     ...membres.map((m) => h("option", { value: String(m.id) },
       (m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || ""))));
-  // Le profil déclaré dans Paramètres pré-sélectionne « moi » : en
-  // production, le compte Grist déterminera l’identité, sans choisir.
-  const moi = store.parId("Membres", moiId());
-  if (moi && membres.some((m) => m.id === moi.id)) selM.value = String(moi.id);
   const selR = h("select", { name: "role" },
     ...ROLES_PARTICIPATION.map((r) => h("option", { value: r }, r)));
   const chkP = h("input", { type: "checkbox", name: "present" });
+  const selRec = h("select", { name: "recusation" },
+    ...ETATS_RECUSATION.map((r) => h("option", { value: r }, r)));
+  const selRem = h("select", { name: "remplace" },
+    h("option", { value: "" }, "— aucun —"),
+    ...membres.map((m) => h("option", { value: String(m.id) },
+      (m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || ""))));
+  const chkA = h("input", { type: "checkbox", name: "audience" });
+  if (participation) {
+    const f = participation.fields;
+    if (f.Membre) selM.value = String(f.Membre);
+    if (f.Role && ROLES_PARTICIPATION.includes(f.Role)) selR.value = f.Role;
+    chkP.checked = !!f.Present;
+    if (f.Recusation && ETATS_RECUSATION.includes(f.Recusation)) selRec.value = f.Recusation;
+    if (f.Remplace) selRem.value = String(f.Remplace);
+    chkA.checked = !!f.Audience_entiere;
+  } else {
+    // Le profil déclaré dans Paramètres pré-sélectionne « moi » : en
+    // production, le compte Grist déterminera l'identité, sans choisir.
+    const moi = store.parId("Membres", moiId());
+    if (moi && membres.some((m) => m.id === moi.id)) selM.value = String(moi.id);
+    selRec.value = "Non";
+  }
   corps.append(
     champLibelle("Membre", selM),
     champLibelle("Rôle", selR),
-    h("div", { class: "champ" }, h("label", { style: "display:flex;gap:0.5rem;align-items:center;font-weight:400" }, chkP, "Présent à la séance")));
-  modal("Ajouter une participation", corps, [{
-    libelle: "Ajouter",
+    h("div", { class: "champ" }, h("label", { style: "display:flex;gap:0.5rem;align-items:center;font-weight:400" }, chkP, "Présent à la séance")),
+    champLibelle("Récusation", selRec),
+    champLibelle("Remplace (membre empêché)", selRem),
+    h("div", { class: "champ" }, h("label", { style: "display:flex;gap:0.5rem;align-items:center;font-weight:400" }, chkA, "A assisté à toute l'audience")));
+  modal(participation ? "Modifier la participation" : "Ajouter une participation", corps, [{
+    libelle: participation ? "Enregistrer" : "Ajouter",
     fait: async () => {
       if (!selM.value) throw new Error("Choisir un membre.");
-      await ctx.api.create("Participations", {
-        Seance: seance.id, Membre: Number(selM.value), Affaire: affaireId,
-        Role: selR.value, Present: chkP.checked,
-      });
+      const champs = {
+        Membre: Number(selM.value),
+        Role: selR.value,
+        Present: chkP.checked,
+        Recusation: selRec.value,
+        Remplace: selRem.value ? Number(selRem.value) : null,
+        Audience_entiere: chkA.checked,
+      };
+      if (participation) {
+        await ctx.api.update("Participations", participation.id, champs);
+      } else {
+        await ctx.api.create("Participations", {
+          Seance: seance.id, Affaire: affaireId, ...champs,
+        });
+      }
       await ctx.recharge();
+      annonce(participation ? "Participation enregistrée." : "Participation ajoutée.");
     },
   }]);
+}
+
+// Suppression d'une participation : le serveur Grist sait en général
+// supprimer la ligne ; quand son API ne le permet pas (constat 1.7.22),
+// la ligne est vidée de son membre et quitte la composition, comme une
+// coquille masquée par l'interface.
+function supprimeParticipation(ctx, participation) {
+  const { store } = ctx;
+  const nom = nomMembre(store, participation.fields.Membre);
+  modal("Supprimer la participation",
+    h("div", {},
+      h("p", { style: "margin-top:0" },
+        "La participation de " + nom + " va être supprimée du document. Cette action est irréversible."),
+      h("p", { class: "muted petit" },
+        "Si le serveur ne sait pas supprimer la ligne, elle sera vidée et n'apparaîtra plus dans la composition.")),
+    [{
+      libelle: "Supprimer définitivement",
+      fait: async () => {
+        if (!await ctx.api.supprime("Participations", participation.id)) {
+          await ctx.api.update("Participations", participation.id, {
+            Membre: null, Role: "", Present: false,
+            Recusation: "", Remplace: null, Audience_entiere: false,
+          });
+        }
+        await ctx.recharge();
+        annonce("Participation supprimée.");
+      },
+    }]);
 }
