@@ -197,8 +197,8 @@ async function chargeDonnees() {
   if (!grist || typeof grist.ready !== "function") throw new Error("plugin API Grist absent");
   // Niveau "full" requis : en Grist 1.7.22, le niveau "read table" ne
   // donne acces qu a la table liee a la section (API View), or cette vue
-  // lit quatre tables Pub_. Le code reste strictement lecteur : aucun
-  // applyUserActions, aucun jeton d acces ; la vraie frontiere est l ACL
+  // lit quatre tables Pub_. Le code reste strictement lecteur : aucune
+  // ecriture, aucun jeton d acces ; la vraie frontiere est l ACL
   // du document, qui ne laisse a chaque compte que ses propres lignes.
   await grist.ready({ requiredAccess: "full" });
   const lit = (table) => grist.docApi.fetchTable(table).then(normalise);
