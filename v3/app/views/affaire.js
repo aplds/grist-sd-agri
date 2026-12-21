@@ -160,7 +160,7 @@ function entete(affaire, ctx) {
       h("strong", {}, f.Prochaine_action && f.Prochaine_action !== "—" ? f.Prochaine_action : "voie parcourue — affaire à clôturer")));
 }
 
-// ---- Panneau latéral de la fiche : Assistant IA et Discussion en onglets ----
+// ---- Panneau latéral de la fiche : Assistant IA et Discussion en onglets verticaux ----
 
 // Un seul panneau à droite de la fiche, repliable : la Discussion du
 // dossier (secrétariat et présidence de section, dans le périmètre du
@@ -186,14 +186,23 @@ function panneauLateral(affaire, ctx) {
     "aria-label": "Panneau de l'affaire : assistant et discussion",
   });
 
-  const onglets = h("div", { class: "panneau-onglets", role: "tablist", "aria-label": "Panneau de l'affaire" });
+  // Rail vertical fin, en bordure droite du panneau : un onglet par
+  // fonction, libellé écrit à la verticale, toujours visible. Un clic
+  // ouvre le panneau sur cet onglet ; un clic sur l'onglet affiché le
+  // replie (le rail reste).
+  const rail = h("div", {
+    class: "panneau-rail", role: "tablist", "aria-orientation": "vertical",
+    "aria-label": "Panneau de l'affaire",
+  });
   const corps = h("div", { class: "panneau-corps" });
   const pages = new Map();   // id d'onglet -> contenu
   const boutons = new Map(); // id d'onglet -> bouton
+  let ongletAffiche = null;
 
   function afficheOnglet(id, memorise = true) {
     if (!pages.has(id)) id = "discussion";
     if (memorise) localStorage.setItem(CLE_PANNEAU_ONGLET, id);
+    ongletAffiche = id;
     for (const [tid, b] of boutons) {
       b.classList.toggle("actif", tid === id);
       b.setAttribute("aria-selected", tid === id ? "true" : "false");
@@ -201,42 +210,28 @@ function panneauLateral(affaire, ctx) {
     corps.replaceChildren(pages.get(id));
   }
 
+  function bascule(v) {
+    aside.classList.toggle("ferme", !v);
+    localStorage.setItem(CLE_PANNEAU_OUVERT, v ? "1" : "0");
+  }
+
   function ajouteOnglet(id, libelle, icn, contenu) {
     pages.set(id, contenu);
     const b = h("button", {
       class: "panneau-onglet", role: "tab",
       id: "onglet-" + id, "aria-controls": "panneau-" + id,
-      "aria-selected": "false",
-      onclick: () => afficheOnglet(id),
-    }, icone(icn), libelle);
+      "aria-selected": "false", title: libelle,
+      onclick: () => {
+        if (!aside.classList.contains("ferme") && ongletAffiche === id) { bascule(false); return; }
+        bascule(true);
+        afficheOnglet(id);
+      },
+    },
+      h("span", { class: "panneau-onglet-icn", "aria-hidden": "true" }, icone(icn)),
+      h("span", { class: "panneau-onglet-lib" }, libelle));
     boutons.set(id, b);
-    onglets.replaceChildren(...boutons.values());
+    rail.replaceChildren(...boutons.values());
   }
-
-  function bascule(v) {
-    aside.classList.toggle("ferme", !v);
-    localStorage.setItem(CLE_PANNEAU_OUVERT, v ? "1" : "0");
-    rail.setAttribute("aria-expanded", v ? "true" : "false");
-    replier.setAttribute("aria-expanded", v ? "true" : "false");
-  }
-
-  const rail = h("button", {
-    class: "panneau-rail",
-    "aria-expanded": ouvert ? "true" : "false",
-    "aria-controls": "panneau-barre",
-    "aria-label": "Ouvrir le panneau de l'affaire",
-    onclick: () => bascule(true),
-  }, icone("retour"));
-
-  const replier = h("button", {
-    class: "panneau-replier",
-    "aria-expanded": ouvert ? "true" : "false",
-    "aria-controls": "panneau-barre",
-    "aria-label": "Replier le panneau de l'affaire",
-    onclick: () => bascule(false),
-  }, icone("retour"));
-
-  const barre = h("div", { class: "panneau-barre", id: "panneau-barre" }, onglets, replier);
 
   ajouteOnglet("discussion", "Discussion", "message", contenuDiscussion(affaire, ctx));
 
@@ -248,7 +243,7 @@ function panneauLateral(affaire, ctx) {
     if (localStorage.getItem(CLE_PANNEAU_ONGLET) === "assistant") afficheOnglet("assistant");
   }).catch(() => { /* silencieux : l'assistant est un complément */ });
 
-  aside.append(rail, barre, corps);
+  aside.append(corps, rail);
   afficheOnglet(localStorage.getItem(CLE_PANNEAU_ONGLET) === "assistant" ? "assistant" : "discussion", false);
   return aside;
 }
