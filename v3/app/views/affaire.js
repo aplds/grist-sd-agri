@@ -30,22 +30,30 @@ export function renderAffaire(cont, ctx) {
   const colonneGauche = h("div", {});
   const colonneDroite = h("div", {});
 
-  colonneGauche.append(h("h3", { class: "titre-bloc" }, "Chronologie des actes"));
+  // Chronologie : carte à part entière (maquette fiche), frise verticale.
+  const carteChrono = h("section", { class: "carte", id: "carte-chronologie" },
+    h("h3", { class: "titre-bloc" }, "Chronologie des actes"));
   const actes = store.actes(affaire.id);
-  if (!actes.length) colonneGauche.append(h("p", { class: "vide" }, "Aucun acte enregistré."));
-  else colonneGauche.append(h("ul", { class: "chrono" }, ...actes.map((a) => rangeeActe(a, ctx))));
+  if (!actes.length) carteChrono.append(h("p", { class: "vide" }, "Aucun acte enregistré."));
+  else carteChrono.append(h("ul", { class: "chrono" }, ...actes.map((a) => rangeeActe(a, ctx))));
+  colonneGauche.append(carteChrono);
 
   if (role.documents === true) {
-    colonneGauche.append(h("h3", { class: "titre-bloc" }, "Décisions"));
+    const carteDecisions = h("section", { class: "carte", id: "carte-decisions" },
+      h("h3", { class: "titre-bloc" }, "Décisions"));
     const decs = store.decisions(affaire.id);
-    if (!decs.length) colonneGauche.append(h("p", { class: "vide" }, "Aucune décision rendue."));
-    else colonneGauche.append(h("table", { class: "tableau" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Nature"), h("th", {}, "Sanction ou issue"), h("th", {}, "Notifiée le"), h("th", {}, "Fin du délai d'appel"))),
+    if (!decs.length) carteDecisions.append(h("p", { class: "vide" }, "Aucune décision rendue."));
+    else carteDecisions.append(h("table", { class: "tableau" },
+      h("thead", {}, h("tr", {},
+        h("th", {}, "Nature"), h("th", {}, "Sanction ou issue"), h("th", {}, "Notifiée le"),
+        h("th", {}, "Fin du délai d'appel"), h("th", {}, "Statut"))),
       h("tbody", {}, ...decs.map((d) => h("tr", {},
         h("td", {}, d.fields.Nature || "—"),
         h("td", {}, d.fields.Sanction ? store.libelleCatalogue(d.fields.Sanction) : (d.fields.Autre_issue || "—")),
         h("td", {}, fmtDate(d.fields.Date_notification)),
-        h("td", {}, fmtDate(d.fields.Fin_delai_appel)))))));
+        h("td", {}, fmtDate(d.fields.Fin_delai_appel)),
+        h("td", {}, badgeStatutDecision(d, store)))))));
+    colonneGauche.append(carteDecisions);
     colonneGauche.append(carteRecours(affaire, ctx));
   }
 
@@ -68,13 +76,9 @@ export function renderAffaire(cont, ctx) {
 
   grille.append(colonneGauche);
   if (role.documents) grille.append(colonneDroite);
+  // Les actions de la fiche vivent dans l'en-tête (maquette validée) :
+  // visibles dès l'ouverture, plus de rangée de boutons en bas de page.
   const principal = h("div", { class: "fiche-principal" }, grille);
-  if (role.ecriture) {
-    principal.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem" },
-      h("button", { class: "btn", onclick: () => formeActe(affaire, ctx) }, icone("doc"), "Enregistrer un acte"),
-      h("button", { class: "btn btn-secondaire", onclick: () => ctx.navigue("#/document/" + affaire.id) }, icone("doc"), "Générer un document"),
-      h("button", { class: "btn btn-secondaire", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce")));
-  }
 
   // Panneau latéral unique : Assistant IA et Discussion du dossier en
   // onglets, à droite de la fiche, repliable. Réservé aux rôles qui y ont
@@ -114,12 +118,23 @@ function entete(affaire, ctx) {
       }, icone("textes"), "Textes applicables")),
     h("p", { style: "margin-top:0.5rem" },
       "Poursuivi : ", h("strong", {}, ctx.store.nomPersonne(f.Poursuivi)),
-      f.Categorie_faits ? h("span", {}, " — motif : " + ctx.store.libelleCatalogue(f.Categorie_faits)) : null),
+      f.Categorie_faits ? h("span", {}, " · motif : " + ctx.store.libelleCatalogue(f.Categorie_faits)) : null),
     f.Resume_faits ? h("p", { class: "muted petit", style: "margin-top:0.3rem" }, f.Resume_faits) : null,
     h("hr", { class: "separateur" }),
     h("p", {},
       h("span", { class: "muted" }, "Prochaine action : "),
-      h("strong", {}, f.Prochaine_action && f.Prochaine_action !== "—" ? f.Prochaine_action : "voie parcourue — affaire à clôturer")));
+      h("strong", {}, f.Prochaine_action && f.Prochaine_action !== "—" ? f.Prochaine_action : "voie parcourue — affaire à clôturer")),
+    actionsEntete(affaire, ctx));
+}
+
+// Actions de la fiche dans l'en-tête (maquette validée) : le secrétariat
+// agit dès l'ouverture, sans chercher les boutons en bas de page.
+function actionsEntete(affaire, ctx) {
+  if (!roleActif().ecriture) return null;
+  return h("div", { class: "entete-actions" },
+    h("button", { class: "btn", id: "btn-nouvel-acte", onclick: () => formeActe(affaire, ctx) }, icone("doc"), "Enregistrer un acte"),
+    h("button", { class: "btn btn-secondaire", id: "btn-nouveau-document", onclick: () => ctx.navigue("#/document/" + affaire.id) }, icone("doc"), "Générer un document"),
+    h("button", { class: "btn btn-secondaire", id: "btn-nouvelle-piece", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce"));
 }
 
 // ---- Panneau latéral de la fiche : Assistant IA et Discussion en onglets verticaux ----
@@ -1323,6 +1338,21 @@ function carteRecours(affaire, ctx) {
       }, icone("plus"), "Enregistrer un recours")));
   }
   return carte;
+}
+
+// Statut d'une décision, en badge : « Définitive » quand elle n'est plus
+// susceptible de recours (délai d'appel écoulé sans recours, ou recours
+// jugé), « Non définitive » sinon. Une décision non susceptible (relaxe,
+// classement, interlocutoire) est définitive d'emblée.
+function badgeStatutDecision(d, store) {
+  if (!estSusceptibleDeRecours(d.fields)) return h("span", { class: "badge badge-vert" }, "Définitive");
+  const enCours = store.table("Recours").some((r) =>
+    r.fields.Decision === d.id && !String(r.fields.Issue || "").trim());
+  if (enCours) return h("span", { class: "badge badge-orange" }, "Non définitive");
+  const fin = String(d.fields.Fin_delai_appel || "").slice(0, 10);
+  return fin && fin <= aujourdhui()
+    ? h("span", { class: "badge badge-vert" }, "Définitive")
+    : h("span", { class: "badge badge-orange" }, "Non définitive");
 }
 
 function libelleDecision(store, d) {

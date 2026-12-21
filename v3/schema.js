@@ -89,13 +89,20 @@ export const NATURES_PIECE = [
   "Autre",
 ];
 export const SOURCES_PIECE = ["Dirigeant", "Poursuivi", "Victime", "Tiers", "Secrétariat"];
-export const ENTETES_DOCUMENT = ["Logo et nom de létablissement", "Logo seul", "Texte seul"];
+export const ENTETES_DOCUMENT = [
+  "Logo et nom de létablissement",
+  "Logo seul",
+  "Texte seul",
+  "Bloc marque Marianne + logo établissement",
+];
 export const TYPES_SEANCE = [
   "Installation (section)",
   "Examen (usagers)",
+  "Entretien disciplinaire (R. 811-40)",
   "Audience (enseignants-chercheurs)",
-  "Délibéré",
+  "Instruction (rapporteurs)",
   "Commission d'instruction",
+  "Délibéré",
 ];
 export const ROLES_PARTICIPATION = [
   "Président",
@@ -209,6 +216,16 @@ const dedent = (s) => {
 const fml = (id, label, type, formula) => ({
   id, label,
   fields: { type, isFormula: true, formula: dedent(formula) },
+});
+// Colonne formule déclenchée : une colonne de données (isFormula false)
+// munie d'une formule par défaut, recalculée à chaque création de ligne et
+// à chaque mise à jour manuelle (recalcWhen 2, MANUAL_UPDATES). Seul ce
+// genre de colonne reçoit le paramètre « user » (le compte qui écrit) :
+// les formules classiques ne le connaissent pas, et USER() n'existe que
+// dans les règles d'accès (constat sandbox grist-core 1.7.22).
+const trg = (id, label, type, formula) => ({
+  id, label,
+  fields: { type, isFormula: false, formula: dedent(formula), recalcWhen: 2 },
 });
 // Référence simple ou liste. Découverte P1 (sonde du 16/12/2026) : via REST,
 // la table cible se porte DANS la chaîne de type (« Reference:Table »,
@@ -937,17 +954,17 @@ export const TABLES = [
   // catégorie du membre, chaque établissement règle ses durées) ; le
   // widget les lit pour précalculer la fin de mandat. La ligne
   // « qui_suis_je » sert de miroir d'identité : le widget y pose un ping
-  // (horodatage), ce qui recalcule la formule USER() de la colonne
-  // Utilisateur dans le contexte du compte qui écrit — c'est ainsi que
-  // le widget connaît l'adresse du compte Grist courant, que le plugin
-  // API n'expose pas.
+  // (horodatage), ce qui recalcule la formule déclenchée de la colonne
+  // Utilisateur dans le contexte du compte qui écrit (paramètre « user »
+  // des formules déclenchées) — c'est ainsi que le widget connaît
+  // l'adresse du compte Grist courant, que le plugin API n'expose pas.
   {
     id: "Parametres",
     columns: [
       col("Cle", "Clé", { type: "Text" }),
       col("Valeur", "Valeur", { type: "Text" }),
       col("Ping", "Ping (interne)", { type: "Text" }),
-      fml("Utilisateur", "Utilisateur (USER())", "Text", "return USER()"),
+      trg("Utilisateur", "Utilisateur (compte)", "Text", 'return user.Email or ""'),
     ],
   },
 

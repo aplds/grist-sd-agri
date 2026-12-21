@@ -30,6 +30,7 @@
 
 /* Entête de fiche : plus de liseré, la famille d'état reste portée par le badge. */
 .carte-entete { margin-bottom: 16px; box-shadow: var(--ombre-carte-forte); }
+.entete-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 0.8rem; }
 .etat-bleu, .etat-orange, .etat-vert, .etat-neutre { /* no-op : conservées pour les vues */ }
 
 .carte-cliquable { cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease; }

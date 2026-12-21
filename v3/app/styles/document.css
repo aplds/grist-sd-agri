@@ -71,6 +71,25 @@
 }
 .doc-entete img { height: 2.2cm; width: auto; }
 
+/* En-tête institutionnel (charte) : bloc-marque Marianne empilé à gauche,
+   logo de l'établissement aligné en haut à droite, sans filet. */
+.doc-entete-marianne {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0;
+  margin: 0 0 26px;
+}
+.doc-entete-marianne .bloc-marque {
+  height: 24mm;
+  max-width: 42.5mm;
+  width: auto;
+}
+.doc-entete-marianne .logo-etab {
+  height: 19mm;
+  max-width: 53mm;
+  width: auto;
+}
+
 @media (max-width: 1000px) {
   .doc-editeur { grid-template-columns: 1fr; }
   .doc-reglages { position: static; }

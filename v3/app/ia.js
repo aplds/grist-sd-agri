@@ -85,7 +85,11 @@ export async function appelIA(cfg, messages, opts = {}) {
       signal: controle.signal,
     });
   } catch (e) {
-    throw new Error("API IA injoignable (" + base + ") : vérifiez l'URL, la connexion, et que l'API autorise les appels depuis le navigateur (CORS).");
+    // L'échec le plus courant n'est pas le réseau mais le CORS : beaucoup
+    // d'API (Albert notamment) refusent les appels venus d'un navigateur
+    // (preflight rejeté), quand d'autres les acceptent explicitement
+    // (api.mistral.ai, OpenAI…). Le message nomme la cause et la parade.
+    throw new Error("API IA injoignable (" + base + "). Cause la plus fréquente : l'API refuse les appels depuis un navigateur (CORS) — Albert le fait, par exemple. Utilisez une API compatible navigateur, comme https://api.mistral.ai/v1, ou vérifiez l'URL et la connexion.");
   } finally {
     clearTimeout(minuteur);
   }

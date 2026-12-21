@@ -8,7 +8,7 @@ import { h, fmtDate, modal, champLibelle, annonce } from "../ui.js";
 import { roleActif, moiId, vueSeances, setVueSeances, vueAgendaMode, setVueAgendaMode } from "../roles.js";
 import { construitIcs } from "../ics.js";
 import { icone } from "../icons.js";
-import { ROLES_PARTICIPATION, ETATS_RECUSATION } from "../../schema.js";
+import { ROLES_PARTICIPATION, ETATS_RECUSATION, TYPES_SEANCE } from "../../schema.js";
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin",
   "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -278,16 +278,18 @@ function modalNouvelleSeance(ctx) {
   if (!sections.length) { annonce("Aucune section dans le périmètre de ce rôle."); return; }
   const selSection = h("select", {},
     ...sections.map((s) => h("option", { value: String(s.id) }, s.fields.Structure || "Section")));
-  const types = [...new Set(store.seances().map((s) => s.fields.Type).filter(Boolean))].sort();
-  const inpType = h("input", { type: "text", list: "ns-types", autocomplete: "off" });
-  const dlTypes = h("datalist", { id: "ns-types" }, ...types.map((t) => h("option", { value: t })));
+  // Le type se choisit dans une liste fermée : le catalogue officiel
+  // (TYPES_SEANCE) augmenté des types déjà présents dans le document
+  // (une valeur héritée d'une version antérieure reste sélectionnable).
+  const types = [...new Set([...TYPES_SEANCE, ...store.seances().map((s) => s.fields.Type).filter(Boolean)])].sort();
+  const selType = h("select", { required: true },
+    ...types.map((t) => h("option", { value: t }, t)));
   const inpDate = h("input", { type: "date", required: true });
   const inpHeure = h("input", { type: "time" });
   const inpLieu = h("input", { type: "text", autocomplete: "off" });
   const corps = h("div", { style: "display:grid;gap:0.7rem" },
     champLibelle("Section", selSection),
-    champLibelle("Type de séance", inpType),
-    dlTypes,
+    champLibelle("Type de séance", selType),
     champLibelle("Date", inpDate),
     champLibelle("Heure", inpHeure),
     champLibelle("Lieu", inpLieu));
@@ -297,7 +299,7 @@ function modalNouvelleSeance(ctx) {
       if (!inpDate.value) throw new Error("La date de la séance est requise.");
       await ctx.api.create("Seances", {
         Section: Number(selSection.value),
-        Type: inpType.value.trim(),
+        Type: selType.value,
         Date: inpDate.value,
         Heure: inpHeure.value,
         Lieu: inpLieu.value.trim(),

@@ -136,13 +136,14 @@ export class ApiGrist {
   }
 
   // Adresse du compte Grist courant. Le plugin API ne l'expose pas ; on
-  // la lit par effet de bord : USER() s'évalue dans le contexte de
-  // l'action de l'utilisateur, donc en posant un ping (horodatage) sur la
-  // ligne « qui_suis_je » de la table Parametres, sa colonne formule
-  // Utilisateur se recalcule au nom du compte qui écrit — puis on la
-  // relit. Renvoie null silencieusement si la table manque, si le compte
-  // ne peut pas écrire (lecteur) ou si USER() reste anonyme : le profil
-  // déclaré (Paramètres, Mon profil) fait alors foi.
+  // la lit par effet de bord : les formules déclenchées reçoivent un
+  // paramètre « user » (le compte qui écrit), donc en posant un ping
+  // (horodatage) sur la ligne « qui_suis_je » de la table Parametres, sa
+  // colonne Utilisateur (formule déclenchée « return user.Email ») se
+  // recalcule au nom du compte qui écrit — puis on la relit. Renvoie
+  // null silencieusement si la table manque, si le compte ne peut pas
+  // écrire (lecteur) ou si l'adresse reste anonyme : le profil déclaré
+  // (Paramètres, Mon profil) fait alors foi.
   async quiSuisJe() {
     try {
       const j = await this._json(await fetch(this._url("/tables/Parametres/records")));
@@ -152,8 +153,10 @@ export class ApiGrist {
       const j2 = await this._json(await fetch(this._url("/tables/Parametres/records")));
       const apres = (j2.records || []).find((r) => r.id === ligne.id);
       const u = apres && apres.fields && apres.fields.Utilisateur;
-      if (typeof u !== "string" || !u || u.toLowerCase().startsWith("anonymous")) return null;
-      return u.trim().toLowerCase();
+      if (typeof u !== "string" || !u) return null;
+      const v = u.trim().toLowerCase();
+      if (v.startsWith("anonymous") || v.startsWith("anon@")) return null;
+      return v;
     } catch {
       return null;
     }

@@ -36,6 +36,7 @@ export function demo() {
       Tutelle: "Ministère chargé de l'agriculture", Ville: "Valmont",
       Adresse: "1 place de l'Institut", Code_postal: "35000",
       Dirigeant: "Mme la directrice générale", Qualite_dirigeant: "Directrice générale",
+      Entete_documents: "Bloc marque Marianne + logo établissement",
     } }],
     Secretaires: [{ id: 1, fields: { Prenom: "Sylvie", NOM: "BERTRAND", Fonction: "Secrétaire de section" } }],
     GristHidden_IA: [{ id: 1, fields: { Url: "https://albert.api.etalab.gouv.fr/v1", Modele: "openweight-small", Cle: "demo", Instructions: "", Actif: true } }],

@@ -20,6 +20,7 @@ import { h, modal, alerte, annonce, champLibelle, fmtDate, aujourdhui, echap } f
 import { roleActif } from "../roles.js";
 import { icone } from "../icons.js";
 import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge, habille, corpsDe, paletteVariables } from "../generation.js";
+import { BLOC_MARIANNE } from "../marianne.js";
 import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 
 // Barre d'outils : commandes natives du navigateur, zéro dépendance.
@@ -142,6 +143,14 @@ export function renderDocument(cont, ctx) {
       entete.innerHTML = '<img src="' + echap(etab.Logo) + '" alt="" />';
     } else if (mode === "Texte seul" && etab.Denomination) {
       entete.innerHTML = '<div><strong>' + echap(etab.Denomination) + '</strong></div>';
+    } else if (mode === "Bloc marque Marianne + logo établissement") {
+      // Charte : bloc-marque officiel empilé en haut à gauche (24 mm de
+      // haut, 42,5 mm de large au plus), logo de l'établissement en haut
+      // à droite, aucun filet. L'image standard complète, posée telle
+      // quelle — jamais recomposée.
+      entete.className = "doc-entete doc-entete-marianne";
+      entete.innerHTML = '<img class="bloc-marque" src="' + BLOC_MARIANNE + '" alt="République Française" />' +
+        (etab.Logo ? '<img class="logo-etab" src="' + echap(etab.Logo) + '" alt="" />' : "");
     }
     if (entete.innerHTML) page.prepend(entete);
   };

@@ -699,7 +699,9 @@ function pageEtablissement(ctx) {
       champLibelle("En-tête des documents", selEntete),
       h("p", { class: "muted petit", style: "margin:0" },
         "« Logo et nom de létablissement » : le logo et la dénomination en tête des documents ; " +
-        "« Logo seul » : le logo seul ; « Texte seul » : la dénomination seule."),
+        "« Logo seul » : le logo seul ; « Texte seul » : la dénomination seule ; " +
+        "« Bloc marque Marianne + logo établissement » : bloc-marque officiel de la République " +
+        "à gauche, logo de l'établissement à droite (charte institutionnelle)."),
       btn));
 }
 
@@ -1039,6 +1041,9 @@ function ouvreModaleConfigIA(ctx) {
     inActif.checked = !!c.actif;
     const corps = h("div", {},
       champLibelle("URL de base de l'API (compatible OpenAI)", inUrl),
+      h("p", { class: "muted petit" },
+        "L'appel part du navigateur : l'API doit autoriser le CORS. Albert le refuse ; " +
+        "api.mistral.ai (https://api.mistral.ai/v1) l'accepte."),
       champLibelle("Modèle", inModele),
       champLibelle("Clé API (Bearer)", inCle),
       champLibelle("Instructions système (facultatif)", inInstr),
