@@ -25,7 +25,7 @@ export function renderAffaire(cont, ctx) {
       icone("retour"), "Affaires"));
   cont.append(entete(affaire, ctx));
 
-  const grille = h("div", { class: "grille-fiche" });
+  const grille = h("div", { class: "grille-fiche" + (role.documents ? "" : " simple") });
   const colonneGauche = h("div", {});
   const colonneDroite = h("div", {});
 
@@ -104,7 +104,8 @@ export function renderAffaire(cont, ctx) {
     colonneDroite.append(conteneur);
   }
 
-  grille.append(colonneGauche, colonneDroite);
+  grille.append(colonneGauche);
+  if (role.documents) grille.append(colonneDroite);
   const principal = h("div", { class: "fiche-principal" }, grille);
   if (role.ecriture) {
     principal.append(h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:1rem" },
