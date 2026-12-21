@@ -84,7 +84,7 @@ export class Store {
   actes(affaireId) {
     return this.table("Actes")
       .filter((a) => a.fields.Affaire === affaireId)
-      .sort((a, b) => String(b.fields.Date || "").localeCompare(String(a.fields.Date || "")) || b.id - a.id);
+      .sort((a, b) => String(a.fields.Date || "").localeCompare(String(b.fields.Date || "")) || a.id - b.id);
   }
   acteSeance(affaireId, seanceId) {
     return this.table("Actes").find((a) =>
@@ -93,14 +93,14 @@ export class Store {
   seance(id) { return this.parId("Seances", id); }
   seances() {
     return this.table("Seances").slice().sort((a, b) =>
-      String(b.fields.Date || "").localeCompare(String(a.fields.Date || "")));
+      String(a.fields.Date || "").localeCompare(String(b.fields.Date || "")));
   }
   participations(seanceId, affaireId) {
     return this.table("Participations").filter((p) =>
       p.fields.Seance === seanceId && (affaireId ? p.fields.Affaire === affaireId : true));
   }
   decisions(affaireId) {
-    return this.table("Decisions").filter((d) => d.fields.Affaire === affaireId);
+    return this.table("Decisions").filter((d) => d.fields.Affaire === affaireId).sort((a, b) => String(a.fields.Date_prononcement || a.fields.Date_notification || a.fields.Date_seance || "").localeCompare(String(b.fields.Date_prononcement || b.fields.Date_notification || b.fields.Date_seance || "")) || a.id - b.id);
   }
   // Pièces actives du dossier (la corbeille est exclue de la fiche).
   pieces(affaireId) {
@@ -112,7 +112,7 @@ export class Store {
   corbeille() {
     return this.table("Pieces")
       .filter((p) => p.fields.En_corbeille === true && !p.fields.Vide_le)
-      .sort((a, b) => String(b.fields.Date_corbeille || "").localeCompare(String(a.fields.Date_corbeille || "")) || b.id - a.id);
+      .sort((a, b) => String(a.fields.Date_corbeille || "").localeCompare(String(b.fields.Date_corbeille || "")) || a.id - b.id);
   }
   // Identifiants de fichiers d'une pièce (colonne Attachments : ["L", id...]).
   idsFichier(piece) {
