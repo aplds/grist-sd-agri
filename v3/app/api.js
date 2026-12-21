@@ -5,7 +5,7 @@
 // Le mode démo n'écrit que dans la mémoire de la page : rien ne touche
 // un document Grist, et les colonnes dérivées y sont précalculées.
 
-import { roleActif } from "./roles.js";
+import { roleActif, moiId, auteurDefautDemo } from "./roles.js";
 import { isoLocale } from "./ui.js";
 
 // ---- Limite d'upload des pièces jointes ----
@@ -214,17 +214,30 @@ export class ApiDemo {
     const t = this._table(table);
     const max = t.reduce((m, r) => Math.max(m, r.id), 0);
     const id = max + 1;
-    // Démo : pas de document Grist, l'auteur d'un message est le rôle
-    // actif et l'horodatage est ramené à l'heure locale (en production,
-    // c'est le document qui inscrit le compte réel à l'écriture, via la
-    // formule déclenchée de la colonne Auteur).
+    // Démo : pas de document Grist, l'auteur d'un message est la personne
+    // au clavier — le profil déclaré dans Paramètres s'il est défini, la
+    // personne titulaire du rôle sinon — et l'horodatage est ramené à
+    // l'heure locale (en production, c'est le document qui inscrit le
+    // compte réel à l'écriture, via la formule déclenchée de la colonne
+    // Auteur).
     if (table === "Messages") {
       fields = { ...fields };
-      if (!fields.Auteur) fields.Auteur = roleActif().libelle;
+      if (!fields.Auteur) fields.Auteur = this.auteurMessage();
       if (typeof fields.Date === "string") fields.Date = isoLocale(new Date(fields.Date));
     }
     t.push({ id, fields: { ...fields } });
     return id;
+  }
+
+  // Personne qui signe les messages en démo : le profil « qui suis-je »
+  // s'il est déclaré, sinon la personne titulaire du rôle actif.
+  auteurMessage() {
+    const moi = Number(moiId());
+    if (moi) {
+      const m = this._table("Membres").find((x) => x.id === moi);
+      if (m) return ((m.fields.Civilite || "") + " " + m.fields.Prenom + " " + m.fields.NOM).trim();
+    }
+    return auteurDefautDemo();
   }
 
   async update(table, id, fields) {

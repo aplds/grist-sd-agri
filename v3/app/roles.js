@@ -35,6 +35,18 @@ export function roleCourant() { return localStorage.getItem(CLE_ROLE) || "secret
 export function setRole(r) { localStorage.setItem(CLE_ROLE, r); }
 export function roleActif() { return ROLES[roleCourant()] || ROLES.secretaire; }
 
+// Démo : personne titulaire du rôle actif quand aucun profil n'est
+// déclaré dans Paramètres — les messages s'affichent au nom des
+// personnes, pas des rôles. En production, l'auteur est le compte
+// réel, inscrit par la formule déclenchée de la colonne Auteur.
+const AUTEURS_DEMO = {
+  secretaire: "Mme Sylvie BERTRAND",
+  president: "Mme Hélène DUPONT",
+};
+export function auteurDefautDemo() {
+  return AUTEURS_DEMO[roleCourant()] || roleActif().libelle;
+}
+
 // Profil local : identifiant (table Membres) de la personne au clavier.
 // Nul tant qu’elle ne s’est pas déclarée dans l’onglet Paramètres.
 export function moiId() {

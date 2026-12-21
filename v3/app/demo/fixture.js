@@ -134,8 +134,8 @@ export function demo() {
       { id: 3, fields: { Affaire: 1, Numero_bordereau: 3, Designation: "Rapport retiré du dossier", Nature: "Rapport", Dossier: "Usager/Rapports", En_corbeille: true, Date_corbeille: jour(-3), Fichier: ["L", 9003] } },
     ],
     Messages: [
-      { id: 1, fields: { Affaire: 1, Texte: "Le dossier est complet, la convocation de la commission part demain.", Auteur: "Secrétaire", Date: jourHeure(-2, 10, 15) } },
-      { id: 2, fields: { Affaire: 1, Texte: "Bien reçu. Je confirme ma disponibilité pour la séance d'examen.", Auteur: "Président", Date: jourHeure(-1, 18, 42) } },
+      { id: 1, fields: { Affaire: 1, Texte: "Le dossier est complet, la convocation de la commission part demain.", Auteur: "Mme Sylvie BERTRAND", Date: jourHeure(-2, 10, 15) } },
+      { id: 2, fields: { Affaire: 1, Texte: "Bien reçu. Je confirme ma disponibilité pour la séance d'examen.", Auteur: "Mme Hélène DUPONT", Date: jourHeure(-1, 18, 42) } },
     ],
   };
 }
