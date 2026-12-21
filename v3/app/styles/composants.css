@@ -541,6 +541,15 @@
 .agenda-ev:hover { text-decoration: underline; }
 .agenda-ev-seance { background: var(--brand-soft); color: var(--brand); }
 .agenda-ev-echeance { background: var(--bg-alt); color: var(--ink-2); }
+.agenda-ev-saisine { background: var(--bg-alt); color: var(--ink-2); }
+.agenda-ev-convocation { background: var(--warning-bg); color: var(--warning); }
+.agenda-ev-instruction { background: var(--brand-soft); color: var(--brand-dark); }
+.agenda-ev-recours { background: var(--error-bg); color: var(--error); }
+.agenda-ev-sanction { background: var(--success-bg); color: var(--success); }
+button.agenda-num-lien { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+button.agenda-num-lien:hover { color: var(--brand); }
+.agenda-panneaux { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; align-items: start; }
+@media (max-width: 900px) { .agenda-panneaux { grid-template-columns: 1fr; } }
 .agenda-surplus { font-size: var(--t-xs); color: var(--ink-muted); }
 
 /* ---- Textes : sommaire en grille, recours en retrait ---- */

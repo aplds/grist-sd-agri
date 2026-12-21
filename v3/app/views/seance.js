@@ -87,12 +87,30 @@ function vueListe(seances, ctx) {
 
 /* ---- Agenda : grille du mois, séances et échéances ---- */
 
-// Événements du périmètre, par jour : séances et échéances d'affaires.
+// Familles d'événements du calendrier : chaque délai disciplinaire a sa
+// couleur. La prescription, elle, se vérifie au dossier (la date de
+// connaissance des faits n'est pas suivie dans Cérès) : elle reste un
+// contrôle de régularité, pas une date du calendrier.
+const FAMILLES_EV = {
+  seance: "Séance",
+  saisine: "Saisine",
+  convocation: "Terme de convocation",
+  instruction: "Terme d'instruction",
+  recours: "Fin du délai de recours",
+  sanction: "Terme de la sanction",
+};
+const ACTES_INSTRUCTION_AGENDA = ["Désignation du rapporteur", "Commission d'instruction", "Supplément d'instruction"];
+
+// Événements du périmètre, par jour : les séances, puis tous les délais
+// des affaires — saisine, terme de convocation, terme d'instruction
+// (désignation, commission, supplément), fin du délai de recours et
+// terme de la sanction (effacement).
 function evenementsDuMois(ctx) {
   const { store } = ctx;
   const ids = ctx.sectionsVisibles.map((s) => s.id);
   const evts = new Map();
   const ajoute = (cle, e) => {
+    if (!cle) return;
     if (!evts.has(cle)) evts.set(cle, []);
     evts.get(cle).push(e);
   };
@@ -107,14 +125,88 @@ function evenementsDuMois(ctx) {
     });
   }
   for (const a of store.affaires()) {
-    if (!ids.includes(a.fields.Section) || a.fields.Archivee || !a.fields.Prochaine_echeance) continue;
-    ajoute(String(a.fields.Prochaine_echeance).slice(0, 10), {
-      sorte: "echeance", id: a.id,
-      titre: a.fields.Numero || "Affaire",
-      sous: a.fields.Prochaine_action || "Échéance",
-    });
+    if (!ids.includes(a.fields.Section) || a.fields.Archivee) continue;
+    const numero = a.fields.Numero || "Affaire";
+    for (const acte of store.actes(a.id)) {
+      const t = acte.fields.Type;
+      if (t === "Saisine" && acte.fields.Date) {
+        ajoute(String(acte.fields.Date).slice(0, 10), {
+          sorte: "saisine", id: a.id, titre: numero, sous: "Saisine" });
+      } else if (t === "Convocation" && acte.fields.Echeance) {
+        ajoute(String(acte.fields.Echeance).slice(0, 10), {
+          sorte: "convocation", id: a.id, titre: numero, sous: "Terme du délai de convocation" });
+      } else if (ACTES_INSTRUCTION_AGENDA.includes(t) && acte.fields.Echeance) {
+        ajoute(String(acte.fields.Echeance).slice(0, 10), {
+          sorte: "instruction", id: a.id, titre: numero,
+          sous: t === "Supplément d'instruction" ? "Terme du supplément d'instruction" : "Terme de l'instruction" });
+      }
+    }
+    for (const d of store.decisions(a.id)) {
+      if (d.fields.Fin_delai_appel) {
+        ajoute(String(d.fields.Fin_delai_appel).slice(0, 10), {
+          sorte: "recours", id: a.id, titre: numero, sous: "Fin du délai de recours" });
+      }
+      if (d.fields.Effacement_prevu) {
+        ajoute(String(d.fields.Effacement_prevu).slice(0, 10), {
+          sorte: "sanction", id: a.id, titre: numero, sous: "Effacement de la sanction" });
+      }
+    }
   }
   return evts;
+}
+
+// Légende : une couleur par famille de délai.
+function legendeAgenda() {
+  return h("div", { class: "agenda-legende" },
+    ...Object.entries(FAMILLES_EV).map(([k, v]) => h("span", { class: "agenda-ev agenda-ev-" + k }, v)));
+}
+
+// Un événement de l'agenda, le même partout : sa famille dit sa couleur,
+// son lien ouvre la séance ou l'affaire.
+function boutonEv(e, ctx, avecFamille) {
+  return h("button", {
+    class: "agenda-ev agenda-ev-" + e.sorte,
+    title: e.titre + " — " + e.sous,
+    "aria-label": (FAMILLES_EV[e.sorte] || "Événement") + " : " + e.titre + ", " + e.sous,
+    onclick: () => ctx.navigue((e.sorte === "seance" ? "#/seance/" : "#/affaire/") + e.id),
+  }, avecFamille ? (FAMILLES_EV[e.sorte] || e.sorte) + " · " + e.titre : e.titre);
+}
+
+// Détail du jour : tout ce que la journée porte, famille par famille.
+function detailJour(ctx, j) {
+  const m = j.cle.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const titre = m ? "Journée du " + Number(m[3]) + " " + MOIS[Number(m[2]) - 1] + " " + m[1] : "Journée";
+  modal(titre,
+    j.evts.length
+      ? h("ul", { class: "liste-nue" }, ...j.evts.map((e) => h("li", {}, boutonEv(e, ctx, true))))
+      : h("p", { class: "vide" }, "Rien ce jour-là."));
+}
+
+// Panneaux du calendrier : ce qui vient (toutes familles, dès
+// aujourd'hui) et le récapitulatif du mois affiché, jour par jour.
+function panneauxCalendrier(ctx, evts, prefixeMois, libelleMois) {
+  const auj = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const cleAujo = auj.getFullYear() + "-" + pad(auj.getMonth() + 1) + "-" + pad(auj.getDate());
+  const plats = [];
+  for (const [cle, liste] of evts) for (const e of liste) plats.push({ cle, ...e });
+  plats.sort((a, b) => a.cle.localeCompare(b.cle) || a.titre.localeCompare(b.titre));
+  const ligne = (e) => h("li", {}, h("span", { class: "mono petit" }, fmtDate(e.cle)), " ", boutonEv(e, ctx, true));
+  const aVenir = plats.filter((e) => e.cle >= cleAujo).slice(0, 10);
+  const ceMois = plats.filter((e) => e.cle.startsWith(prefixeMois));
+  return h("div", { class: "agenda-panneaux" },
+    h("section", { class: "carte", id: "panneau-a-venir" },
+      h("h3", { class: "titre-bloc" }, "À venir"),
+      aVenir.length
+        ? h("ul", { class: "liste-nue" }, ...aVenir.map(ligne))
+        : h("p", { class: "vide" }, "Rien à venir dans le périmètre.")),
+    h("section", { class: "carte", id: "panneau-mois" },
+      h("h3", { class: "titre-bloc" }, "Ce mois-ci (" + libelleMois + ")"),
+      ceMois.length
+        ? h("ul", { class: "liste-nue" },
+            ...ceMois.slice(0, 40).map(ligne),
+            ceMois.length > 40 ? h("li", { class: "muted petit" }, "+ " + (ceMois.length - 40) + " autre(s)") : null)
+        : h("p", { class: "vide" }, "Aucune échéance ce mois-ci.")));
 }
 
 function vueAgenda(ctx) {
@@ -175,24 +267,24 @@ function vueMois(ctx) {
     ...semaines.map((sem) => h("tr", {}, ...sem.map((j) => {
       const cellule = h("td", {
         class: "agenda-jour" + (j.horsMois ? " hors-mois" : "") + (j.cle === cleAujourdhui ? " aujourdhui" : ""),
-      }, h("span", { class: "agenda-num" }, String(j.numero)));
-      for (const e of j.evts.slice(0, 3)) {
-        cellule.append(h("button", {
-          class: "agenda-ev " + (e.sorte === "seance" ? "agenda-ev-seance" : "agenda-ev-echeance"),
-          title: e.titre + " — " + e.sous,
-          "aria-label": (e.sorte === "seance" ? "Séance : " : "Échéance : ") + e.titre + ", " + e.sous,
-          onclick: () => ctx.navigue((e.sorte === "seance" ? "#/seance/" : "#/affaire/") + e.id),
-        }, e.titre));
-      }
+      }, j.evts.length
+        ? h("button", {
+            class: "agenda-num agenda-num-lien", title: "Détail de la journée",
+            "aria-label": "Détails de la journée du " + j.numero + " " + MOIS[curseurMois.mois],
+            onclick: () => detailJour(ctx, j),
+          }, String(j.numero))
+        : h("span", { class: "agenda-num" }, String(j.numero)));
+      for (const e of j.evts.slice(0, 3)) cellule.append(boutonEv(e, ctx));
       if (j.evts.length > 3) {
         cellule.append(h("span", { class: "agenda-surplus" }, "+" + (j.evts.length - 3) + " autre" + (j.evts.length - 3 > 1 ? "s" : "")));
       }
       return cellule;
     }))));
 
-  return h("div", { class: "carte agenda" }, nav, h("div", { class: "agenda-legende" },
-    h("span", { class: "agenda-ev agenda-ev-seance" }, "Séance"),
-    h("span", { class: "agenda-ev agenda-ev-echeance" }, "Échéance d'affaire")), grille);
+  const prefixeMois = curseurMois.annee + "-" + pad(curseurMois.mois + 1);
+  return h("div", {},
+    h("div", { class: "carte agenda" }, nav, legendeAgenda(), grille),
+    panneauxCalendrier(ctx, evts, prefixeMois, libelle));
 }
 
 /* ---- Agenda : la semaine, pour préparer ses audiences ---- */
@@ -253,8 +345,8 @@ function vueSemaine(ctx) {
       j.evts.length
         ? h("ul", { class: "agenda-semaine-evts" }, ...j.evts.map((e) => h("li", {},
             h("button", {
-              class: "agenda-ev " + (e.sorte === "seance" ? "agenda-ev-seance" : "agenda-ev-echeance"),
-              "aria-label": (e.sorte === "seance" ? "Séance : " : "Échéance : ") + e.titre + ", " + e.sous,
+              class: "agenda-ev agenda-ev-" + e.sorte,
+              "aria-label": (FAMILLES_EV[e.sorte] || "Événement") + " : " + e.titre + ", " + e.sous,
               onclick: () => ctx.navigue((e.sorte === "seance" ? "#/seance/" : "#/affaire/") + e.id),
             },
               h("strong", {}, e.titre),
@@ -263,11 +355,7 @@ function vueSemaine(ctx) {
               h("span", { class: "agenda-ev-detail" }, e.sous)))))
         : h("p", { class: "vide petit" }, "—"))));
 
-  return h("div", { class: "carte agenda" }, nav,
-    h("div", { class: "agenda-legende" },
-      h("span", { class: "agenda-ev agenda-ev-seance" }, "Séance"),
-      h("span", { class: "agenda-ev agenda-ev-echeance" }, "Échéance d'affaire")),
-    grille);
+  return h("div", { class: "carte agenda" }, nav, legendeAgenda(), grille);
 }
 
 /* ---- Nouvelle séance : programmée par le secrétariat ---- */
