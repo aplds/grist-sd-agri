@@ -9,6 +9,7 @@ import { roleActif, moiSecretaire, vueAccueil, setVueAccueil } from "../roles.js
 import { butoirInstruction } from "../controles.js";
 import { suitProcedureR811_40 } from "../procedure.js";
 import { barresHTML } from "../graphes.js";
+import { boutonExportListe } from "../exports.js";
 
 const ETATS_EXAMEN = ["Examen", "Audience", "Délibéré"];
 const ETATS_NOTIFIER = ["Décision rendue", "Homologation"];
@@ -106,7 +107,31 @@ export function renderAccueil(cont, ctx) {
     "aria-label": "Rechercher une affaire",
   });
   champ.addEventListener("input", () => { recherche = champ.value.trim(); dessine(); });
-  cont.append(h("div", { class: "barre-filtres" }, champ));
+  cont.append(h("div", { class: "barre-filtres" }, champ,
+    boutonExportListe({
+      id: "btn-export-affaires",
+      titre: "Affaires",
+      sousTitre: "Pipeline des affaires actives",
+      nomFichier: "affaires",
+      donnees: () => {
+        const liste = actives(store, sections).filter((a) => correspond(a, store));
+        return {
+          colonnes: ["Numéro", "Poursuivi", "INE", "État", "Prochaine action", "Échéance", "Section"],
+          lignes: liste.map((a) => {
+            const p = a.fields.Poursuivi ? store.personne(a.fields.Poursuivi) : null;
+            return [
+              a.fields.Numero || "",
+              store.nomPersonne(a.fields.Poursuivi),
+              p && p.fields.INE ? String(p.fields.INE) : "",
+              a.fields.Etat || "",
+              a.fields.Prochaine_action || "",
+              fmtDate(a.fields.Prochaine_echeance),
+              nomSection(a, sections),
+            ];
+          }),
+        };
+      },
+    })));
 
   const zone = h("div", { id: "zone-affaires" });
   cont.append(zone);

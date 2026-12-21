@@ -2,6 +2,7 @@
 // clôture), consultables par année — l'archivage est automatique.
 
 import { h, badgeEtat, fmtDate } from "../ui.js";
+import { boutonExportListe } from "../exports.js";
 
 export function renderArchives(cont, ctx) {
   const { store } = ctx;
@@ -12,7 +13,25 @@ export function renderArchives(cont, ctx) {
     h("div", {},
       h("h1", {}, "Archives"),
       h("p", { class: "muted" },
-        "Une affaire bascule ici d'elle-même à la fin du délai d'appel, ou à l'enregistrement de l'acte de clôture."))));
+        "Une affaire bascule ici d'elle-même à la fin du délai d'appel, ou à l'enregistrement de l'acte de clôture.")),
+    h("div", { class: "page-head-actions" },
+      archivees.length ? boutonExportListe({
+        id: "btn-export-archives",
+        titre: "Archives",
+        sousTitre: "Affaires archivées du périmètre",
+        nomFichier: "archives",
+        donnees: () => ({
+          colonnes: ["Année", "Affaire", "Poursuivi", "État", "Enregistrée le", "Notifiée le"],
+          lignes: archivees.map((a) => [
+            String(a.fields.Annee || (a.fields.Date_enregistrement || "").slice(0, 4) || ""),
+            a.fields.Numero || "",
+            store.nomPersonne(a.fields.Poursuivi),
+            a.fields.Etat || "",
+            fmtDate(a.fields.Date_enregistrement),
+            fmtDate(derniereNotification(store, a.id)),
+          ]),
+        }),
+      }) : null)));
   if (!archivees.length) {
     cont.append(h("p", { class: "vide" }, "Aucune affaire archivée."));
     return;

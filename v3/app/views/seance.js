@@ -6,6 +6,7 @@
 
 import { h, fmtDate, modal, champLibelle, annonce } from "../ui.js";
 import { roleActif, moiId, vueSeances, setVueSeances, vueAgendaMode, setVueAgendaMode } from "../roles.js";
+import { boutonExportListe } from "../exports.js";
 import { construitIcs } from "../ics.js";
 import { icone } from "../icons.js";
 import { ROLES_PARTICIPATION, ETATS_RECUSATION, TYPES_SEANCE } from "../../schema.js";
@@ -49,12 +50,33 @@ export function renderSeances(cont, ctx) {
     class: "btn btn-petit", id: "btn-nouvelle-seance",
     onclick: () => modalNouvelleSeance(ctx),
   }, icone("plus"), "Nouvelle séance") : null;
+  // Export de la liste : ce qui s'affiche est ce qui part. En vue liste
+  // uniquement — l'agenda, lui, a son export .ics.
+  const btnExport = vueSeances() === "liste" ? boutonExportListe({
+    id: "btn-export-seances",
+    titre: "Séances",
+    sousTitre: "Séances programmées du périmètre",
+    nomFichier: "seances",
+    donnees: () => ({
+      colonnes: ["Date", "Type", "Section", "Affaires jugées", "Quorum"],
+      lignes: seances.map((s) => {
+        const affairesJugees = (Array.isArray(s.fields.Affaires) ? s.fields.Affaires : []).filter((v) => typeof v === "number");
+        return [
+          fmtDate(s.fields.Date),
+          s.fields.Type || "",
+          store.structureSection(s.fields.Section),
+          String(affairesJugees.length),
+          s.fields.Quorum ? "réuni" : "non réuni",
+        ];
+      }),
+    }),
+  }) : null;
 
   cont.append(h("div", { class: "page-head" },
     h("div", {},
       h("h1", {}, "Séances"),
       h("p", { class: "muted" }, "Séances programmées et échéances des affaires : l'agenda du mois ou de la semaine, la liste, l'export d'agenda.")),
-    h("div", { class: "page-head-actions" }, bascule, vueSeances() === "agenda" ? granulo : null, btnIcs, btnNouvelle)));
+    h("div", { class: "page-head-actions" }, bascule, vueSeances() === "agenda" ? granulo : null, btnExport, btnIcs, btnNouvelle)));
 
   if (!seances.length && vueSeances() === "liste") {
     cont.append(h("p", { class: "vide" }, "Aucune séance enregistrée."));

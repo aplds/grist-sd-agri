@@ -21,6 +21,7 @@ import { BALISES_TRAME } from "../generation.js";
 import { barreOutils } from "./document.js";
 import { procedure, compositionAttendue, collegeDe, libelleFormation, libelleOrgane, LIBELLES_COLLEGES_V3, REGIME_EC } from "../procedure.js";
 import { numeroerActes, registreActes, COLONNES_REGISTRE } from "../registre.js";
+import { boutonExportListe } from "../exports.js";
 import { anneauSVG, camembertSVG, colonnesSVG, barresHTML, legendeHTML } from "../graphes.js";
 
 const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
@@ -595,16 +596,6 @@ function pageDestinataires(ctx) {
 function pageDecisions(ctx) {
   const { store } = ctx;
   const { lignes, sansNumero } = registreActes(store);
-  const csv = (ligne) => ligne.map((c) => '"' + String(c === null || c === undefined ? "" : c).replace(/"/g, '""') + '"').join(";");
-  const telecharge = (nom, contenu, mime) => {
-    const blob = new Blob([contenu], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = h("a", { href: url, download: nom });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-  };
   const btnNumero = h("button", {
     class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem",
     onclick: async () => {
@@ -618,15 +609,22 @@ function pageDecisions(ctx) {
         attributions.map((a) => a.numero).join(", ") + ".");
     },
   }, icone("check"), "Numéroter les décisions non numérotées");
-  const btnCsv = h("button", {
-    class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem",
-    onclick: () => {
-      const corps = [COLONNES_REGISTRE, ...lignes.map((l) => COLONNES_REGISTRE.map((c) => l[c]))]
-        .map(csv).join("\r\n");
-      telecharge("registre-des-actes.csv", "\ufeff" + corps, "text/csv");
-      annonce("Registre des actes exporté (" + lignes.length + " ligne(s)).");
-    },
-  }, icone("telecharger"), "Exporter le registre (CSV)");
+  // Export du registre : les cinq formats des listes, sur les décisions
+  // numérotées.
+  const LIBELLES_REGISTRE = {
+    Numero_acte: "N° acte", Date: "Date", Section: "Section", Affaire: "Affaire",
+    Poursuivi: "Poursuivi", Nature: "Nature", Libelle: "Libellé",
+  };
+  const btnExportRegistre = lignes.length ? boutonExportListe({
+    id: "btn-export-registre",
+    titre: "Registre des actes",
+    sousTitre: "Décisions numérotées",
+    nomFichier: "registre-des-actes",
+    donnees: () => ({
+      colonnes: COLONNES_REGISTRE.map((c) => LIBELLES_REGISTRE[c] || c),
+      lignes: lignes.map((l) => COLONNES_REGISTRE.map((c) => l[c])),
+    }),
+  }) : null;
   const tableau = lignes.length
     ? h("table", { class: "tableau", id: "tableau-registre" },
         h("thead", {}, h("tr", {},
@@ -648,7 +646,7 @@ function pageDecisions(ctx) {
     : h("p", { class: "muted petit" }, "Aucune décision numérotée pour l'instant.");
   return panneau("Registre des actes",
     "Les décisions rendues, numérotées par section et par année : une série continue, vérifiable, exportable. Le numéro suit le prononcé (à défaut, la notification) ; il n'est jamais réutilisé.",
-    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem" }, btnNumero, btnCsv),
+    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem" }, btnNumero, btnExportRegistre),
     sansNumero.length
       ? h("p", { class: "muted petit", id: "note-sans-numero" },
           sansNumero.length + " décision(s) sans numéro : « Numéroter les décisions non numérotées » leur attribue le suivant de leur série.")
