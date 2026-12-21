@@ -49,9 +49,11 @@ export function renderAffaire(cont, ctx) {
   }
 
 
-  // Espace du mis en cause : suivi privé et double écriture vers la zone
-  // publique (tables Pub_). Réservé au secrétariat : toute validation ou
-  // tout retrait passe par le widget, jamais par une édition directe.
+  // Suivi en ligne des personnes concernées (mis en cause, victimes) :
+  // habilitation privée et double écriture vers la zone publique (tables
+  // Pub_), accès par lien personnel sans compte (LinkKey). Réservé au
+  // secrétariat : toute validation ou tout retrait passe par le widget,
+  // jamais par une édition directe.
   if (role.ecriture) colonneGauche.append(carteSuivi(affaire, ctx));
 
   // Dossier de l'affaire : explorateur unique (pièces, documents générés),
@@ -857,18 +859,20 @@ function formeActe(affaire, ctx) {
 
 
 
-/* ---- Espace du mis en cause : suivi privé et double écriture Pub_ ---- */
+/* ---- Suivi des personnes concernées : habilitation privée, double écriture Pub_ ---- */
 
 // La carte de suivi : personnes de l'affaire (qualités) et, pour chaque
-// mis en cause, l'habilitation de l'espace public. La zone Pub_ est une
-// copie figée de valeurs scalaires, jamais une fenêtre vive sur les
+// personne concernée (mis en cause ou victime), l'habilitation de son
+// espace public. La personne n'a pas de compte : elle ouvre un lien
+// personnel porteur d'un jeton opaque (LinkKey Grist). La zone Pub_ est
+// une copie figée de valeurs scalaires, jamais une fenêtre vive sur les
 // tables privées ; les ACL restent la vraie frontière de sécurité.
 function carteSuivi(affaire, ctx) {
   const { store } = ctx;
   const carte = h("section", { class: "carte", id: "espace-mis-en-cause" });
-  carte.append(h("h3", { class: "titre-bloc" }, "Espace du mis en cause"));
+  carte.append(h("h3", { class: "titre-bloc" }, "Suivi en ligne"));
   carte.append(h("p", { class: "muted petit" },
-    "Personnes de l'affaire et suivi en ligne du mis en cause. La validation enregistre l'habilitation côté privé, puis copie les seules données communicables vers la zone publique, en un seul groupe d'actions contrôlé et journalisé."));
+    "Personnes de l'affaire et suivi en ligne des personnes concernées (mis en cause, victimes). La personne n'a pas de compte : la validation génère un lien personnel à lui transmettre, enregistre l'habilitation côté privé, puis copie les seules données communicables vers la zone publique, en un seul groupe d'actions contrôlé et journalisé."));
 
   const lignes = store.table("Affaire_Personnes").filter((l) => l.fields.Affaire === affaire.id);
   if (!lignes.length) {
@@ -902,15 +906,20 @@ function rangeeSuivi(affaire, ligne, ctx) {
     h("td", {}, nom),
     h("td", {}, ligne.fields.Qualite || "—"),
     h("td", {}, acces && acces.fields.Actif
-      ? h("span", { class: "badge badge-vert" }, "actif — " + (acces.fields.Email_compte || "compte non renseigné"))
+      ? h("span", { class: "badge badge-vert" }, "suivi actif — lien personnel")
       : acces && !acces.fields.Actif
         ? h("span", { class: "badge badge-neutre" }, "retiré" + (acces.fields.Date_retrait ? " le " + fmtDate(acces.fields.Date_retrait) : ""))
         : "—"),
   ];
   const actions = [];
-  if (ligne.fields.Qualite === "Mis en cause") {
+  if (SUIVABLES.includes(ligne.fields.Qualite)) {
     if (acces && acces.fields.Actif) {
       actions.push(
+        h("button", {
+          class: "btn btn-petit btn-secondaire", id: "btn-lien-suivi",
+          title: "Afficher le lien personnel à transmettre",
+          onclick: () => modaleLien(affaire, acces.fields.Jeton, ctx),
+        }, icone("lien"), "Lien"),
         h("button", {
           class: "btn btn-petit btn-secondaire", id: "btn-resynchroniser",
           title: "Recopier les événements et documents vers la zone publique",
@@ -990,23 +999,83 @@ function supprimePersonneAffaire(affaire, ligne, ctx) {
     }]);
 }
 
+// Les qualités ouvrant droit au suivi en ligne : le mis en cause et la
+// victime reçoivent chacun un lien personnel, sans compte Grist.
+const SUIVABLES = ["Mis en cause", "Victime"];
+
+// Jeton opaque du lien personnel : 18 octets aléatoires en base64url
+// (144 bits, non devinable). La clé d'habilitation, elle, reste interne.
+function genereJeton() {
+  const octets = new Uint8Array(18);
+  crypto.getRandomValues(octets);
+  let binaire = "";
+  for (let i = 0; i < octets.length; i++) binaire += String.fromCharCode(octets[i]);
+  let jeton = btoa(binaire);
+  while (jeton.endsWith("=")) jeton = jeton.slice(0, -1);
+  return jeton.split("+").join("-").split("/").join("_");
+}
+
+// Le lien personnel : origine du document (le référent de la page Grist
+// hôte, déjà résolue par l'API au démarrage) + page publique dont le numéro
+// vit dans Pub_Parametres (clé « page_suivi ») + jeton en paramètre LinkKey
+// (suffixe souligné : jeton_). Null si le numéro de page n'est pas réglé.
+function lienSuivi(ctx, jeton) {
+  const p = ctx.store.table("Pub_Parametres").find((r) => r.fields.Cle === "page_suivi");
+  const numPage = p && p.fields.Valeur ? String(p.fields.Valeur).replace(new RegExp("[^0-9]", "g"), "") : "";
+  if (!numPage || !jeton) return null;
+  try {
+    const u = new URL(ctx.api.base);
+    const parties = u.pathname.replace(new RegExp("/+$"), "").split("/");
+    const docId = parties.pop();
+    const org = parties.length > 2 && parties[1] === "o" ? parties[2] : "docs";
+    return u.origin + "/o/" + org + "/doc/" + docId + "/p/" + numPage + "?jeton_=" + encodeURIComponent(jeton);
+  } catch (e) { return null; }
+}
+
+function copieTexte(texte) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(texte).then(
+      () => annonce("Lien copié."),
+      () => annonce("Copie impossible : sélectionner le lien manuellement."));
+  }
+  annonce("Copie impossible : sélectionner le lien manuellement.");
+  return Promise.resolve();
+}
+
+// Modale du lien personnel : à transmettre à la personne concernée par un
+// canal sûr ; il porte l'accès, aucune identification n'est demandée.
+function modaleLien(affaire, jeton, ctx) {
+  const lien = lienSuivi(ctx, jeton);
+  const corps = h("div", {},
+    h("p", { style: "margin-top:0" },
+      "Lien personnel, en lecture seule, valable tant que le suivi est actif. Le transmettre à la personne concernée par un canal sûr : il ouvre son espace sans compte."),
+    lien
+      ? h("div", {},
+          h("input", { readonly: true, value: lien, id: "champ-lien-suivi", style: "width:100%", onclick: (ev) => ev.target.select() }),
+          h("p", { class: "muted petit" }, "Toute personne disposant de ce lien voit l'espace : ne pas l'afficher publiquement."))
+      : h("p", { class: "alerte" }, "Le paramètre « page_suivi » (numéro de la page publique) manque dans Pub_Parametres : le lien ne peut pas être composé. Régler la valeur, puis rouvrir la modale."));
+  modal("Lien de suivi — " + (affaire.fields.Numero || ""), corps, lien
+    ? [{ libelle: "Copier le lien", ferme: false, fait: async () => { await copieTexte(lien); } }]
+    : []);
+}
+
 function activeSuivi(affaire, ligne, acces, ctx) {
   const { store } = ctx;
   const nom = nomPersonneAffaire(store, ligne);
-  const inpMail = h("input", { type: "email", name: "courriel", required: true, value: (acces && acces.fields.Email_compte) || "" });
+  const inpMail = h("input", { type: "email", name: "courriel", value: (acces && acces.fields.Email_compte) || "" });
   modal((acces ? "Réactiver" : "Activer") + " le suivi — " + nom,
     h("div", {},
       h("p", { style: "margin-top:0" },
-        "Le compte Grist indiqué ci-dessous pourra ouvrir l'espace du mis en cause et suivre l'affaire " +
-        (affaire.fields.Numero || "") + ", en lecture seule."),
-      champLibelle("Courriel du compte Grist", inpMail),
+        (ligne.fields.Qualite || "La personne") + " suivra l'affaire " + (affaire.fields.Numero || "") +
+        " sans compte : un lien personnel (jeton opaque non devinable) sera généré et affiché pour lui être transmis. L'espace est en lecture seule."),
+      champLibelle("Courriel de contact (facultatif)", inpMail),
       h("p", { class: "muted petit" },
-        "La validation enregistre l'habilitation côté privé, puis copie les événements et documents communicables vers la zone publique, en un seul groupe d'actions.")),
+        "La validation enregistre l'habilitation côté privé, copie les événements et documents communicables vers la zone publique, puis affiche le lien à transmettre.")),
     [{
-      libelle: "Activer le suivi",
+      libelle: (acces ? "Réactiver" : "Activer") + " le suivi",
       fait: async () => {
         const mail = inpMail.value.trim();
-        if (!mail || mail.indexOf("@") < 1) throw new Error("Renseigner le courriel du compte Grist.");
+        if (mail && mail.indexOf("@") < 1) throw new Error("Courriel de contact invalide.");
         await publieSuivi(affaire, ligne, acces, ctx, mail, true);
       },
     }]);
@@ -1015,7 +1084,7 @@ function activeSuivi(affaire, ligne, acces, ctx) {
 function revoqueSuivi(affaire, ligne, acces, ctx) {
   modal("Révoquer le suivi",
     h("p", { style: "margin-top:0" },
-      "L'accès au suivi en ligne va être retiré : l'habilitation est désactivée et les lignes publiques disparaissent. Cette action est irréversible."),
+      "L'accès au suivi en ligne va être retiré : l'habilitation est désactivée, les lignes publiques disparaissent et le lien personnel devient inerte. Cette action est irréversible."),
     [{
       libelle: "Révoquer le suivi",
       fait: async () => { await publieSuivi(affaire, ligne, acces, ctx, acces.fields.Email_compte || "", false); },
@@ -1030,10 +1099,16 @@ async function resynchronise(affaire, ligne, acces, ctx) {
 // groupe d'actions (applyUserActions, droits de l'Editor courant). Sans
 // présumer d'atomicité : le résultat est contrôlé, l'écart signalé et
 // journalisé (Suivi_Journal), la reprise possible par un nouveau geste.
+// Le jeton du lien : conservé tant que le suivi reste actif (le lien de la
+// personne ne change pas à la resynchronisation), régénéré à chaque
+// (ré)activation pour que les liens retirés deviennent inertes.
 async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
   const { store } = ctx;
   const personne = store.parId("Personnes", ligne.fields.Personne) || { fields: {} };
   const cle = "S" + affaire.id + "-P" + (ligne.fields.Personne || 0);
+  const jeton = (actif && acces && acces.fields.Actif && acces.fields.Jeton)
+    ? acces.fields.Jeton
+    : genereJeton();
   const auj = aujourdhui();
   const journal = async (action, succes, detail) => {
     try {
@@ -1048,7 +1123,7 @@ async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
     if (acces) {
       const champs = {
         Qualite: ligne.fields.Qualite || "", Email_compte: mail, Cle_habilitation: cle,
-        Actif: actif,
+        Jeton: jeton, Actif: actif,
       };
       champs.Date_activation = actif ? (acces.fields.Date_activation || auj) : acces.fields.Date_activation;
       champs.Date_retrait = actif ? null : auj;
@@ -1057,20 +1132,24 @@ async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
       const champs = {
         Affaire: affaire.id, Personne: ligne.fields.Personne,
         Qualite: ligne.fields.Qualite || "", Email_compte: mail, Cle_habilitation: cle,
-        Actif: actif,
+        Jeton: jeton, Actif: actif,
       };
       champs.Date_activation = actif ? auj : null;
       champs.Date_retrait = actif ? null : auj;
       await ctx.api.create("Suivi_Acces", champs);
     }
     // 2. Zone publique : un seul groupe d'actions, contrôle au retour.
-    const actions = actionsPubliques(store, affaire, personne, { cle, mail, actif });
+    const actions = actionsPubliques(store, affaire, personne,
+      { cle, jeton, mail, qualite: ligne.fields.Qualite || "", actif });
     await ctx.api.applique(actions);
     await journal(actif ? "activation" : "revocation", true, actions.length + " action(s)");
     await ctx.recharge();
-    annonce(actif
-      ? "Suivi actif : l'espace du mis en cause est publié."
-      : "Suivi révoqué : l'espace public est retiré.");
+    if (actif) {
+      annonce("Suivi actif : l'espace de la personne est publié.");
+      modaleLien(affaire, jeton, ctx);
+    } else {
+      annonce("Suivi révoqué : l'espace public est retiré.");
+    }
   } catch (e) {
     await journal(actif ? "activation" : "revocation", false, e);
     await ctx.recharge();
@@ -1083,7 +1162,9 @@ async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
 // formule vers les tables privées. À l'activation : remplacement des lignes
 // de la clé (applyUserActions sait supprimer, lui) puis recopie complète ;
 // à la révocation : retrait des lignes, habilitation désactivée (la trace
-// reste). Le courriel du secrétariat suit, pour la vue publique.
+// reste). Le courriel du secrétariat suit, pour la vue publique. Le jeton
+// accompagne chaque ligne : l'ACL publique compare user.LinkKey.jeton à
+// rec.Jeton, sans lookup.
 // Grist attend des actions orientées colonnes (colonne -> liste de
 // valeurs) : c'est le format réel de applyUserActions, respecté aussi par
 // l'interpréteur de démonstration.
@@ -1094,7 +1175,7 @@ function enColonnes(lignes) {
   return cols;
 }
 
-function actionsPubliques(store, affaire, personne, { cle, mail, actif }) {
+function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite, actif }) {
   const actions = [];
   const idsCle = (table) => store.table(table)
     .filter((r) => r.fields.Cle_habilitation === cle).map((r) => r.id);
@@ -1111,7 +1192,7 @@ function actionsPubliques(store, affaire, personne, { cle, mail, actif }) {
   }
 
   const champsHab = {
-    Cle_habilitation: cle, Email_compte: mail, Qualite: "Mis en cause", Actif: true,
+    Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Qualite: qualite, Actif: true,
     Numero_affaire: affaire.fields.Numero || "",
     Prenom: personne.fields.Prenom || "", NOM: personne.fields.NOM || "",
     Etape: affaire.fields.Etat || "",
@@ -1130,20 +1211,20 @@ function actionsPubliques(store, affaire, personne, { cle, mail, actif }) {
   };
   const evts = [];
   for (const e of etapes) {
-    evts.push({ Cle_habilitation: cle, Email_compte: mail, Actif: true, Date: null,
+    evts.push({ Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Actif: true, Date: null,
       Titre: e.fields.Libelle || "", Detail: "", Etape: e.fields.Libelle || "",
       Type: "etape", Ordre: e.fields.Ordre || 0 });
   }
   for (const a of store.actes(affaire.id)) {
     const eta = etapeDeclenchee(a.fields.Type);
-    evts.push({ Cle_habilitation: cle, Email_compte: mail, Actif: true, Date: a.fields.Date || null,
+    evts.push({ Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Actif: true, Date: a.fields.Date || null,
       Titre: a.fields.Type || "", Detail: a.fields.Objet || "",
       Etape: eta ? eta.fields.Libelle : "", Type: "acte", Ordre: eta ? eta.fields.Ordre : 999 });
   }
   for (const s of store.seances().filter((s) =>
     Array.isArray(s.fields.Affaires) && s.fields.Affaires.includes(affaire.id))) {
     const eta = etapeDeclenchee("Séance");
-    evts.push({ Cle_habilitation: cle, Email_compte: mail, Actif: true, Date: s.fields.Date || null,
+    evts.push({ Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Actif: true, Date: s.fields.Date || null,
       Titre: "Séance d'examen",
       Detail: [s.fields.Heure, s.fields.Lieu].filter(Boolean).join(" — "),
       Etape: eta ? eta.fields.Libelle : "", Type: "seance", Ordre: eta ? eta.fields.Ordre : 500 });
@@ -1158,7 +1239,7 @@ function actionsPubliques(store, affaire, personne, { cle, mail, actif }) {
       const trame = store.parId("Trames", d.fields.Trame) || { fields: {} };
       const format = store.parId("Formats", trame.fields.Format) || { fields: {} };
       return {
-        Cle_habilitation: cle, Email_compte: mail, Actif: true,
+        Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Actif: true,
         Nom: trame.fields.Nom || "Document", Objet: trame.fields.Objet || "",
         Categorie: format.fields.Nom || "", Statut: d.fields.Statut || "", Date: d.fields.Date || null,
       };

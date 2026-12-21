@@ -826,17 +826,20 @@ export const TABLES = [
     ],
   },
 
-  // 22. Suivi_Acces : les habilitations de l'espace du mis en cause, côté
-  // privé (gestion, audit, reprise). Le miroir public vit dans
-  // Pub_Habilitations, copié en valeurs scalaires par le widget.
+  // 22. Suivi_Acces : les habilitations de suivi, côté privé (gestion,
+  // audit, reprise). Les personnes concernées n'ont pas de compte : l'accès
+  // passe par un lien personnel portant un jeton opaque (LinkKey Grist,
+  // paramètre d'URL « jeton_ »), généré à l'activation et recopié dans les
+  // tables Pub_ par le widget. Le courriel n'est qu'une coordonnée de contact.
   {
     id: "Suivi_Acces",
     columns: [
       ref("Affaire", "Affaire", "Affaires", "Numero"),
       ref("Personne", "Personne", "Personnes", "NOM"),
       col("Qualite", "Qualité", { type: "Text" }),
-      col("Email_compte", "Compte Grist (courriel)", { type: "Text" }),
+      col("Email_compte", "Courriel de contact", { type: "Text" }),
       col("Cle_habilitation", "Clé d'habilitation", { type: "Text" }),
+      col("Jeton", "Jeton d'accès (lien)", { type: "Text" }),
       col("Actif", "Actif", { type: "Bool" }),
       col("Date_activation", "Date d'activation", { type: "Date" }),
       col("Date_retrait", "Date de retrait", { type: "Date" }),
@@ -859,14 +862,19 @@ export const TABLES = [
   // 24-27. Tables Pub_ : la zone de publication. Aucune formule, aucune
   // référence : des valeurs scalaires copiées par le widget au moment de la
   // validation, jamais reliées aux tables privées. Les ACL sont la vraie
-  // frontière (le widget n'est jamais une frontière de sécurité) : un Viewer
-  // nominatif ne lit que ses lignes actives, et les colonnes techniques
-  // (Cle_habilitation, Email_compte, Qualite, Actif) lui sont interdites en
-  // lecture. Aucune pièce jointe publique en V1.
+  // frontière (le widget n'est jamais une frontière de sécurité), en
+  // logique whitelist : tout est interdit par défaut aux non-Owner/Editor,
+  // puis chaque ligne des tables de données n'est lisible que par le lien
+  // personnel qui porte son jeton (user.LinkKey.jeton == rec.Jeton, lignes
+  // actives seulement). Les colonnes techniques (Jeton, Qualite,
+  // Email_compte) sont interdites aux lecteurs ; Cle_habilitation et Actif
+  // restent lisibles au widget (regroupement et filtre, jamais affichés).
+  // Aucune pièce jointe publique en V1.
   {
     id: "Pub_Habilitations",
     columns: [
       col("Cle_habilitation", "Clé d'habilitation", { type: "Text" }),
+      col("Jeton", "Jeton d'accès (lien)", { type: "Text" }),
       col("Email_compte", "Compte Grist (courriel)", { type: "Text" }),
       col("Qualite", "Qualité", { type: "Text" }),
       col("Actif", "Actif", { type: "Bool" }),
@@ -880,6 +888,7 @@ export const TABLES = [
     id: "Pub_Evenements",
     columns: [
       col("Cle_habilitation", "Clé d'habilitation", { type: "Text" }),
+      col("Jeton", "Jeton d'accès (lien)", { type: "Text" }),
       col("Email_compte", "Compte Grist (courriel)", { type: "Text" }),
       col("Actif", "Actif", { type: "Bool" }),
       col("Date", "Date", { type: "Date" }),
@@ -894,6 +903,7 @@ export const TABLES = [
     id: "Pub_Documents",
     columns: [
       col("Cle_habilitation", "Clé d'habilitation", { type: "Text" }),
+      col("Jeton", "Jeton d'accès (lien)", { type: "Text" }),
       col("Email_compte", "Compte Grist (courriel)", { type: "Text" }),
       col("Actif", "Actif", { type: "Bool" }),
       col("Nom", "Document", { type: "Text" }),

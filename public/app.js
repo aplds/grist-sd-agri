@@ -309,9 +309,9 @@ function rendBandeau() {
     logo,
     h("div", {},
       h("p", { class: "titre", text: "Cérès : suivi de dossier" }),
-      h("p", { class: "sous-titre", text: "Espace réservé au mis en cause, en lecture seule" })),
+      h("p", { class: "sous-titre", text: "Espace réservé aux personnes concernées, en lecture seule" })),
     h("div", { class: "badges" },
-      h("span", { class: "badge badge-brand" }, icone("utilisateur"), "Espace du mis en cause"),
+      h("span", { class: "badge badge-brand" }, icone("utilisateur"), "Espace personnel"),
       h("span", { class: "badge badge-neutre" }, icone("bouclier"), "Lecture seule")),
     h("div", { class: "actions-aide" },
       h("button", {
