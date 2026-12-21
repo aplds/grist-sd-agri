@@ -932,7 +932,26 @@ export const TABLES = [
     ],
   },
 
-  // 24-27. Tables Pub_ : la zone de publication. Aucune formule, aucune
+  // 24. Parametres : réglages internes du document, en clé/valeur. Les
+  // durées de mandat y vivent (R. 812-24-20 : la fin d'un mandat suit la
+  // catégorie du membre, chaque établissement règle ses durées) ; le
+  // widget les lit pour précalculer la fin de mandat. La ligne
+  // « qui_suis_je » sert de miroir d'identité : le widget y pose un ping
+  // (horodatage), ce qui recalcule la formule USER() de la colonne
+  // Utilisateur dans le contexte du compte qui écrit — c'est ainsi que
+  // le widget connaît l'adresse du compte Grist courant, que le plugin
+  // API n'expose pas.
+  {
+    id: "Parametres",
+    columns: [
+      col("Cle", "Clé", { type: "Text" }),
+      col("Valeur", "Valeur", { type: "Text" }),
+      col("Ping", "Ping (interne)", { type: "Text" }),
+      fml("Utilisateur", "Utilisateur (USER())", "Text", "return USER()"),
+    ],
+  },
+
+  // 25-28. Tables Pub_ : la zone de publication. Aucune formule, aucune
   // référence : des valeurs scalaires copiées par le widget au moment de la
   // validation, jamais reliées aux tables privées. Les ACL sont la vraie
   // frontière (le widget n'est jamais une frontière de sécurité), en

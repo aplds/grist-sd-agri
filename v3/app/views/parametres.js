@@ -8,7 +8,11 @@
 
 import { h, modal, alerte, annonce, champLibelle, fmtDate } from "../ui.js";
 import { icone } from "../icons.js";
-import { moiId, setMoi, moiSecretaire, setMoiSecretaire } from "../roles.js";
+import { moiId, setMoi, moiSecretaire, setMoiSecretaire, identiteGrist } from "../roles.js";
+import {
+  CLE_DUREE_PERSONNEL, CLE_DUREE_USAGER, DUREES_DEFAUT,
+  categorieMembre, dureeMandat, finMandatCalculee, finMandatMembre,
+} from "../mandats.js";
 import { litConfig, ecritConfig, configUtilisable, appelIA, messagesIA, testConnexion, URL_DEFAUT } from "../ia.js";
 import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME, TABLES } from "../../schema.js";
 import { construitClasseur } from "../xlsx.js";
@@ -104,6 +108,41 @@ function listeReglage(entrees) {
 
 // ---- Section : sections et membres ----
 
+// Champs d'un membre, partagés entre ajout et édition. La fin de mandat
+// se précalcule (R. 812-24-20 : début + durée de la catégorie, moins un
+// jour) dès que le début ou le collège change — et reste modifiable à la
+// main pour les cas particuliers (mandat écourté, prorogation).
+function specsMembre(ctx, optionsSections) {
+  return [
+    { cle: "Section", libelle: "Section", type: "select", options: optionsSections, requis: true },
+    { cle: "Civilite", libelle: "Civilité", type: "select", options: CIVILITES.map((c) => [c, c]) },
+    { cle: "Prenom", libelle: "Prénom", requis: true },
+    { cle: "NOM", libelle: "Nom", requis: true },
+    { cle: "College", libelle: "Collège", type: "select", options: COLLEGES.map((c) => [c, c]) },
+    { cle: "Statut", libelle: "Titulaire ou suppléant", type: "select", options: STATUTS_MEMBRE.map((c) => [c, c]) },
+    { cle: "Mandat_debut", libelle: "Début de mandat", type: "date" },
+    { cle: "Mandat_fin", libelle: "Fin de mandat (précalculée, modifiable)", type: "date", auto: {
+      depend: ["Mandat_debut", "College"],
+      calcule: (v) => finMandatCalculee(v.Mandat_debut,
+        dureeMandat(categorieMembre(v.College), ctx.store.table("Parametres"))) || "",
+    } },
+    { cle: "Email", libelle: "Courriel" },
+  ];
+}
+
+// Avertissements de suppression d'un membre : les références simples qui
+// le visent (président ou vice-président de section, signataire de
+// décision) seront détachées par Grist — autant le dire avant le geste.
+function avertissementsMembre(store, m) {
+  const a = [];
+  const sec = store.sections().find((s) => s.fields.President === m.id || s.fields.Vice_president === m.id);
+  if (sec) a.push(store.structureSection(sec.id) + " restera sans " +
+    (sec.fields.President === m.id ? "président" : "vice-président") + " renseigné.");
+  const signees = store.table("Decisions").filter((d) => d.fields.Signe_president === m.id).length;
+  if (signees) a.push(signees + " décision" + (signees > 1 ? "s" : "") + " perdront leur signataire.");
+  return a;
+}
+
 function pageSections(ctx) {
   const { store } = ctx;
   const btnSection = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une section", [
@@ -115,20 +154,20 @@ function pageSections(ctx) {
   ], async (v) => { await ctx.api.create("Sections", v); annonce("Section enregistrée."); }) },
     icone("plus"), "Ajouter une section");
   const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
-  const btnMembre = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un membre", [
-    { cle: "Section", libelle: "Section", type: "select", options: optionsSections, requis: true },
-    { cle: "Civilite", libelle: "Civilité", type: "select", options: CIVILITES.map((c) => [c, c]) },
-    { cle: "Prenom", libelle: "Prénom", requis: true },
-    { cle: "NOM", libelle: "Nom", requis: true },
-    { cle: "College", libelle: "Collège", type: "select", options: COLLEGES.map((c) => [c, c]) },
-    { cle: "Statut", libelle: "Titulaire ou suppléant", type: "select", options: STATUTS_MEMBRE.map((c) => [c, c]) },
-    { cle: "Mandat_debut", libelle: "Début de mandat", type: "date" },
-    { cle: "Mandat_fin", libelle: "Fin de mandat", type: "date" },
-    { cle: "Email", libelle: "Courriel" },
-  ], async (v) => {
+  const specs = specsMembre(ctx, optionsSections);
+  const btnMembre = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un membre", specs, async (v) => {
     await ctx.api.create("Membres", { ...v, Section: Number(v.Section) });
     annonce("Membre enregistré.");
   }) }, icone("plus"), "Ajouter un membre");
+  // Durées de mandat par catégorie : réglages du document (Parametres),
+  // préremplis à l'installation, modifiables ci-dessous.
+  const dur = {
+    personnel: dureeMandat("personnel", store.table("Parametres")),
+    usager: dureeMandat("usager", store.table("Parametres")),
+  };
+  const ans = (n) => n + " an" + (n > 1 ? "s" : "");
+  const btnDurees = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => modaleDurees(ctx) },
+    icone("crayon"), "Modifier les durées");
   return panneau("Sections et membres",
     "La ou les sections disciplinaires du document, et leur composition.",
     h("h3", { class: "sous-titre" }, "Sections"),
@@ -137,19 +176,90 @@ function pageSections(ctx) {
       principal: s.fields.Structure || "Section",
       secondaire: [s.fields.Type, s.fields.Active ? "active" : "inactive"].filter(Boolean).join(" · ") || "—",
     }))),
+    h("h3", { class: "sous-titre" }, "Durées de mandat"),
+    h("p", { class: "muted petit" },
+      "R. 812-24-20 : la fin d'un mandat suit la catégorie du membre. La fin se précalcule à partir de ces durées (veille de l'anniversaire du début), champ par champ modifiable."),
+    listeReglage([
+      { principal: "Mandat des personnels", secondaire: ans(dur.personnel) },
+      { principal: "Mandat des représentants des usagers", secondaire: ans(dur.usager) },
+    ]),
+    btnDurees,
     h("h3", { class: "sous-titre" }, "Membres"),
     btnMembre,
-    listeReglage(store.table("Membres").map((m) => ({
-      principal: nomMembre(m),
-      secondaire: [store.structureSection(m.fields.Section), m.fields.College, m.fields.Statut].filter(Boolean).join(" · ") || "—",
-    }))));
+    listeReglage(store.table("Membres")
+      .filter((m) => m.fields.NOM || m.fields.Prenom) // coquilles vidées : masquées
+      .map((m) => ({
+        principal: nomMembre(m),
+        secondaire: [
+          store.structureSection(m.fields.Section), m.fields.College, m.fields.Statut,
+          m.fields.Mandat_debut
+            ? "mandat " + fmtDate(m.fields.Mandat_debut) + " → " +
+              fmtDate(m.fields.Mandat_fin || finMandatMembre(m, store.table("Parametres"))) +
+              (m.fields.Mandat_fin ? "" : " (calculée)")
+            : null,
+        ].filter(Boolean).join(" · ") || "—",
+        actions: [
+          h("button", {
+            class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+            "aria-label": "Modifier " + nomMembre(m),
+            onclick: () => formeEdition(ctx, "Modifier un membre", specsMembre(ctx, optionsSections), m, async (v) => {
+              await ctx.api.update("Membres", m.id, { ...v, Section: Number(v.Section) });
+              annonce("Membre enregistré.");
+            }),
+          }, icone("crayon")),
+          boutonSupprime(ctx, {
+            table: "Membres", id: m.id, titre: "le membre", nom: nomMembre(m),
+            texte: "Le membre « " + nomMembre(m) + " » va être supprimé du document. Cette action est irréversible.",
+            cascades: [{
+              table: "Participations", libelle: "participation(s) à des séances",
+              lignes: () => store.table("Participations").filter((p) => p.fields.Membre === m.id).map((p) => p.id),
+            }],
+            avertissements: avertissementsMembre(store, m),
+            vidage: { NOM: "", Prenom: "", Email: "", Mandat_debut: null, Mandat_fin: null },
+          }),
+        ],
+      }))));
+}
+
+// Réglage des durées de mandat : deux clés dans la table Parametres.
+function modaleDurees(ctx) {
+  const store = ctx.store;
+  const lit = (cle, defaut) => {
+    const l = store.table("Parametres").find((p) => p.fields.Cle === cle);
+    return l && l.fields.Valeur != null && l.fields.Valeur !== "" ? String(l.fields.Valeur) : String(defaut);
+  };
+  const inpP = h("input", { type: "number", min: "1", max: "10", step: "1", value: lit(CLE_DUREE_PERSONNEL, DUREES_DEFAUT.personnel) });
+  const inpU = h("input", { type: "number", min: "1", max: "10", step: "1", value: lit(CLE_DUREE_USAGER, DUREES_DEFAUT.usager) });
+  modal("Durées de mandat",
+    h("div", { style: "display:grid;gap:0.7rem" },
+      champLibelle("Mandat des personnels (années)", inpP),
+      champLibelle("Mandat des représentants des usagers (années)", inpU),
+      h("p", { class: "muted petit" },
+        "La fin de mandat se calcule comme la veille de l'anniversaire du début : un mandat ouvert le 01/09/2024 pour 3 ans court jusqu'au 31/08/2027.")),
+    [{ libelle: "Enregistrer", fait: async () => {
+      const vP = Math.round(Number(inpP.value)), vU = Math.round(Number(inpU.value));
+      if (!Number.isFinite(vP) || vP < 1 || vP > 10) throw new Error("Durée des personnels invalide (de 1 à 10 ans).");
+      if (!Number.isFinite(vU) || vU < 1 || vU > 10) throw new Error("Durée des usagers invalide (de 1 à 10 ans).");
+      await ecritParametre(ctx, CLE_DUREE_PERSONNEL, String(vP));
+      await ecritParametre(ctx, CLE_DUREE_USAGER, String(vU));
+      await ctx.recharge();
+      annonce("Durées de mandat enregistrées.");
+    } }]);
+}
+
+// Écrit un réglage interne (table Parametres) : mise à jour de la ligne,
+// ou création si la clé n'existe pas encore.
+async function ecritParametre(ctx, cle, valeur) {
+  const l = ctx.store.table("Parametres").find((p) => p.fields.Cle === cle);
+  if (l) await ctx.api.update("Parametres", l.id, { Valeur: valeur });
+  else await ctx.api.create("Parametres", { Cle: cle, Valeur: valeur });
 }
 
 // ---- Section : personnes, secrétaires, destinataires ----
 
-function pagePersonnes(ctx) {
-  const { store } = ctx;
-  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une personne", [
+// Champs d'une personne, partagés entre ajout et édition.
+function specsPersonne() {
+  return [
     { cle: "Type", libelle: "Type", type: "select", options: TYPES_PERSONNE.map((t) => [t, t]) },
     { cle: "Civilite", libelle: "Civilité", type: "select", options: CIVILITES.map((c) => [c, c]) },
     { cle: "Prenom", libelle: "Prénom", requis: true },
@@ -157,55 +267,145 @@ function pagePersonnes(ctx) {
     { cle: "Genre", libelle: "Genre", type: "select", options: GENRES.map((g) => [g, g]) },
     { cle: "Date_naissance", libelle: "Date de naissance", type: "date" },
     { cle: "INE", libelle: "INE (usagers)" },
-  ], async (v) => { await ctx.api.create("Personnes", v); annonce("Personne enregistrée."); }) }, icone("plus"), "Ajouter une personne");
+  ];
+}
+
+function pagePersonnes(ctx) {
+  const { store } = ctx;
+  const specs = specsPersonne();
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une personne", specs, async (v) => { await ctx.api.create("Personnes", v); annonce("Personne enregistrée."); }) }, icone("plus"), "Ajouter une personne");
   return panneau("Personnes",
     "Les personnes poursuivies ou entendues, au fil des affaires.",
     btn,
-    listeReglage(store.table("Personnes").map((p) => ({
-      principal: nomMembre(p),
-      secondaire: [p.fields.Type, p.fields.INE].filter(Boolean).join(" · ") || "—",
-    }))));
+    listeReglage(store.table("Personnes")
+      .filter((p) => p.fields.NOM || p.fields.Prenom) // coquilles vidées : masquées
+      .map((p) => ({
+        principal: nomMembre(p),
+        secondaire: [p.fields.Type, p.fields.INE].filter(Boolean).join(" · ") || "—",
+        actions: [
+          h("button", {
+            class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+            "aria-label": "Modifier " + nomMembre(p),
+            onclick: () => formeEdition(ctx, "Modifier une personne", specsPersonne(), p, async (v) => {
+              await ctx.api.update("Personnes", p.id, v);
+              annonce("Personne enregistrée.");
+            }),
+          }, icone("crayon")),
+          boutonSupprime(ctx, {
+            table: "Personnes", id: p.id, titre: "la personne", nom: nomMembre(p),
+            texte: "La personne « " + nomMembre(p) + " » va être supprimée du document. Cette action est irréversible.",
+            cascades: [
+              { table: "Affaire_Personnes", libelle: "rattachement(s) à des affaires",
+                lignes: () => store.table("Affaire_Personnes").filter((a) => a.fields.Personne === p.id).map((a) => a.id) },
+              { table: "Suivi_Acces", libelle: "habilitation(s) de suivi public",
+                lignes: () => store.table("Suivi_Acces").filter((a) => a.fields.Personne === p.id).map((a) => a.id) },
+            ],
+            avertissements: (function () {
+              const docs = store.table("Documents").filter((d) => d.fields.Destinataire_pers === p.id).length;
+              return docs ? [docs + " document(s) adressé(s) perdront leur destinataire."] : [];
+            })(),
+            vidage: { NOM: "", Prenom: "", INE: null, Date_naissance: null },
+          }),
+        ],
+      }))));
 }
 
-function pageSecretaires(ctx) {
-  const { store } = ctx;
-  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un secrétaire", [
+// Champs d'un secrétaire, partagés entre ajout et édition. Le courriel
+// sert de clé de rattachement au compte Grist (qui suis-je automatique).
+function specsSecretaire() {
+  return [
     { cle: "Prenom", libelle: "Prénom", requis: true },
     { cle: "NOM", libelle: "Nom", requis: true },
     { cle: "Email", libelle: "Courriel (compte Grist)" },
     { cle: "Fonction", libelle: "Fonction" },
-  ], async (v) => { await ctx.api.create("Secretaires", v); annonce("Secrétaire enregistré."); }) },
+  ];
+}
+
+function pageSecretaires(ctx) {
+  const { store } = ctx;
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un secrétaire", specsSecretaire(), async (v) => { await ctx.api.create("Secretaires", v); annonce("Secrétaire enregistré."); }) },
     icone("plus"), "Ajouter un secrétaire");
   return panneau("Secrétaires",
     "Les secrétaires de sections, signataires des documents.",
     btn,
-    listeReglage(store.table("Secretaires").map((s) => ({
-      principal: ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim() || "—",
-      secondaire: [s.fields.Email, s.fields.Fonction].filter(Boolean).join(" · ") || "—",
-    }))));
+    listeReglage(store.table("Secretaires")
+      .filter((s) => s.fields.NOM || s.fields.Prenom) // coquilles vidées : masquées
+      .map((s) => ({
+        principal: ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim() || "—",
+        secondaire: [s.fields.Email, s.fields.Fonction].filter(Boolean).join(" · ") || "—",
+        actions: [
+          h("button", {
+            class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+            "aria-label": "Modifier " + ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim(),
+            onclick: () => formeEdition(ctx, "Modifier un secrétaire", specsSecretaire(), s, async (v) => {
+              await ctx.api.update("Secretaires", s.id, v);
+              annonce("Secrétaire enregistré.");
+            }),
+          }, icone("crayon")),
+          boutonSupprime(ctx, {
+            table: "Secretaires", id: s.id, titre: "le secrétaire",
+            nom: ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim(),
+            texte: "Le secrétaire « " + ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim() + " » va être supprimé du document. Cette action est irréversible.",
+            cascades: [{ table: "Attributions", libelle: "attribution(s) d'affaires",
+              lignes: () => store.table("Attributions").filter((a) => a.fields.Secretaire === s.id).map((a) => a.id) }],
+            avertissements: (function () {
+              const secs = store.sections().filter((x) => (x.fields.Secretaires || []).includes(s.id));
+              return secs.length ? [secs.map((x) => store.structureSection(x.id)).join(", ") + " perdront ce secrétaire dans leur liste."] : [];
+            })(),
+            vidage: { Prenom: "", NOM: "", Email: "", Fonction: "" },
+          }),
+        ],
+      }))));
 }
 
-function pageDestinataires(ctx) {
-  const { store } = ctx;
-  const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
-  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un destinataire", [
+// Champs d'un destinataire, partagés entre ajout et édition.
+function specsDestinataire(optionsSections) {
+  return [
     { cle: "Qualite", libelle: "Qualité", requis: true },
     { cle: "Nom_complet", libelle: "Nom complet", requis: true },
     { cle: "Adresse", libelle: "Adresse" },
     { cle: "Formule_de_politesse", libelle: "Formule de politesse" },
     { cle: "Signature", libelle: "Signature" },
     { cle: "Sections", libelle: "Sections concernées (aucune = toutes)", type: "checkboxes", options: optionsSections },
-  ], async (v) => { await ctx.api.create("Destinataires", v); annonce("Destinataire enregistré."); }) },
+  ];
+}
+
+function pageDestinataires(ctx) {
+  const { store } = ctx;
+  const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un destinataire", specsDestinataire(optionsSections), async (v) => { await ctx.api.create("Destinataires", v); annonce("Destinataire enregistré."); }) },
     icone("plus"), "Ajouter un destinataire");
   return panneau("Destinataires",
     "Les destinataires des courriers, avec leur formule d'appel. Cette liste se tient à jour au fil des affaires : en production, elle revient à tous les secrétaires du document.",
     btn,
-    listeReglage(store.table("Destinataires").map((d) => ({
-      principal: (d.fields.Qualite ? d.fields.Qualite + " " : "") + (d.fields.Nom_complet || "—"),
-      secondaire: (d.fields.Sections || []).length
-        ? (d.fields.Sections || []).map((id) => store.structureSection(id)).join(", ")
-        : "Toutes sections",
-    }))));
+    listeReglage(store.table("Destinataires")
+      .filter((d) => d.fields.Nom_complet || d.fields.Qualite) // coquilles vidées : masquées
+      .map((d) => ({
+        principal: (d.fields.Qualite ? d.fields.Qualite + " " : "") + (d.fields.Nom_complet || "—"),
+        secondaire: (d.fields.Sections || []).length
+          ? (d.fields.Sections || []).map((id) => store.structureSection(id)).join(", ")
+          : "Toutes sections",
+        actions: [
+          h("button", {
+            class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+            "aria-label": "Modifier " + (d.fields.Nom_complet || "le destinataire"),
+            onclick: () => formeEdition(ctx, "Modifier un destinataire", specsDestinataire(optionsSections), d, async (v) => {
+              await ctx.api.update("Destinataires", d.id, v);
+              annonce("Destinataire enregistré.");
+            }),
+          }, icone("crayon")),
+          boutonSupprime(ctx, {
+            table: "Destinataires", id: d.id, titre: "le destinataire",
+            nom: (d.fields.Qualite ? d.fields.Qualite + " " : "") + (d.fields.Nom_complet || "—"),
+            texte: "Le destinataire « " + (d.fields.Nom_complet || "—") + " » va être supprimé du document. Cette action est irréversible.",
+            avertissements: (function () {
+              const docs = store.table("Documents").filter((x) => x.fields.Destinataire_inst === d.id).length;
+              return docs ? [docs + " document(s) adressé(s) perdront leur destinataire."] : [];
+            })(),
+            vidage: { Qualite: "", Nom_complet: "", Adresse: "", Formule_de_politesse: "", Signature: "", Sections: null },
+          }),
+        ],
+      }))));
 }
 
 // ---- Bibliothèque : suivi des décisions, trames ----
@@ -616,8 +816,10 @@ function pageProfil(ctx) {
     setMoiSecretaire(selSec.value ? Number(selSec.value) : null);
     annonce(selSec.value ? "Profil secrétaire enregistré : la file n'affichera que vos affaires attribuées." : "Profil secrétaire effacé.");
   });
+  const email = identiteGrist();
   return panneau("Mon profil",
-    "Le profil pré-sélectionne votre nom dans les formulaires (participation à une séance) et, côté secrétariat, limite la file aux affaires qui vous sont attribuées. En production, le compte Grist déterminera l'identité : plus rien à choisir.",
+    "Le compte Grist détermine l'identité : son adresse se lit du document au chargement et se rattache d'elle-même à votre ligne de secrétaire (courriel) et, s'il existe, de membre. Les déclarations ci-dessous ne servent plus qu'en secours — compte sans courriel connu, lecture seule, mode démo.",
+    email ? h("p", { class: "muted petit" }, "Compte détecté : " + email) : null,
     // Label manuel : champLibelle forcerait son propre id et écraserait
     // « sel-moi », que la recette et le futur branchement Grist visent.
     h("div", { class: "champ" }, h("label", { for: "sel-moi" }, "Qui suis-je (membre)"), sel),
@@ -695,11 +897,57 @@ function bacDiscussion(cfg, ctx) {
       "Le contexte de l'affaire est envoyé à l'API configurée."));
 }
 
-// Modale d'ajout générique : chaque spec décrit un champ (texte, date,
-// select, case à cocher, liste de sections). La validation bloque sur les
-// champs requis sans fermer la modale.
-function formeAjout(ctx, titre, specs, cree) {
+// Bouton de suppression d'une ligne : ouvre la confirmation, qui détaille
+// ce qui part avec la ligne (cascades) et ce qui sera détaché (références
+// simples). Si le serveur ne sait pas supprimer la ligne (API sans
+// DELETE), elle est vidée : les listes la masquent.
+function boutonSupprime(ctx, o) {
+  return h("button", {
+    class: "btn btn-secondaire btn-petit btn-icone", title: "Supprimer",
+    "aria-label": "Supprimer " + (o.nom || o.titre || "la ligne"),
+    onclick: () => confirmeSuppression(ctx, o),
+  }, icone("corbeille"));
+}
+
+function confirmeSuppression(ctx, o) {
+  const cascades = (o.cascades || []).map((c) => ({ ...c, lignes: c.lignes() }));
+  const detail = [];
+  detail.push(h("p", { style: "margin-top:0" },
+    o.texte || ("« " + (o.nom || "cette ligne") + " » va être supprimé du document. Cette action est irréversible.")));
+  const liees = cascades.filter((c) => c.lignes.length);
+  if (liees.length) detail.push(h("p", {},
+    "Seront également supprimés : " + liees.map((c) => c.lignes.length + " " + (c.libelle || "ligne(s) liée(s)")).join(", ") + "."));
+  if (o.avertissements && o.avertissements.length) {
+    detail.push(h("p", { class: "muted petit" }, o.avertissements.join(" ")));
+  }
+  detail.push(h("p", { class: "muted petit" },
+    "Si le serveur refuse la suppression, la ligne sera vidée et n'apparaîtra plus dans les listes."));
+  modal("Supprimer " + (o.titre || "la ligne"), h("div", {}, ...detail), [{
+    libelle: "Supprimer définitivement",
+    fait: async () => {
+      for (const c of cascades) {
+        for (const id of c.lignes) await ctx.api.supprime(c.table, id);
+      }
+      if (!await ctx.api.supprime(o.table, o.id)) {
+        await ctx.api.update(o.table, o.id, o.vidage || {});
+      }
+      await ctx.recharge();
+      annonce((o.titre || "Ligne") + " supprimé.");
+    },
+  }]);
+}
+
+// Modale de formulaire générique : chaque spec décrit un champ (texte,
+// date, select, case à cocher, liste de sections). La validation bloque
+// sur les champs requis sans fermer la modale. En édition, les contrôles
+// partent préremplis des valeurs de la ligne. Une spec peut porter
+// « auto » : la valeur du champ se recalcule à partir des champs
+// « depend » tant que l'utilisateur ne l'a pas modifiée à la main (fin
+// de mandat précalculée depuis le début et la durée de la catégorie).
+function forme(ctx, titre, specs, opts, fait) {
+  const valeurs0 = (opts && opts.valeurs) || {};
   const controles = {};
+  const touches = new Set();
   const corps = h("div", { style: "display:grid;gap:0.7rem" },
     ...specs.map((sp) => {
       let c;
@@ -709,11 +957,42 @@ function formeAjout(ctx, titre, specs, cree) {
       else if (sp.type === "checkboxes") c = h("div", { style: "display:grid;gap:0.2rem" },
         ...sp.options.map((o) => h("label", {}, h("input", { type: "checkbox", value: String(o[0]) }), " " + o[1])));
       else c = h("input", { type: sp.type || "text", autocomplete: "off" });
+      // Préremplissage (édition) : textes, dates, selects, cases. Les
+      // listes Grist viennent encodées ["L", ids].
+      const v0 = valeurs0[sp.cle];
+      if (sp.type === "checkbox") {
+        if (v0 !== undefined && v0 !== null) c.checked = !!v0;
+      } else if (sp.type === "checkboxes") {
+        let ids = Array.isArray(v0) ? v0.filter((x) => typeof x === "number") : [];
+        if (Array.isArray(v0) && v0[0] === "L" && Array.isArray(v0[1])) ids = v0[1];
+        for (const i of c.querySelectorAll("input")) i.checked = ids.includes(Number(i.value));
+      } else if (sp.type === "select") {
+        if (v0 !== undefined && v0 !== null) c.value = String(v0);
+      } else if (v0 !== undefined && v0 !== null) {
+        c.value = String(v0);
+      }
       controles[sp.cle] = c;
       return champLibelle(sp.libelle, c);
     }));
+  // Champs auto-calculés : recalculés à chaque changement d'une
+  // dépendance, jamais après une modification manuelle du champ.
+  for (const sp of specs) {
+    if (!sp.auto) continue;
+    controles[sp.cle].addEventListener("input", () => touches.add(sp.cle));
+    const maj = () => {
+      if (touches.has(sp.cle)) return;
+      const vals = {};
+      for (const dep of sp.auto.depend) {
+        vals[dep] = String(controles[dep] && controles[dep].value || "").trim();
+      }
+      controles[sp.cle].value = sp.auto.calcule(vals) || "";
+    };
+    for (const dep of sp.auto.depend) {
+      controles[dep].addEventListener(controles[dep].tagName === "SELECT" ? "change" : "input", maj);
+    }
+  }
   modal(titre, corps, [{
-    libelle: "Ajouter",
+    libelle: (opts && opts.bouton) || "Ajouter",
     fait: async () => {
       const valeurs = {};
       for (const sp of specs) {
@@ -729,10 +1008,21 @@ function formeAjout(ctx, titre, specs, cree) {
           valeurs[sp.cle] = v || null;
         }
       }
-      await cree(valeurs);
+      await fait(valeurs);
       await ctx.recharge();
     },
   }]);
+}
+
+function formeAjout(ctx, titre, specs, cree) {
+  forme(ctx, titre, specs, { bouton: "Ajouter" }, cree);
+}
+
+// Édition d'une ligne existante : mêmes specs que l'ajout, contrôles
+// préremplis, bouton « Enregistrer ». Tous les champs du formulaire sont
+// réécrits : vider un champ l'efface dans la table.
+function formeEdition(ctx, titre, specs, rec, enregistre) {
+  forme(ctx, titre, specs, { bouton: "Enregistrer", valeurs: rec.fields }, enregistre);
 }
 
 // Modale de configuration : URL, modèle, clé, instructions, drapeau actif.

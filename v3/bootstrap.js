@@ -31,6 +31,17 @@ export const SEEDS = [
   // Grist (préfixe GristHidden_), Albert par défaut, inactif tant que
   // la clé n'est pas renseignée.
   { table: "GristHidden_IA", rows: [{ Url: "https://albert.api.etalab.gouv.fr/v1", Actif: false }], key: null },
+  // Réglages internes du document : durées de mandat des membres, par
+  // catégorie (R. 812-24-20 : les mandats expirent aux dates des
+  // catégories au conseil d'administration ; chaque établissement règle
+  // les siennes). Le widget précalcule la fin de mandat avec. La ligne
+  // « qui_suis_je » est le miroir d'identité : le widget y pose un ping,
+  // la formule USER() de la colonne Utilisateur révèle le compte courant.
+  { table: "Parametres", rows: [
+    { Cle: "duree_mandat_personnel", Valeur: "3" },
+    { Cle: "duree_mandat_usager", Valeur: "2" },
+    { Cle: "qui_suis_je", Valeur: "" },
+  ], key: "Cle" },
   // Suivi des personnes concernées : paramètres publics de la vue de
   // suivi. Le secrétariat les adapte (contact, courriel, numéro de la page
   // publique « page_suivi », nécessaire pour composer les liens

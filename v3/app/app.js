@@ -9,8 +9,8 @@ import { Store } from "./store.js";
 import { h, annonce } from "./ui.js";
 import { icone } from "./icons.js";
 import {
-  ROLES, roleCourant, setRole, roleActif, appliqueTheme, basculeTheme, themeCourant,
-  sectionsChoisies, setSectionsChoisies, sectionsVisibles, moiId,
+  roleActif, appliqueTheme, basculeTheme, themeCourant, sectionsVisibles, moiId,
+  rattacheIdentite, identiteGrist,
 } from "./roles.js";
 import { logoCeres } from "./logo.js";
 import { renderAccueil } from "./views/accueil.js";
@@ -73,6 +73,13 @@ async function main() {
   rend();
 
   if (!DEMO) {
+    // Qui suis-je : l'adresse du compte Grist se lit du document (ping
+    // USER(), voir api.js) puis se rattache d'elle-même aux tables —
+    // secrétaire, membre. Silencieux si rien ne correspond : le profil
+    // déclaré (Paramètres, Mon profil) reste le secours.
+    api.quiSuisJe().then((email) => {
+      if (email) { rattacheIdentite(store, email); rend(); }
+    }).catch(() => {});
     setInterval(async () => {
       try { await store.charge(); rend(); } catch (e) { /* le prochain cycle réessaiera */ }
     }, POLL_MS);
@@ -82,12 +89,10 @@ async function main() {
 function construisCoquille(racine) {
   racine.replaceChildren();
 
-  // ---- Outils du bandeau : rôle, périmètre, thème ----
-  const selRole = h("select", { id: "sel-role", "aria-label": "Rôle", title: "Rôle" },
-    ...Object.entries(ROLES).map(([k, r]) =>
-      h("option", { value: k, selected: roleCourant() === k || null }, r.libelle)));
-  selRole.addEventListener("change", () => { setRole(selRole.value); rend(); });
-
+  // ---- Outils du bandeau : thème, rafraîchissement ----
+  // Plus de sélecteur de rôle ni de périmètre : l'identité et les droits
+  // viennent du compte Grist (rattacheIdentite au chargement), pas d'un
+  // choix à la main dans l'interface.
   const btnTheme = h("button", {
     class: "btn btn-secondaire btn-petit", id: "btn-theme", title: "Thème clair ou sombre",
     "aria-pressed": themeCourant() === "sombre" ? "true" : "false",
@@ -130,33 +135,11 @@ function construisCoquille(racine) {
         onglet("#/textes", "Textes", "textes", "textes"),
         onglet("#/parametres", "Paramètres", "parametres", "parametres")),
       btnNouvelle,
-      h("div", { class: "bandeau-outils" }, identite, selRole, perimetre(), btnTheme, btnRafraichit)),
+      h("div", { class: "bandeau-outils" }, identite, btnTheme, btnRafraichit)),
     h("main", { id: "contenu", class: "contenu" }),
     h("footer", { class: "pied" },
       h("span", {}, "Cérès — grist-sd-agri v3"),
       h("span", { id: "pied-charge" }, "")));
-}
-
-function perimetre() {
-  if (roleActif().perimetre === "tout") return h("span");
-  const details = h("details", { style: "position:relative" },
-    h("summary", { class: "btn btn-secondaire btn-petit", style: "display:inline-flex;cursor:pointer;list-style:none" }, "Périmètre"));
-  const boite = h("div", {
-    style: "position:absolute;right:0;top:110%;background:var(--fond-carte);border:1px solid var(--bord);border-radius:var(--rayon);padding:0.6rem 0.9rem;min-width:16rem;z-index:30;box-shadow:var(--ombre)",
-  });
-  const choisies = sectionsChoisies() || [];
-  for (const s of store.sections()) {
-    const coche = h("input", { type: "checkbox", checked: choisies.length === 0 || choisies.includes(s.id) || null });
-    coche.addEventListener("change", () => {
-      const actives = [...boite.querySelectorAll("input:checked")].map((i) => Number(i.dataset.id));
-      setSectionsChoisies(actives);
-      rend();
-    });
-    coche.dataset.id = String(s.id);
-    boite.append(h("label", { style: "display:flex;gap:0.5rem;align-items:center;margin:0.2rem 0" }, coche, s.fields.Structure || "Section"));
-  }
-  details.append(boite);
-  return details;
 }
 
 // Onglet de navigation : rôle « tab », focus au clavier par flèches
@@ -219,19 +202,23 @@ function rend() {
   if (pied) pied.textContent = "données du " + (store.chargeLe || new Date()).toLocaleTimeString("fr-FR");
 }
 
-// Identité du bandeau : nom du profil déclaré (« qui suis-je ») et rôle
-// actif. Rester visible même sans sélecteur de rôle (mode widget).
+// Identité du bandeau : nom du profil reconnu (« qui suis-je », lu du
+// compte Grist dès que l'adresse correspond à une ligne du document) et
+// libellé du rôle actif. Aucun sélecteur : le bandeau constate, il ne
+// choisit plus.
 function majIdentite() {
   const boite = document.getElementById("bandeau-identite");
   if (!boite) return;
   const role = roleActif();
   const moi = store.parId("Membres", moiId());
   const nom = moi ? ((moi.fields.Civilite || "") + " " + (moi.fields.Prenom || "") + " " + (moi.fields.NOM || "")).trim() : "";
+  const email = identiteGrist();
   // replaceChildren ne filtre pas les nuls : sans profil declare, le
   // bandeau afficherait le mot null avant le role.
   const enfants = [];
   if (nom) enfants.push(h("strong", {}, nom));
   enfants.push(h("span", { class: "muted" }, (nom ? " · " : "") + role.libelle));
+  if (email) enfants.push(h("span", { class: "muted petit" }, " · " + email));
   boite.replaceChildren(...enfants);
 }
 

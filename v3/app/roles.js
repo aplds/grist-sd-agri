@@ -11,13 +11,16 @@
 //  - l’ASSISTANT IA vit dans l’onglet PARAMÈTRES, réservé aux
 //    propriétaires du document — configuration et usage, clé API comprise.
 //    En attendant le branchement aux comptes Grist (qui lira user.Access),
-//    le rôle SECRÉTAIRE simule le propriétaire.
+//    le rôle SECRÉTAIRE reste le rôle par défaut.
 //
-// Le rôle actif et le périmètre sont mémorisés localement (localStorage) :
-// le branchement sur les comptes Grist viendra avec la stabilisation.
-// Le profil (« qui suis-je »), réglé dans Paramètres, l’est aussi : il
-// pré-sélectionne la personne au clavier dans les formulaires (séance) ;
-// en production, le compte Grist la déterminera.
+// Rôle et identité automatiques (21 décembre 2026) : le sélecteur de
+// rôle a disparu de l’interface — le rôle ne se choisit plus, il se
+// constate. L’identité (« qui suis-je ») se lit du compte Grist au
+// chargement (api.js, quiSuisJe : ping USER() dans Parametres) et se
+// rattache d’elle-même aux lignes du document — secrétaire, membre. Le
+// localStorage ne garde qu’un souvenir (secours si le compte n’est pas
+// reconnu) ; il pré-sélectionne la personne au clavier dans les
+// formulaires (séance).
 
 export const ROLES = {
   secretaire: { libelle: "Secrétaire", ecriture: true, documents: true, perimetre: "tout", messages: true, parametres: true },
@@ -64,6 +67,30 @@ export function moiSecretaire() {
   return Number.isFinite(v) && v > 0 ? v : null;
 }
 export function setMoiSecretaire(id) { localStorage.setItem(CLE_MOI_SECRETAIRE, id ? String(id) : ""); }
+
+// Identité du compte Grist courant : adresse détectée au chargement du
+// widget (voir api.js, quiSuisJe) et rattachée aux tables du document.
+// Le sélecteur de rôle a disparu de l'interface : l'identité ne se
+// déclare plus à la main, elle se lit du compte.
+let identiteAuto = null;
+export function identiteGrist() { return identiteAuto; }
+
+// Rattachement automatique : l'adresse du compte désigne le secrétaire
+// (Secretaires.Email) et, s'il existe, le membre (Membres.Email). La
+// détection prend le dessus sur le profil déclaré ; sans correspondance
+// (compte sans ligne, table absente, lecture seule), le profil déclaré
+// reste. Renvoie ce qui a été reconnu, pour l'afficher.
+export function rattacheIdentite(store, email) {
+  identiteAuto = email || null;
+  if (!email) return null;
+  const sec = store.table("Secretaires")
+    .find((s) => String(s.fields.Email || "").trim().toLowerCase() === email);
+  if (sec) setMoiSecretaire(sec.id);
+  const mem = store.table("Membres")
+    .find((m) => String(m.fields.Email || "").trim().toLowerCase() === email);
+  if (mem) setMoi(mem.id);
+  return { secretaire: sec || null, membre: mem || null };
+}
 
 export function themeCourant() { return localStorage.getItem(CLE_THEME) || "clair"; }
 export function appliqueTheme() { document.documentElement.dataset.theme = themeCourant() === "sombre" ? "sombre" : "clair"; }

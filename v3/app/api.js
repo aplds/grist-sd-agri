@@ -135,6 +135,30 @@ export class ApiGrist {
     return globalThis.grist.docApi.applyUserActions(actions);
   }
 
+  // Adresse du compte Grist courant. Le plugin API ne l'expose pas ; on
+  // la lit par effet de bord : USER() s'évalue dans le contexte de
+  // l'action de l'utilisateur, donc en posant un ping (horodatage) sur la
+  // ligne « qui_suis_je » de la table Parametres, sa colonne formule
+  // Utilisateur se recalcule au nom du compte qui écrit — puis on la
+  // relit. Renvoie null silencieusement si la table manque, si le compte
+  // ne peut pas écrire (lecteur) ou si USER() reste anonyme : le profil
+  // déclaré (Paramètres, Mon profil) fait alors foi.
+  async quiSuisJe() {
+    try {
+      const j = await this._json(await fetch(this._url("/tables/Parametres/records")));
+      const ligne = (j.records || []).find((r) => r.fields && r.fields.Cle === "qui_suis_je");
+      if (!ligne) return null;
+      await this.applique([["UpdateRecord", "Parametres", ligne.id, { Ping: String(Date.now()) }]]);
+      const j2 = await this._json(await fetch(this._url("/tables/Parametres/records")));
+      const apres = (j2.records || []).find((r) => r.id === ligne.id);
+      const u = apres && apres.fields && apres.fields.Utilisateur;
+      if (typeof u !== "string" || !u || u.toLowerCase().startsWith("anonymous")) return null;
+      return u.trim().toLowerCase();
+    } catch {
+      return null;
+    }
+  }
+
   // ---- Pièces jointes (API attachments, éprouvée sur 1.7.22 et sur
   // grist.numerique.gouv.fr via le PoC grist-file-manager) ----
 
@@ -264,6 +288,12 @@ export class ApiDemo {
     const i = t.findIndex((x) => x.id === id);
     if (i >= 0) t.splice(i, 1);
     return true;
+  }
+
+  // Démo : pas de compte Grist derrière, pas d'identité à détecter —
+  // le profil déclaré à la main fait foi.
+  async quiSuisJe() {
+    return null;
   }
 
   // Démo : interprétation minimale des actions utilisateur (le même format
