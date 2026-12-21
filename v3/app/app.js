@@ -78,7 +78,6 @@ async function main() {
 
 function construisCoquille(racine) {
   racine.replaceChildren();
-  const etab = store.etablissement();
 
   // ---- Outils du bandeau : rôle, périmètre, thème ----
   const selRole = h("select", { id: "sel-role", "aria-label": "Rôle", title: "Rôle" },
@@ -97,13 +96,11 @@ function construisCoquille(racine) {
     onclick: () => ctx.recharge(),
   }, icone("rafraichir"), "Rafraîchir");
 
-  // Marque : Cérès par défaut ; le logo de l'établissement le remplace
-  // s'il est déclaré (colonne Logo de la table Etablissement). Le logo par
-  // défaut est inline (currentColor) pour suivre le thème sombre.
+  // Marque : l'outil porte toujours son identité propre (Cérès) ; le logo
+  // de l'établissement reste réservé à l'entête des documents générés.
+  // Le logo est inline (currentColor) pour suivre le thème sombre.
   const marque = h("div", { class: "bandeau-marque" },
-    (etab && etab.fields.Logo)
-      ? h("img", { src: etab.fields.Logo, alt: "Logo de l'établissement", height: "34" })
-      : logoCeres(34),
+    logoCeres(34),
     h("div", { class: "bandeau-titre" },
       h("span", { class: "bandeau-nom" }, "Cérès"),
       h("small", { class: "bandeau-sous" }, "Gestion des sections disciplinaires")));

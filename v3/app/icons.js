@@ -41,6 +41,8 @@ const CHEMINS = {
   dossier: "M2.5 4.5h4l1.2 1.6h5.8v6.4h-11z",
   liste: "M3 4.6h14v1.6H3zM3 9.2h14v1.6H3zM3 13.8h14v1.6H3z",
   grille: "M3 3.6h5.6v5.6H3zM11.4 3.6H17v5.6h-5.6zM3 10.8h5.6v5.6H3zM11.4 10.8H17v5.6h-5.6z",
+  chevron: "M6 3.5 10.5 8 6 12.5",
+  zip: "M3 2.5h10v11H3z M8 2.5v2.6 M8 6.6v1.4 M8 9v1.4 M8 11.4V13",
 };
 
 export const NOMS_ICONES = Object.keys(CHEMINS);
