@@ -9,7 +9,7 @@ const TABLES = [
   "Affaires", "Actes", "Pieces", "Seances", "Participations",
   "Decisions", "Recours", "Documents", "Catalogues", "Etapes", "Documents_actes",
   "Trames", "Formats", "Destinataires", "Messages", "GristHidden_IA",
-  "Affaire_Personnes", "Suivi_Acces", "Suivi_Journal", "Parametres",
+  "Jonctions", "Affaire_Personnes", "Suivi_Acces", "Suivi_Journal", "Parametres",
   "Pub_Habilitations", "Pub_Evenements", "Pub_Documents", "Pub_Parametres",
 ];
 

@@ -70,11 +70,22 @@ export function renderAffaire(cont, ctx) {
   // instruction et son échéance, convocation, décision, recours, visas).
   colonneGauche.append(carteRegularite(affaire, ctx));
 
+  // Jonction : plusieurs affaires jugées par une même décision, l'affaire
+  // de tête portant la décision commune. Réversible à tout moment.
+  colonneGauche.append(carteJonction(affaire, ctx));
+
   if (role.documents === true) {
     const carteDecisions = h("section", { class: "carte", id: "carte-decisions" },
       h("h3", { class: "titre-bloc" }, "Décisions"));
-    const decs = store.decisions(affaire.id);
-    if (role.ecriture) carteDecisions.append(h("div", { style: "margin-bottom:0.6rem" },
+    // Affaire jointe : elle lit la décision commune de son affaire de tête.
+    const jonctionDec = jonctionDeAffaire(store, affaire);
+    const teteJonction = jonctionDec && Number(jonctionDec.fields.Affaire_de_tete) !== Number(affaire.id)
+      ? affairesDeJonctionV3(store, jonctionDec)[0] : null;
+    const decs = teteJonction ? store.decisions(teteJonction.id) : store.decisions(affaire.id);
+    if (teteJonction) carteDecisions.append(h("p", { class: "muted petit", style: "margin:0.2rem 0 0.6rem" },
+      "Décision commune rendue par l’affaire de tête n° " + (teteJonction.fields.Numero || teteJonction.id) +
+      " — cette affaire est jointe. Rien ne s’enregistre ici : la décision se rédige depuis l’affaire de tête."));
+    if (role.ecriture && !teteJonction) carteDecisions.append(h("div", { style: "margin-bottom:0.6rem" },
       h("button", {
         class: "btn btn-petit", id: "btn-nouvelle-decision",
         onclick: () => ouvreAtelier(affaire, ctx),
@@ -92,7 +103,7 @@ export function renderAffaire(cont, ctx) {
         h("td", {}, fmtDate(d.fields.Date_notification)),
         h("td", {}, fmtDate(d.fields.Fin_delai_appel)),
         h("td", {}, badgeStatutDecision(d, store)),
-        role.ecriture ? h("td", {},
+        (role.ecriture && !teteJonction) ? h("td", {},
           h("button", {
             class: "btn btn-secondaire btn-petit btn-icone", title: "Ouvrir l'atelier de décision",
             "aria-label": "Ouvrir l'atelier pour cette décision",
@@ -705,7 +716,7 @@ async function exporteZip(affaire, ctx, pieces, docs, bouton) {
         bytes: html,
       });
     }
-    entrees.push({ nom: "Bordereau.csv", bytes: "\ufeff" + bordereauCsv(affaire, ctx, pieces, docs) });
+    entrees.push({ nom: "Bordereau.csv", bytes: "﻿" + bordereauCsv(affaire, ctx, pieces, docs) });
     const blob = construitZip(entrees);
     const url = URL.createObjectURL(blob);
     const a = h("a", { href: url, download: (affaire.fields.Numero || "affaire") + " - dossier.zip" });
@@ -1676,6 +1687,187 @@ function blocCommissionAffaire(affaire, seance, ctx) {
       }))));
   }
   return h("div", {}, tete, corps);
+}
+
+/* ---- Jonction d'affaires : une décision commune à plusieurs dossiers ---- */
+
+// La jonction à laquelle appartient une affaire (tête ou jointe), ou null.
+function jonctionDeAffaire(store, affaire) {
+  for (const j of store.table("Jonctions")) {
+    if (affairesDeJonctionV3(store, j).some((a) => Number(a.id) === Number(affaire.id))) return j;
+  }
+  return null;
+}
+
+// Les affaires d'une jonction : la tête d'abord, puis les jointes, sans
+// doublon. RefList Grist : ["L", id, id...] ; un tableau nu est accepté.
+function affairesDeJonctionV3(store, jonction) {
+  const brutes = jonction.fields.Affaires_jointes || [];
+  const liste = Array.isArray(brutes) ? (brutes[0] === "L" ? brutes.slice(1) : brutes) : [];
+  const ids = [Number(jonction.fields.Affaire_de_tete), ...liste.map(Number)];
+  const vues = new Set();
+  const out = [];
+  for (const id of ids) {
+    if (vues.has(id)) continue;
+    vues.add(id);
+    const a = store.parId("Affaires", id);
+    if (a) out.push(a);
+  }
+  return out;
+}
+
+function carteJonction(affaire, ctx) {
+  const { store } = ctx;
+  const role = roleActif();
+  const carte = h("section", { class: "carte", id: "carte-jonction" });
+  carte.append(h("h3", { class: "titre-bloc" }, "Jonction d'affaires"));
+  const jonction = jonctionDeAffaire(store, affaire);
+  if (!jonction) {
+    carte.append(h("p", { class: "vide" }, "Cette affaire est jugée seule."));
+    if (role.ecriture) {
+      carte.append(h("button", {
+        class: "btn btn-secondaire btn-petit", id: "btn-joindre-affaire",
+        onclick: () => modalJoindreAffaire(affaire, ctx),
+      }, icone("lien"), "Joindre une affaire"));
+    }
+    return carte;
+  }
+  const groupe = affairesDeJonctionV3(store, jonction);
+  const estTete = Number(jonction.fields.Affaire_de_tete) === Number(affaire.id);
+  carte.append(h("p", { style: "margin:0.4rem 0 0.2rem" },
+    estTete
+      ? "Cette affaire est l'affaire de tête : la décision qu'elle porte juge aussi les affaires jointes."
+      : "Cette affaire est jointe : elle est jugée par la décision commune, que rend l'affaire de tête."));
+  const quand = jonction.fields.Date_de_la_jonction ? " — jonction du " + fmtDate(jonction.fields.Date_de_la_jonction) : "";
+  const motif = jonction.fields.Motif ? " (" + jonction.fields.Motif + ")" : "";
+  carte.append(h("p", { class: "muted petit", style: "margin:0 0 0.5rem" },
+    "Affaires du groupe : " + groupe.map((a) => a.fields.Numero || "#" + a.id).join(", ") + quand + motif));
+  const autres = groupe.filter((a) => Number(a.id) !== Number(affaire.id));
+  if (autres.length) {
+    carte.append(h("ul", { style: "list-style:none;padding:0;margin:0.3rem 0;display:grid;gap:4px" },
+      ...autres.map((a) => h("li", { style: "display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap" },
+        h("a", { href: "#/affaire/" + a.id },
+          (a.fields.Numero || "#" + a.id) + " — " + (store.nomPersonne(a.fields.Poursuivi) || "poursuivi non renseigné")),
+        (role.ecriture && estTete)
+          ? h("button", {
+              class: "btn btn-petit btn-secondaire", type: "button",
+              title: "Déjoindre cette affaire",
+              onclick: () => dejoigneAffaire(a, jonction, ctx),
+            }, icone("fermer"), "Déjoindre")
+          : null))));
+  }
+  if (role.ecriture) {
+    carte.append(h("div", { style: "display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem" },
+      estTete ? h("button", {
+        class: "btn btn-secondaire btn-petit",
+        onclick: () => modalJoindreAffaire(affaire, ctx),
+      }, icone("lien"), "Joindre une autre affaire") : null,
+      h("button", {
+        class: "btn btn-secondaire btn-petit",
+        onclick: () => defaitJonction(jonction, ctx),
+      }, icone("corbeille"), "Défaire la jonction")));
+  }
+  return carte;
+}
+
+// Joindre une affaire : candidates de la même section, actives, libres
+// (une affaire n'appartient qu'à une jonction à la fois).
+function modalJoindreAffaire(affaire, ctx) {
+  const { store } = ctx;
+  const f = affaire.fields;
+  const prises = new Set();
+  for (const j of store.table("Jonctions")) {
+    for (const a of affairesDeJonctionV3(store, j)) prises.add(Number(a.id));
+  }
+  const candidates = store.affaires().filter((a) =>
+    Number(a.id) !== Number(affaire.id) &&
+    !prises.has(Number(a.id)) &&
+    a.fields.Section === f.Section &&
+    !a.fields.Archivee);
+  if (!candidates.length) {
+    modal("Joindre une affaire",
+      h("p", { style: "margin-top:0" },
+        "Aucune autre affaire active de la même section n'est disponible pour une jonction."),
+      []);
+    return;
+  }
+  const sel = h("select", { required: true },
+    ...candidates.map((a) => h("option", { value: String(a.id) },
+      (a.fields.Numero || "#" + a.id) + " — " + (store.nomPersonne(a.fields.Poursuivi) || "sans nom"))));
+  const inpDate = h("input", { type: "date", required: true });
+  inpDate.value = aujourdhui();
+  const inpMotif = h("input", { type: "text", autocomplete: "off", placeholder: "facultatif" });
+  modal("Joindre une affaire",
+    h("div", { style: "display:grid;gap:0.7rem" },
+      h("p", { style: "margin:0" },
+        "Les affaires seront jugées par une même décision, rendue par la présente affaire (affaire de tête). " +
+        "La jonction est réversible : la défaire rend à chaque affaire son indépendance, la notification reste affaire par affaire."),
+      champLibelle("Affaire à joindre", sel),
+      champLibelle("Date de la jonction", inpDate),
+      champLibelle("Motif", inpMotif)),
+    [{
+      libelle: "Joindre",
+      fait: async () => {
+        const cible = Number(sel.value);
+        const existante = jonctionDeAffaire(store, affaire);
+        if (existante) {
+          const ids = affairesDeJonctionV3(store, existante).map((a) => Number(a.id));
+          await ctx.api.update("Jonctions", existante.id, {
+            Affaires_jointes: ["L", ...new Set([...ids, cible])],
+          });
+        } else {
+          await ctx.api.create("Jonctions", {
+            Affaire_de_tete: Number(affaire.id),
+            Affaires_jointes: ["L", Number(affaire.id), cible],
+            Date_de_la_jonction: inpDate.value || null,
+            Motif: inpMotif.value || "",
+          });
+        }
+        await ctx.recharge();
+        annonce("Affaire jointe : une décision commune jugera les dossiers du groupe.");
+      },
+    }]);
+}
+
+// Déjoindre une affaire : elle quitte le groupe ; s'il ne reste que la
+// tête, la jonction disparaît d'elle-même.
+function dejoigneAffaire(a, jonction, ctx) {
+  modal("Déjoindre " + (a.fields.Numero || "l'affaire"),
+    h("p", { style: "margin-top:0" },
+      "Cette affaire reprend son indépendance : elle ne sera plus jugée par la décision commune du groupe."),
+    [{
+      libelle: "Déjoindre",
+      fait: async () => {
+        const groupe = affairesDeJonctionV3(ctx.store, jonction).map((x) => Number(x.id));
+        const restants = groupe.filter((id) => id !== Number(a.id));
+        if (restants.length <= 1) {
+          await ctx.api.supprime("Jonctions", jonction.id);
+        } else {
+          await ctx.api.update("Jonctions", jonction.id, { Affaires_jointes: ["L", ...restants] });
+        }
+        await ctx.recharge();
+        annonce("Affaire déjointe.");
+      },
+    }]);
+}
+
+// Défaire la jonction : le groupe entier se dissout, chaque affaire
+// reprend son indépendance (les décisions de la tête redeviennent siennes).
+function defaitJonction(jonction, ctx) {
+  modal("Défaire la jonction",
+    h("div", {},
+      h("p", { style: "margin-top:0" },
+        "Le groupe se dissout : chaque affaire reprend son indépendance et ses décisions lui appartiennent à nouveau."),
+      h("p", { class: "muted petit" },
+        "La décision commune enregistrée reste à l'affaire de tête ; les affaires jointes repartent sans décision propre.")),
+    [{
+      libelle: "Défaire la jonction",
+      fait: async () => {
+        await ctx.api.supprime("Jonctions", jonction.id);
+        await ctx.recharge();
+        annonce("Jonction défaite.");
+      },
+    }]);
 }
 
 // Programmer la séance d'examen depuis la fiche : crée la séance, puis

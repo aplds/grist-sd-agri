@@ -761,6 +761,21 @@ export const TABLES = [
     ],
   },
 
+  // Jonctions : plusieurs affaires jugées par une même décision. Rien
+  // n'est fusionné : une affaire jointe lit la décision de son affaire de
+  // tête, et défaire la jonction (supprimer la ligne) rend à chaque affaire
+  // son indépendance — c'est ce qui rend l'opération réversible.
+  {
+    id: "Jonctions",
+    columns: [
+      ref("Affaire_de_tete", "Affaire de tête", "Affaires", "Numero"),
+      ref("Affaires_jointes", "Affaires jointes", "Affaires", "Numero", true),
+      col("Date_de_la_jonction", "Date de la jonction", { type: "Date" }),
+      col("Motif", "Motif", { type: "Text" }),
+      col("Observations", "Observations", { type: "LongText" }),
+    ],
+  },
+
   // 12. Documents : chaque document généré, rattaché à l'acte qui l'appelle.
   {
     id: "Documents",
