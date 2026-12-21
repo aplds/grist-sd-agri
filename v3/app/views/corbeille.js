@@ -9,6 +9,7 @@ import { h, modal, alerte, fmtDate, aujourdhui } from "../ui.js";
 import { roleActif } from "../roles.js";
 import { icone } from "../icons.js";
 import { fmtTaille } from "../api.js";
+import { boutonExportListe } from "../exports.js";
 
 export function renderCorbeille(cont, ctx) {
   const { store } = ctx;
@@ -21,6 +22,23 @@ export function renderCorbeille(cont, ctx) {
       h("p", { class: "muted" },
         "Pièces mises de côté, restituables tant que la corbeille n'est pas vidée.")),
     h("div", { class: "page-head-actions" },
+      pieces.length ? boutonExportListe({
+        id: "btn-export-corbeille",
+        titre: "Corbeille",
+        sousTitre: "Pièces mises de côté",
+        nomFichier: "corbeille",
+        donnees: () => ({
+          colonnes: ["N° bordereau", "Désignation", "Nature", "Dossier", "Affaire", "Mise de côté le"],
+          lignes: pieces.map((p) => [
+            String(p.fields.Numero_bordereau || ""),
+            p.fields.Designation || "",
+            p.fields.Nature || "",
+            p.fields.Dossier || "",
+            p.fields.Affaire ? (store.champ("Affaires", p.fields.Affaire, "Numero") || "Affaire") : "",
+            fmtDate(p.fields.Date_corbeille),
+          ]),
+        }),
+      }) : null,
       h("button", {
         class: "btn btn-danger", id: "btn-vider",
         disabled: !pieces.length || null,
