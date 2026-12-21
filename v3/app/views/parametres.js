@@ -19,6 +19,7 @@ import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, 
 import { construitClasseur } from "../xlsx.js";
 import { BALISES_TRAME } from "../generation.js";
 import { barreOutils } from "./document.js";
+import { procedure, compositionAttendue, collegeDe, libelleFormation, libelleOrgane, LIBELLES_COLLEGES_V3, REGIME_EC } from "../procedure.js";
 
 const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
 
@@ -318,6 +319,7 @@ function pageSections(ctx, idSection) {
     h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem;margin:0.4rem 0 0.8rem" },
       btnMembre, ...boutonsEcrire),
     tableauComposition,
+    blocProcedureComposition(section, membresSection),
     h("h3", { class: "sous-titre" }, "Durées de mandat"),
     h("p", { class: "muted petit" },
       "R. 812-24-20 : la fin d'un mandat suit la catégorie du membre. La fin se précalcule à partir de ces durées (veille de l'anniversaire du début), champ par champ modifiable."),
@@ -326,6 +328,48 @@ function pageSections(ctx, idSection) {
       { principal: "Mandat des représentants des usagers", secondaire: ans(dur.usager) },
     ]),
     btnDurees);
+}
+
+// Procédure et composition attendue (portage v1) : la confrontation des
+// membres saisis aux effectifs attendus par les textes, collège par
+// collège, et la formation appelée à juger — selon le grade du poursuivi
+// pour les enseignants-chercheurs.
+function blocProcedureComposition(section, membresSection) {
+  const d = procedure(section);
+  const comp = compositionAttendue(section);
+  const libelles = LIBELLES_COLLEGES_V3[d.public] || {};
+  const compteParCollege = new Map();
+  for (const m of membresSection) {
+    const cle = collegeDe(m);
+    if (cle) compteParCollege.set(cle, (compteParCollege.get(cle) || 0) + 1);
+  }
+  const lignes = comp.sectionListe.map((poste) => {
+    const saisis = compteParCollege.get(poste.cle) || 0;
+    const conforme = saisis >= poste.n;
+    return h("tr", {},
+      h("td", {}, libelles[poste.cle] || poste.label),
+      h("td", { class: "mono" }, String(poste.n)),
+      h("td", { class: "mono" }, String(saisis)),
+      h("td", {}, conforme
+        ? h("span", { class: "badge badge-vert" }, "Conforme")
+        : h("span", { class: "badge badge-orange" }, "Écart : " + (poste.n - saisis) + " à pourvoir")));
+  });
+  const grades = comp.formationParGrade
+    ? h("ul", { class: "liste-nue petit" },
+        h("li", {}, "Professeur ou directeur de recherche poursuivi : " + comp.formationParGrade.professeurs.reduce((s, m) => s + m.n, 0) + " membres."),
+        h("li", {}, "Maître de conférences ou chargé de recherche poursuivi : " + comp.formationParGrade.maitres.reduce((s, m) => s + m.n, 0) + " membres."),
+        h("li", {}, "Autre personnel exerçant des fonctions d'enseignement poursuivi : " + comp.formationParGrade.enseignants.reduce((s, m) => s + m.n, 0) + " membres."))
+    : h("p", { class: "muted petit" }, comp.formation ? libelleFormation(section) + " : " + comp.formation + "." : "");
+  return h("div", { id: "bloc-procedure-composition" },
+    h("h3", { class: "sous-titre" }, "Procédure et composition attendue"),
+    h("p", { class: "muted petit" },
+      libelleOrgane(section) + ". " + comp.quorum?.regle || ""),
+    h("table", { class: "tableau" },
+      h("thead", {}, h("tr", {},
+        h("th", {}, "Collège"), h("th", {}, "Attendu"), h("th", {}, "Saisis"), h("th", {}, "Conformité"))),
+      h("tbody", {}, ...lignes)),
+    h("p", { class: "muted petit" }, comp.note),
+    grades);
 }
 
 // Réglage des durées de mandat : deux clés dans la table Parametres.

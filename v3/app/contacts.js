@@ -20,12 +20,12 @@ export function mailtoDe(emails, sujet) {
 
 /** Adresses distinctes d'un groupe [{ nom, email }]. */
 export function adressesDe(gens) {
-  return [...new Set(gens.map((g) => String(g.email || "").trim()).filter(Boolean))];
+  return [...new Set((gens || []).filter(Boolean).map((g) => String(g.email || "").trim()).filter(Boolean))];
 }
 
 /** Noms des seuls destinataires qui ont une adresse. */
 export function nomsDe(gens) {
-  return gens.filter((g) => String(g.email || "").trim()).map((g) => g.nom).filter(Boolean);
+  return (gens || []).filter(Boolean).filter((g) => String(g.email || "").trim()).map((g) => g.nom).filter(Boolean);
 }
 
 /**
