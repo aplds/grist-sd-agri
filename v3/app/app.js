@@ -44,7 +44,16 @@ async function main() {
     // pour montrer la conversation sans clé API.
     window.__SD_DEMO = true;
     const { demo } = await import("./demo/fixture.js");
-    api = new ApiDemo(demo());
+    // Mode autonome : la démo persistante, activée depuis les
+    // Paramètres. L'état sauvegardé dans le navigateur reprend la
+    // main sur la fixture ; sans lui, la démo reste éphémère.
+    const AUTO = new URLSearchParams(location.search).has("autonome");
+    let donnees = demo();
+    if (AUTO) {
+      const { chargeEtat } = await import("./autonome.js");
+      donnees = chargeEtat() || demo();
+    }
+    api = new ApiDemo(donnees, { autonome: AUTO });
     // Poignée de recette, mode démo uniquement : la recette lit les
     // tables en mémoire (double écriture Pub_) sans toucher au code.
     window.__SD_API = api;
@@ -263,6 +272,22 @@ function panelInitialisation() {
         boite.prepend(h("div", { class: "alerte" }, "Échec de l'initialisation : " + e));
       }
     } }, "Initialiser l'établissement"));
+  // Mode autonome : les données d'exemple se rechargent d'un clic, sans
+  // passer par l'initialisation à vide.
+  if (new URLSearchParams(location.search).has("autonome")) {
+    boite.append(h("button", {
+      class: "btn btn-secondaire", id: "btn-exemples-autonome", style: "margin-top:0.6rem",
+      onclick: async () => {
+        const btn = document.getElementById("btn-exemples-autonome");
+        btn.disabled = true;
+        const { demo } = await import("./demo/fixture.js");
+        const { sauveEtat } = await import("./autonome.js");
+        api.donnees = demo();
+        sauveEtat(api.donnees);
+        await ctx.recharge();
+      },
+    }, icone("restaurer"), "Recharger les données d'exemple"));
+  }
   return boite;
 }
 

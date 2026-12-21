@@ -22,6 +22,7 @@ import { barreOutils } from "./document.js";
 import { procedure, compositionAttendue, collegeDe, libelleFormation, libelleOrgane, LIBELLES_COLLEGES_V3, REGIME_EC } from "../procedure.js";
 import { numeroerActes, registreActes, COLONNES_REGISTRE } from "../registre.js";
 import { boutonExportListe } from "../exports.js";
+import { actif, journal, videJournal, serveur, setServeur, diagnostique, effaceEtat, sauveEtat } from "../autonome.js";
 import { anneauSVG, camembertSVG, colonnesSVG, barresHTML, legendeHTML } from "../graphes.js";
 
 const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
@@ -42,12 +43,17 @@ const SOUS_PAGES = [
   { id: "donnees", label: "Données", groupe: "Outil" },
   { id: "import", label: "Import", groupe: "Outil" },
   { id: "profil", label: "Mon profil", groupe: "Outil" },
+  { id: "autonome", label: "Mode autonome", groupe: "Outil", demo: true },
 ];
 
 // En production, ces pages reviennent à tous les secrétaires du document, pas
 // à ses seuls propriétaires : les destinataires des courriers se tiennent à
 // jour au fil des affaires, et l'identité suivra le compte Grist.
 const PARTAGE_SECRETAIRES = new Set(["destinataires", "profil"]);
+
+// La page « Mode autonome » n'existe qu'en démo : en production, l'outil
+// vit dans son document Grist et l'édition locale n'a pas de sens.
+const DEMO = new URLSearchParams(location.search).has("demo");
 
 const PAGES = {
   sections: pageSections,
@@ -63,6 +69,7 @@ const PAGES = {
   donnees: pageDonnees,
   import: pageImport,
   profil: pageProfil,
+  autonome: pageAutonome,
 };
 
 export function renderParametres(cont, ctx) {
@@ -85,7 +92,7 @@ function sousNav(active) {
     ...groupes.map((g) => h("div", { class: "sous-nav-groupe" },
       h("span", { class: "sous-nav-nom" }, g),
       h("ul", { class: "sous-nav-liste" },
-        ...SOUS_PAGES.filter((p) => p.groupe === g).map((p) =>
+        ...SOUS_PAGES.filter((p) => p.groupe === g && (!p.demo || DEMO)).map((p) =>
           h("li", {}, h("a", {
             class: "sous-nav-lien" + (p.id === active ? " actif" : ""),
             href: "#/parametres/" + p.id,
@@ -1739,4 +1746,122 @@ function pageImport(ctx) {
       "Le format attendu est celui de la sauvegarde complète (page Données). Les lignes existantes sont mises à jour, les autres créées, et les références réécrites vers les nouveaux identifiants. La zone publique et les habilitations de suivi ne se restaurent pas : elles se régénèrent par le widget."),
     h("div", { style: "display:grid;gap:0.6rem;max-width:42rem" },
       inpJson, etatJson, btnJson));
+}
+
+// ---- Mode autonome : l'édition locale, hors de tout serveur Grist ----
+
+// Horodatage lisible d'une entrée de journal : date et heure locales.
+function fmtJournal(dateIso) {
+  const d = new Date(dateIso);
+  return d.toLocaleDateString("fr-FR") + " " + d.toLocaleTimeString("fr-FR");
+}
+
+function pageAutonome(ctx) {
+  // En production, l'outil vit dans son document Grist.
+  if (!DEMO) {
+    return panneau("Mode autonome",
+      "En production, Cérès vit dans son document Grist : l'édition locale n'existe que dans la démo (?demo=1).");
+  }
+  // Démo éphémère : un bouton pour basculer en édition persistante.
+  if (!actif()) {
+    return panneau("Mode autonome",
+      "L'édition locale, hors de tout serveur Grist : les saisies restent dans ce navigateur (stockage local), avec le journal des opérations, le diagnostic de connexion et la remise à zéro. La démo, elle, reste éphémère : tout disparaît à la fermeture de l'onglet.",
+      h("button", {
+        class: "btn", id: "btn-active-autonome",
+        onclick: () => {
+          const u = new URL(location.href);
+          u.searchParams.set("demo", "1");
+          u.searchParams.set("autonome", "1");
+          u.hash = "#/parametres/autonome";
+          location.href = u.href;
+        },
+      }, icone("parametres"), "Activer le mode autonome"));
+  }
+
+  // Mode autonome actif : l'état, le journal, le serveur déclaré,
+  // la restauration des exemples et la remise à zéro.
+  const operations = journal();
+
+  const btnVideJournal = h("button", {
+    class: "btn btn-secondaire btn-petit", id: "btn-vide-journal",
+    disabled: !operations.length || null,
+    onclick: async () => { videJournal(); await ctx.rend(); annonce("Journal des opérations vidé."); },
+  }, icone("corbeille"), "Vider le journal");
+
+  const champServeur = h("input", {
+    type: "url", id: "champ-serveur-grist", value: serveur(),
+    placeholder: "https://… (adresse du document Grist)",
+    style: STYLE_CHAMP_IA,
+  });
+  const btnServeur = h("button", {
+    class: "btn btn-secondaire btn-petit", id: "btn-enregistre-serveur",
+    onclick: () => {
+      setServeur(champServeur.value);
+      annonce("Serveur Grist déclaré : " + (champServeur.value.trim() || "aucun"));
+    },
+  }, icone("check"), "Déclarer");
+
+  const zoneDiagnostic = h("span", { class: "muted petit", id: "zone-diagnostic" }, "Aucun test lancé.");
+  const btnDiagnostic = h("button", {
+    class: "btn btn-secondaire btn-petit", id: "btn-diagnostic",
+    onclick: async () => {
+      const url = champServeur.value.trim();
+      if (!url) { zoneDiagnostic.textContent = "Aucune adresse déclarée."; return; }
+      zoneDiagnostic.textContent = "Test en cours…";
+      const controleur = new AbortController();
+      const minuteur = setTimeout(() => controleur.abort(), 5000);
+      const resultat = await diagnostique(url, controleur.signal);
+      clearTimeout(minuteur);
+      zoneDiagnostic.textContent = resultat.ok
+        ? "Réponse reçue (statut " + resultat.statut + ") en " + resultat.ms + " ms."
+        : "Injoignable : " + (resultat.erreur || "statut " + resultat.statut) + " (" + resultat.ms + " ms).";
+    },
+  }, icone("rafraichir"), "Tester la connexion");
+
+  const btnExemples = h("button", {
+    class: "btn btn-secondaire btn-petit", id: "btn-restaure-exemples",
+    onclick: () => modal("Restaurer les exemples",
+      h("p", {}, "Les données d'exemple reviennent : tout ce qui a été saisi en mode autonome sera remplacé. Cette action est irréversible."),
+      [{ libelle: "Restaurer les exemples", fait: async () => {
+        const { demo } = await import("../demo/fixture.js");
+        ctx.api.donnees = demo();
+        sauveEtat(ctx.api.donnees);
+        await ctx.recharge();
+        annonce("Exemples restaurés.");
+      } }]),
+  }, icone("restaurer"), "Restaurer les exemples");
+
+  const btnZero = h("button", {
+    class: "btn btn-danger btn-petit", id: "btn-remise-a-zero",
+    onclick: () => modal("Remettre à zéro",
+      h("p", {}, "Toutes les tables seront vidées : affaires, actes, séances, décisions, pièces, documents, réglages. Le journal des opérations, lui, reste. L'outil reviendra ensuite à son écran d'initialisation : de là, la structure se recrée à vide, ou les données d'exemple se rechargement. Cette action est irréversible."),
+      [{ libelle: "Tout remettre à zéro", fait: async () => {
+        const vide = {};
+        for (const t of Object.keys(ctx.api.donnees)) vide[t] = [];
+        ctx.api.donnees = vide;
+        sauveEtat(vide);
+        await ctx.recharge();
+        annonce("Document remis à zéro.");
+      } }]),
+  }, icone("corbeille"), "Remettre à zéro");
+
+  return panneau("Mode autonome",
+    "Édition locale, hors de tout serveur : chaque saisie s'écrit dans le stockage de ce navigateur et s'y retrouve au prochain passage. Rien ne quitte la machine.",
+    h("h3", { class: "aide-intertitre" }, "Journal des opérations (" + operations.length + ")"),
+    operations.length
+      ? h("div", { style: "display:flex;gap:0.4rem;flex-wrap:wrap;margin:0.4rem 0" }, btnVideJournal)
+      : null,
+    operations.length
+      ? h("ul", { class: "liste-reglage", id: "liste-journal" },
+          ...operations.slice(0, 30).map((e) => h("li", { class: "liste-reglage-ligne" },
+            h("span", { class: "liste-reglage-principal" }, fmtJournal(e.date) + " — " + e.action + ", " + e.table),
+            h("span", { class: "muted petit" }, e.detail || ""))))
+      : h("p", { class: "muted petit", id: "journal-vide" }, "Aucune opération enregistrée pour l'instant."),
+    h("h3", { class: "aide-intertitre" }, "Serveur Grist déclaré"),
+    h("p", { class: "muted petit" }, "L'adresse du document auquel revenir le jour où l'édition locale ne suffit plus. Le diagnostic vérifie qu'elle répond."),
+    h("div", { style: "display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center" },
+      champServeur, btnServeur, btnDiagnostic),
+    h("p", { style: "margin:0.4rem 0 0" }, zoneDiagnostic),
+    h("h3", { class: "aide-intertitre" }, "Les données"),
+    h("div", { style: "display:flex;gap:0.4rem;flex-wrap:wrap" }, btnExemples, btnZero));
 }
