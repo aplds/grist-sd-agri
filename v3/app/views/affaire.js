@@ -9,6 +9,7 @@ import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE } from "../../schema.js";
 import { rendDocument, telecharge } from "../generation.js";
 import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
+import { construitZip } from "../zip.js";
 
 export function renderAffaire(cont, ctx) {
   const { store } = ctx;
@@ -48,60 +49,13 @@ export function renderAffaire(cont, ctx) {
   }
 
 
-  // Dossier unifié : pièces et documents générés dans une seule arborescence ;
-  // la présentation (liste ou grille) est un choix qui se garde d'une fois sur l'autre.
+  // Dossier de l'affaire : explorateur unique (pièces, documents générés),
+  // recherche, dossiers repliables et export .zip (sauvegarde hors Grist).
   if (role.documents) {
-    colonneDroite.append(h("h3", { class: "titre-bloc" }, "Dossier de l'affaire"));
     const pieces = role.documents === true ? store.pieces(affaire.id) : [];
     const docs = store.documents(affaire.id).filter((d) =>
       role.documents === "finalises" ? d.fields.Statut === "Signé" : true);
-    const deposable = role.ecriture && role.documents === true;
-    const conteneur = deposable
-      ? h("div", { class: "zone-depot", id: "zone-depot-pieces" })
-      : h("div", { id: "zone-depot-pieces" });
-    const rendVue = () => {
-      const vue = localStorage.getItem("sd-dossier-vue") === "grille" ? "grille" : "liste";
-      const arbre = arbreDossier(pieces, docs);
-      const vide = !pieces.length && !docs.length && !arbre.enfants.size;
-      conteneur.replaceChildren(...[
-        h("div", { class: "dossier-barre" },
-          h("span", { class: "dossier-bascule", role: "group", "aria-label": "Mode d'affichage du dossier" },
-            h("button", {
-              class: "btn btn-petit btn-secondaire btn-icone" + (vue === "liste" ? " actif" : ""),
-              "aria-pressed": String(vue === "liste"),
-              title: "Vue en liste", "aria-label": "Afficher le dossier en liste",
-              onclick: () => { localStorage.setItem("sd-dossier-vue", "liste"); rendVue(); },
-            }, icone("liste")),
-            h("button", {
-              class: "btn btn-petit btn-secondaire btn-icone" + (vue === "grille" ? " actif" : ""),
-              "aria-pressed": String(vue === "grille"),
-              title: "Vue en grille", "aria-label": "Afficher le dossier en grille",
-              onclick: () => { localStorage.setItem("sd-dossier-vue", "grille"); rendVue(); },
-            }, icone("grille")))),
-        vide
-          ? h("p", { class: "vide" }, "Dossier vide.")
-          : (vue === "grille"
-            ? grilleDossier(arbre, 0, affaire, ctx, role)
-            : rangeeDossier(arbre, 0, affaire, ctx, role)),
-        deposable ? h("p", { class: "zone-depot-hint" },
-          "Déposez un fichier ici pour l'ajouter au dossier — ou « Ajouter une pièce ». Limite : " +
-          LIMITE_PIECE_MO + " Mo par fichier.") : null,
-      ].filter(Boolean));
-    };
-    rendVue();
-    if (deposable) {
-      // Zone de dépôt : le glisser-déposer d'un fichier sur le dossier ouvre le
-      // formulaire de pièce pré-rempli (le bouton reste la voie clavier).
-      conteneur.addEventListener("dragover", (e) => { e.preventDefault(); conteneur.classList.add("survol"); });
-      conteneur.addEventListener("dragleave", () => conteneur.classList.remove("survol"));
-      conteneur.addEventListener("drop", (e) => {
-        e.preventDefault();
-        conteneur.classList.remove("survol");
-        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (f) formePiece(affaire, ctx, f);
-      });
-    }
-    colonneDroite.append(conteneur);
+    colonneDroite.append(dossierAffaire(affaire, ctx, role, pieces, docs));
   }
 
   grille.append(colonneGauche);
@@ -369,20 +323,6 @@ function arbrePieces(pieces) {
   return racine;
 }
 
-function rangeeDossier(noeud, profondeur, affaire, ctx, role) {
-  const cont = h("div", { class: "dossier" });
-  if (noeud.nom) cont.append(h("div", {
-    class: "dossier-titre",
-    style: "padding-left:" + (profondeur * 16) + "px",
-  }, icone("dossier"), noeud.nom));
-  const retrait = profondeur + (noeud.nom ? 1 : 0);
-  for (const enfant of [...noeud.enfants.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr")))
-    cont.append(rangeeDossier(enfant, retrait, affaire, ctx, role));
-  for (const p of noeud.pieces) cont.append(rangeePiece(p, retrait, affaire, ctx, role));
-  for (const d of noeud.docs || []) cont.append(rangeeDocument(d, retrait, affaire, ctx, role));
-  return cont;
-}
-
 function rangeePiece(p, profondeur, affaire, ctx, role) {
   return h("div", { class: "piece-rangee", style: "padding-left:" + (profondeur * 16) + "px" },
     h("span", { class: "mono petit muted" }, String(p.fields.Numero_bordereau || "—")),
@@ -394,15 +334,259 @@ function rangeePiece(p, profondeur, affaire, ctx, role) {
       boutonCorbeillePiece(p, ctx, role)));
 }
 
-// Dossier unifié : les documents générés rejoignent l'arborescence des pièces
-// dans un dossier racine dédié, ouvert comme les autres.
-function arbreDossier(pieces, documents) {
-  const racine = arbrePieces(pieces);
-  if (documents.length) {
-    if (!racine.enfants.has("Documents")) racine.enfants.set("Documents", { nom: "Documents", enfants: new Map(), pieces: [], docs: [] });
-    racine.enfants.get("Documents").docs = documents;
+// ---- Explorateur du dossier : pièces et documents générés, export .zip ----
+
+// Onglet actif et dossiers repliés : mémorisés d'une fois sur l'autre.
+// Par défaut tout est déplié ; seuls les dossiers refermés se retiennent.
+const CLE_ONGLET_DOSSIER = "sd-dossier-onglet";
+const CLE_FERMES_DOSSIER = "sd-dossier-fermes";
+
+function litFerme() {
+  try { return new Set(JSON.parse(localStorage.getItem(CLE_FERMES_DOSSIER) || "[]")); }
+  catch { return new Set(); }
+}
+
+function sauveFerme(fermes) {
+  try { localStorage.setItem(CLE_FERMES_DOSSIER, JSON.stringify([...fermes])); } catch {}
+}
+
+// Recherche : une pièce répond si sa désignation, sa nature, son dossier,
+// son numéro de bordereau ou le nom de son fichier contient le terme.
+function pieceCorrespond(p, q, ctx) {
+  const champs = [
+    p.fields.Designation, p.fields.Nature, p.fields.Dossier, p.fields.Numero_bordereau,
+    ...ctx.store.idsFichier(p).map((id) => ctx.store.nomFichier(id)),
+  ].filter(Boolean).map(String);
+  return champs.some((c) => c.toLowerCase().includes(q));
+}
+
+function docCorrespond(d, q, ctx) {
+  const champs = [
+    nomDoc(d, ctx.store), d.fields.Statut,
+    d.fields.Acte ? ctx.store.champ("Actes", d.fields.Acte, "Type") : null,
+    d.fields.Date ? fmtDate(d.fields.Date) : null,
+  ].filter(Boolean);
+  return champs.some((c) => String(c).toLowerCase().includes(q));
+}
+
+// Carte dossier : en-tête (compteurs, recherche, export, ajout), onglets
+// Pièces / Documents générés, arborescence repliable. Le président ne voit
+// que les documents finalisés, sans onglets.
+function dossierAffaire(affaire, ctx, role, pieces, docs) {
+  const avecOnglets = role.documents === true;
+  const deposable = role.ecriture && avecOnglets;
+  const carte = h("div", { class: "dossier-carte", id: "zone-depot-pieces" });
+  const etat = {
+    onglet: avecOnglets
+      ? (localStorage.getItem(CLE_ONGLET_DOSSIER) === "documents" ? "documents" : "pieces")
+      : "documents",
+    recherche: "",
+    fermes: litFerme(),
+    toutOuvert: false,
+    rend: null,
+  };
+  const inpRecherche = h("input", {
+    type: "search", class: "dossier-recherche", id: "dossier-recherche",
+    placeholder: "Rechercher…", "aria-label": "Rechercher dans le dossier",
+    oninput: (e) => { etat.recherche = e.target.value.trim().toLowerCase(); etat.rend(); },
+  });
+  const btnExport = h("button", {
+    class: "btn btn-petit btn-secondaire", id: "btn-export-zip",
+    title: "Télécharger tout le dossier (pièces, documents, bordereau) dans une archive .zip",
+    onclick: () => exporteZip(affaire, ctx, pieces, docs, btnExport),
+  }, icone("zip"), "Exporter (.zip)");
+  const btnAjout = role.ecriture && avecOnglets
+    ? h("button", { class: "btn btn-petit", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce")
+    : null;
+  const compteurs = (avecOnglets
+    ? pieces.length + " pièce" + (pieces.length > 1 ? "s" : "") + " · "
+    : "") + docs.length + " document" + (docs.length > 1 ? "s" : "") + " généré" + (docs.length > 1 ? "s" : "");
+  const corps = h("div", { class: "dossier-corps", id: "dossier-corps", role: "tabpanel" });
+
+  const ongletPieces = h("button", {
+    class: "dossier-onglet", role: "tab", id: "onglet-dossier-pieces",
+    "aria-selected": String(etat.onglet === "pieces"), "aria-controls": "dossier-corps",
+    onclick: () => choisitOnglet("pieces"),
+  }, "Pièces", h("span", { class: "dossier-nb" }, String(pieces.length)));
+  const ongletDocs = h("button", {
+    class: "dossier-onglet", role: "tab", id: "onglet-dossier-documents",
+    "aria-selected": String(etat.onglet === "documents"), "aria-controls": "dossier-corps",
+    onclick: () => choisitOnglet("documents"),
+  }, "Documents générés", h("span", { class: "dossier-nb" }, String(docs.length)));
+
+  function choisitOnglet(onglet) {
+    if (etat.onglet === onglet) return;
+    etat.onglet = onglet;
+    try { localStorage.setItem(CLE_ONGLET_DOSSIER, onglet); } catch {}
+    majOnglets();
+    etat.rend();
   }
-  return racine;
+  function majOnglets() {
+    ongletPieces.classList.toggle("actif", etat.onglet === "pieces");
+    ongletPieces.setAttribute("aria-selected", String(etat.onglet === "pieces"));
+    ongletDocs.classList.toggle("actif", etat.onglet === "documents");
+    ongletDocs.setAttribute("aria-selected", String(etat.onglet === "documents"));
+  }
+
+  etat.rend = () => {
+    const q = etat.recherche;
+    etat.toutOuvert = !!q;
+    let enfants;
+    if (avecOnglets && etat.onglet === "pieces") {
+      const vues = q ? pieces.filter((p) => pieceCorrespond(p, q, ctx)) : pieces;
+      enfants = [
+        h("div", { class: "dossier-arbre" },
+          ...arbrePlie(arbrePieces(vues), 0, "", etat, affaire, ctx, role)),
+        vues.length ? null : h("p", { class: "vide" },
+          q ? "Aucune pièce ne correspond à la recherche." : "Dossier vide."),
+        deposable ? h("p", { class: "zone-depot-hint" },
+          "Déposez un fichier ici pour l'ajouter au dossier — ou « Ajouter une pièce ». Limite : " +
+          LIMITE_PIECE_MO + " Mo par fichier.") : null,
+      ];
+    } else {
+      const vues = q ? docs.filter((d) => docCorrespond(d, q, ctx)) : docs;
+      enfants = [
+        ...vues.map((d) => rangeeDocument(d, 0, affaire, ctx, role)),
+        vues.length ? null : h("p", { class: "vide" },
+          q ? "Aucun document ne correspond à la recherche." : "Aucun document généré."),
+      ];
+    }
+    corps.replaceChildren(...enfants.filter(Boolean));
+  };
+
+  majOnglets();
+  etat.rend();
+  carte.append(...[
+    h("div", { class: "dossier-entete" },
+      h("div", {},
+        h("h3", { class: "titre-bloc" }, "Dossier de l'affaire"),
+        h("p", { class: "dossier-compteurs" }, compteurs)),
+      h("div", { class: "dossier-outils" }, inpRecherche, btnExport, btnAjout)),
+    avecOnglets
+      ? h("div", { class: "dossier-onglets", role: "tablist", "aria-label": "Sections du dossier" }, ongletPieces, ongletDocs)
+      : null,
+    corps,
+  ].filter(Boolean));
+
+  if (deposable) {
+    // Zone de dépôt : le glisser-déposer d'un fichier sur le dossier ouvre le
+    // formulaire de pièce pré-rempli (le bouton reste la voie clavier).
+    carte.addEventListener("dragover", (e) => { e.preventDefault(); carte.classList.add("survol"); });
+    carte.addEventListener("dragleave", () => carte.classList.remove("survol"));
+    carte.addEventListener("drop", (e) => {
+      e.preventDefault();
+      carte.classList.remove("survol");
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) formePiece(affaire, ctx, f);
+    });
+  }
+  return carte;
+}
+
+// Arborescence repliable : chaque dossier est un bouton (chevron, nom,
+// effectif) ; refermé d'une fois sur l'autre, tout est déplié par défaut.
+// Pendant une recherche, tout se déplie pour montrer les résultats.
+function arbrePlie(noeud, profondeur, chemin, etat, affaire, ctx, role) {
+  const cont = [];
+  for (const enfant of [...noeud.enfants.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr"))) {
+    const cheminEnfant = chemin ? chemin + "/" + enfant.nom : enfant.nom;
+    const ouvert = etat.toutOuvert || !etat.fermes.has(cheminEnfant);
+    const nb = nbPiecesArbre(enfant);
+    cont.push(h("button", {
+      class: "dossier-titre",
+      style: "padding-left:" + (profondeur * 16) + "px",
+      "aria-expanded": String(ouvert),
+      onclick: () => {
+        if (etat.fermes.has(cheminEnfant)) etat.fermes.delete(cheminEnfant);
+        else etat.fermes.add(cheminEnfant);
+        sauveFerme(etat.fermes);
+        etat.rend();
+      },
+    },
+      h("span", { class: "chevron-pli" + (ouvert ? " ouvert" : "") }, icone("chevron", 12)),
+      icone("dossier"),
+      enfant.nom,
+      h("span", { class: "dossier-nb" }, nb + " pièce" + (nb > 1 ? "s" : ""))));
+    if (ouvert) cont.push(...arbrePlie(enfant, profondeur + 1, cheminEnfant, etat, affaire, ctx, role));
+  }
+  for (const p of noeud.pieces) cont.push(rangeePiece(p, profondeur, affaire, ctx, role));
+  return cont;
+}
+
+function nbPiecesArbre(noeud) {
+  let n = noeud.pieces.length;
+  for (const e of noeud.enfants.values()) n += nbPiecesArbre(e);
+  return n;
+}
+
+// Export .zip du dossier : pièces, documents générés et bordereau récapitulatif.
+// C'est la sauvegarde complète d'une affaire, autonome et hors Grist.
+async function exporteZip(affaire, ctx, pieces, docs, bouton) {
+  bouton.disabled = true;
+  try {
+    const entrees = [];
+    for (const p of pieces) {
+      const chemin = String(p.fields.Dossier || "").trim()
+        .split("/").map((s) => s.trim()).filter(Boolean);
+      for (const id of ctx.store.idsFichier(p)) {
+        const rep = await fetch(ctx.api.urlFichier(id));
+        if (!rep.ok) throw new Error("le fichier " + (ctx.store.nomFichier(id) || id) + " est inaccessible");
+        const octets = new Uint8Array(await rep.arrayBuffer());
+        const nomF = (ctx.store.nomFichier(id) || "piece-" + id).replace(/[\/]/g, "-");
+        entrees.push({ nom: ["Pièces", ...chemin, nomF].join("/"), bytes: octets });
+      }
+    }
+    for (const d of docs) {
+      let html = d.fields.Contenu;
+      if (!html) {
+        const r = rendDocument(ctx.store, affaire.id, d.fields.Trame, {});
+        if (r) html = r.html;
+      }
+      if (!html) continue;
+      entrees.push({
+        nom: "Documents générés/" + nomDoc(d, ctx.store).replace(/[\/]/g, "-") + ".html",
+        bytes: html,
+      });
+    }
+    entrees.push({ nom: "Bordereau.csv", bytes: "\ufeff" + bordereauCsv(affaire, ctx, pieces, docs) });
+    const blob = construitZip(entrees);
+    const url = URL.createObjectURL(blob);
+    const a = h("a", { href: url, download: (affaire.fields.Numero || "affaire") + " - dossier.zip" });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (e) {
+    alerte(document.body, "Export du dossier impossible : " + String(e.message || e));
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
+// Bordereau récapitulatif du zip : une ligne par pièce et par document
+// (séparateur point-virgule, UTF-8 avec BOM pour les tableurs).
+function bordereauCsv(affaire, ctx, pieces, docs) {
+  const esc = (v) => {
+    const s = String(v ?? "");
+    return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const lignes = [
+    ["Affaire", affaire.fields.Numero || "", affaire.fields.Objet || ""],
+    [],
+    ["Type", "Numéro", "Désignation", "Nature", "Date", "Dossier", "Statut", "Fichier"],
+  ];
+  for (const p of pieces) lignes.push([
+    "Pièce", p.fields.Numero_bordereau || "", p.fields.Designation || "",
+    p.fields.Nature || "", p.fields.Date_piece ? fmtDate(p.fields.Date_piece) : "",
+    p.fields.Dossier || "", "",
+    ctx.store.idsFichier(p).map((id) => ctx.store.nomFichier(id) || "").join(", "),
+  ]);
+  for (const d of docs) lignes.push([
+    "Document", "", nomDoc(d, ctx.store),
+    d.fields.Acte ? ctx.store.champ("Actes", d.fields.Acte, "Type") || "" : "",
+    d.fields.Date ? fmtDate(d.fields.Date) : "", "", d.fields.Statut || "", "",
+  ]);
+  return lignes.map((l) => l.map(esc).join(";")).join("\r\n");
 }
 
 function nomDoc(d, store) {
@@ -470,58 +654,6 @@ function rangeeDocument(d, profondeur, affaire, ctx, role) {
     badgeStatutDocument(d.fields.Statut),
     h("span", { class: "muted petit" }, fmtDate(d.fields.Date)),
     h("span", { class: "piece-actions" }, ...actionsDocument(d, affaire, ctx, role)));
-}
-
-// Vue grille, vignettes façon explorateur de fichiers, groupées par dossier.
-function grilleDossier(noeud, profondeur, affaire, ctx, role) {
-  const cont = h("div", { class: "dossier" });
-  if (noeud.nom) cont.append(h("div", {
-    class: "dossier-titre",
-    style: "padding-left:" + (profondeur * 16) + "px",
-  }, icone("dossier"), noeud.nom));
-  const retrait = profondeur + (noeud.nom ? 1 : 0);
-  const vignettes = [
-    ...noeud.pieces.map((p) => vignettePiece(p, affaire, ctx, role)),
-    ...(noeud.docs || []).map((d) => vignetteDocument(d, affaire, ctx, role)),
-  ];
-  if (vignettes.length) cont.append(h("div", { class: "dossier-grille" }, ...vignettes));
-  for (const enfant of [...noeud.enfants.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr")))
-    cont.append(grilleDossier(enfant, retrait, affaire, ctx, role));
-  return cont;
-}
-
-function vignettePiece(p, affaire, ctx, role) {
-  const ids = ctx.store.idsFichier(p);
-  return h("div", { class: "vignette vignette-piece" },
-    h("button", {
-      class: "vignette-corps",
-      title: ids.length ? "Télécharger la pièce" : "Pièce sans fichier",
-      "aria-label": (ids.length ? "Télécharger la pièce " : "Pièce ") + (p.fields.Designation || ""),
-      onclick: () => { if (ids.length) window.open(ctx.api.urlFichier(ids[0]), "_blank", "noopener"); },
-    },
-      icone("piece"),
-      h("span", { class: "vignette-nom" }, p.fields.Designation || "—"),
-      h("span", { class: "vignette-info muted petit" },
-        [p.fields.Nature, p.fields.Date_piece ? fmtDate(p.fields.Date_piece) : null].filter(Boolean).join(" · ") || "—")),
-    h("div", { class: "vignette-actions" },
-      h("span", { class: "mono petit muted" }, String(p.fields.Numero_bordereau || "—")),
-      ...liensFichier(p, ctx),
-      boutonCorbeillePiece(p, ctx, role)));
-}
-
-function vignetteDocument(d, affaire, ctx, role) {
-  const nom = nomDoc(d, ctx.store);
-  return h("div", { class: "vignette vignette-doc" },
-    h("button", {
-      class: "vignette-corps",
-      title: "Ouvrir dans l'éditeur",
-      "aria-label": "Ouvrir le document " + nom + " dans l'éditeur",
-      onclick: () => ctx.navigue("#/document/" + affaire.id + "/" + d.id),
-    },
-      icone("doc"),
-      h("span", { class: "vignette-nom" }, nom),
-      h("span", { class: "vignette-info" }, badgeStatutDocument(d.fields.Statut))),
-    h("div", { class: "vignette-actions" }, ...actionsDocument(d, affaire, ctx, role)));
 }
 
 // Version signée d'un document : le PDF signé se redépose sur la ligne du

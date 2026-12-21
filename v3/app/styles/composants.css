@@ -513,8 +513,14 @@
   display: flex; align-items: center; gap: 6px;
   font-weight: 600; font-size: var(--t-sm);
   padding: 6px 0 2px; color: var(--ink-2);
+  background: none; border: none; width: 100%;
+  text-align: left; cursor: pointer; font-family: inherit;
 }
+.dossier-titre:hover { color: var(--brand); }
 .dossier-titre svg { flex: none; }
+.chevron-pli { display: inline-flex; flex: none; transition: transform 0.15s ease; }
+.chevron-pli.ouvert { transform: rotate(90deg); }
+.dossier-nb { font-weight: 400; font-size: var(--t-xs); color: var(--ink-muted); }
 .piece-rangee {
   display: flex; align-items: center; gap: 10px;
   padding: 5px 0;
@@ -537,21 +543,22 @@
   .panneau-lateral .disc-fil, .panneau-page .ia-fil { max-height: 320px; }
 }
 
-/* ---- Dossier unifié (lot 3C) : bascule liste/grille et vignettes ---- */
-.dossier-barre { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 4px; }
-.dossier-bascule { display: inline-flex; gap: 4px; }
-.dossier-bascule .btn.actif { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
+/* ---- Explorateur du dossier (pièces / documents) et export .zip ---- */
 .btn-doc { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .btn-doc:hover { color: var(--brand); }
 .btn-doc svg { flex: none; }
-.dossier-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 8px 0 10px; }
-.vignette { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-.vignette:hover { border-color: var(--brand); }
-.vignette-corps { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.vignette-corps svg { flex: none; }
-.vignette-nom { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.vignette-info { display: inline-flex; align-items: center; gap: 4px; }
-.vignette-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dossier-carte { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); padding: 12px 14px 10px; }
+.dossier-carte.survol { border-color: var(--brand); background: var(--brand-soft); }
+.dossier-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.dossier-entete .titre-bloc { margin: 0 0 2px; }
+.dossier-compteurs { margin: 0; font-size: var(--t-xs); color: var(--ink-muted); }
+.dossier-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dossier-recherche { min-width: 150px; margin: 0; }
+.dossier-onglets { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 10px 0 4px; }
+.dossier-onglet { background: none; border: none; padding: 5px 12px; font: inherit; font-size: var(--t-sm); color: var(--ink-muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.dossier-onglet + .dossier-onglet { border-left: 1px solid var(--border); }
+.dossier-onglet.actif { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.dossier-corps { min-height: 40px; }
 
 /* ---- Paramètres (lot 3C) : sous-navigation groupée, pages sans tableau ---- */
 .sous-nav { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 1.2rem; }
