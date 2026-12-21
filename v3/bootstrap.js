@@ -31,14 +31,17 @@ export const SEEDS = [
   // Grist (préfixe GristHidden_), Albert par défaut, inactif tant que
   // la clé n'est pas renseignée.
   { table: "GristHidden_IA", rows: [{ Url: "https://albert.api.etalab.gouv.fr/v1", Actif: false }], key: null },
-  // Espace du mis en cause : paramètres publics de la vue de suivi. Le
-  // secrétariat les adapte (contact, courriel) ; la vue publique les lit
-  // tels quels, sans jamais toucher aux tables privées.
+  // Suivi des personnes concernées : paramètres publics de la vue de
+  // suivi. Le secrétariat les adapte (contact, courriel, numéro de la page
+  // publique « page_suivi », nécessaire pour composer les liens
+  // personnels) ; la vue publique les lit tels quels, sans jamais toucher
+  // aux tables privées.
   { table: "Pub_Parametres", rows: [
     { Cle: "contact", Valeur: "Secrétariat de la section disciplinaire" },
     { Cle: "courriel", Valeur: "" },
     { Cle: "mention_synthese", Valeur: "Cette synthèse ne remplace pas les courriers officiels : seules les notifications écrites font foi." },
     { Cle: "aide", Valeur: "Cet espace présente l'avancement de la procédure disciplinaire vous concernant. Il est en lecture seule : pour toute question ou modification de vos coordonnées, contactez le secrétariat." },
+    { Cle: "page_suivi", Valeur: "" },
   ], key: "Cle" },
 ];
 

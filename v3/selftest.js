@@ -483,7 +483,7 @@ export async function selfTest(api) {
       (pubParams.records || []).length >= 4, ">= 4 lignes", String((pubParams.records || []).length));
     const pubCols = (await api.get("/tables/Pub_Habilitations/columns")).columns.map((c) => c.id);
     check("Publication — Pub_Habilitations sans référence ni formule (valeurs scalaires)",
-      ["Cle_habilitation", "Email_compte", "Qualite", "Actif", "Numero_affaire"].every((c) => pubCols.includes(c)),
+      ["Cle_habilitation", "Email_compte", "Jeton", "Qualite", "Actif", "Numero_affaire"].every((c) => pubCols.includes(c)),
       "colonnes scalaires", pubCols.join(","));
 
     const libres = balisesLibres("<p>{{Champ_libre}}</p><p>{Date_libre}</p><p>rien</p>");
