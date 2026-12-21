@@ -251,6 +251,20 @@ export class ApiDemo {
     return JSON.parse(JSON.stringify(this._table(table)));
   }
 
+  // Démo : la colonne Affaires des séances est dérivée des actes (colonne
+  // à formule côté Grist). Pas de moteur de formules ici : on la recalcule
+  // à la main après chaque écriture d'acte, pour que la vue Séances montre
+  // ses affaires comme le document le ferait.
+  _resyncAffairesSeances() {
+    const actes = this._table("Actes");
+    for (const s of this._table("Seances")) {
+      const ids = [...new Set(actes
+        .filter((a) => a.fields.Seance === s.id && a.fields.Affaire)
+        .map((a) => a.fields.Affaire))];
+      s.fields.Affaires = ["L", ...ids];
+    }
+  }
+
   async create(table, fields) {
     const t = this._table(table);
     const max = t.reduce((m, r) => Math.max(m, r.id), 0);
@@ -267,6 +281,7 @@ export class ApiDemo {
       if (typeof fields.Date === "string") fields.Date = isoLocale(new Date(fields.Date));
     }
     t.push({ id, fields: { ...fields } });
+    if (table === "Actes") this._resyncAffairesSeances();
     return id;
   }
 
@@ -284,12 +299,14 @@ export class ApiDemo {
   async update(table, id, fields) {
     const r = this._table(table).find((x) => x.id === id);
     if (r) Object.assign(r.fields, fields);
+    if (table === "Actes") this._resyncAffairesSeances();
   }
 
   async supprime(table, id) {
     const t = this._table(table);
     const i = t.findIndex((x) => x.id === id);
     if (i >= 0) t.splice(i, 1);
+    if (table === "Actes") this._resyncAffairesSeances();
     return true;
   }
 

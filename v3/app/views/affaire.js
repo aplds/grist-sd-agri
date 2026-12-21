@@ -5,7 +5,8 @@
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
-import { TYPES_ACTE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, estSusceptibleDeRecours } from "../../schema.js";
+import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, estSusceptibleDeRecours } from "../../schema.js";
+import { formeParticipation, supprimeParticipation } from "./seance.js";
 import { rendDocument, telecharge, nomComplet } from "../generation.js";
 import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
 import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
@@ -38,6 +39,10 @@ export function renderAffaire(cont, ctx) {
   if (!actes.length) carteChrono.append(h("p", { class: "vide" }, "Aucun acte enregistré."));
   else carteChrono.append(h("ul", { class: "chrono" }, ...actes.map((a) => rangeeActe(a, ctx))));
   colonneGauche.append(carteChrono);
+
+  // Commission : composer la formation qui examinera l'affaire et la
+  // rattacher à une séance — depuis la fiche, sans détour par Séances.
+  colonneGauche.append(carteCommission(affaire, ctx));
 
   if (role.documents === true) {
     const carteDecisions = h("section", { class: "carte", id: "carte-decisions" },
@@ -924,17 +929,34 @@ function formeActe(affaire, ctx) {
     ...TYPES_ACTE.map((t) => h("option", { value: t }, t)));
   const inpDate = h("input", { type: "date", name: "date", required: true, value: new Date().toISOString().slice(0, 10) });
   const inpObjet = h("input", { type: "text", name: "objet", placeholder: "Objet (facultatif)" });
+  // Un acte de type « Séance » rattache l'affaire à une séance : sans ce
+  // lien, la séance ignore ses affaires (colonne Affaires dérivée des
+  // actes) et la commission ne peut pas se composer.
+  const selSeance = h("select", { name: "seance" },
+    h("option", { value: "" }, "— choisir une séance —"),
+    ...seancesDeSection(affaire.fields.Section, ctx.store).map((s) =>
+      h("option", { value: String(s.id) },
+        "Séance du " + fmtDate(s.fields.Date) + (s.fields.Type ? " — " + s.fields.Type : ""))));
+  const champSeance = champLibelle("Séance", selSeance);
+  champSeance.style.display = "none";
+  selType.addEventListener("change", () => {
+    champSeance.style.display = selType.value === "Séance" ? "" : "none";
+  });
   corps.append(
     champLibelle("Type d'acte", selType),
     champLibelle("Date", inpDate),
+    champSeance,
     champLibelle("Objet", inpObjet));
   modal("Enregistrer un acte — " + (affaire.fields.Numero || ""), corps, [{
     libelle: "Enregistrer",
     fait: async () => {
       if (!selType.value) throw new Error("Choisir un type d'acte.");
-      await ctx.api.create("Actes", {
-        Affaire: affaire.id, Type: selType.value, Date: inpDate.value, Objet: inpObjet.value,
-      });
+      const champs = { Affaire: affaire.id, Type: selType.value, Date: inpDate.value, Objet: inpObjet.value };
+      if (selType.value === "Séance") {
+        if (!selSeance.value) throw new Error("Choisir la séance à laquelle l'affaire est examinée.");
+        champs.Seance = Number(selSeance.value);
+      }
+      await ctx.api.create("Actes", champs);
       await ctx.recharge();
     },
   }]);
@@ -1514,3 +1536,146 @@ function supprimeRecours(recours, ctx) {
       },
     }]);
 }
+
+/* ---- Commission de l'affaire : composer la formation, la rattacher à une séance ---- */
+
+// Séances d'examen de l'affaire : celles que les actes relient (un acte
+// porteur de séance vaut rattachement au rôle de la séance). Ordre
+// passé → futur, la règle des files chronologiques.
+function seancesExamen(affaire, store) {
+  const ids = new Set();
+  for (const a of store.actes(affaire.id)) {
+    if (a.fields.Seance) ids.add(a.fields.Seance);
+  }
+  return [...ids].map((id) => store.seance(id)).filter(Boolean)
+    .sort((x, y) => String(x.fields.Date || "").localeCompare(String(y.fields.Date || "")));
+}
+
+function seancesDeSection(sectionId, store) {
+  return store.seances().filter((s) => s.fields.Section === sectionId);
+}
+
+function nomMembreCommission(store, id) {
+  const m = store.parId("Membres", id);
+  return m ? ((m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || "")).trim() : "—";
+}
+
+function carteCommission(affaire, ctx) {
+  const { store } = ctx;
+  const role = roleActif();
+  const carte = h("section", { class: "carte", id: "carte-commission" });
+  carte.append(h("h3", { class: "titre-bloc" }, "Commission"));
+  const seances = seancesExamen(affaire, store);
+  if (!seances.length) {
+    carte.append(h("p", { class: "vide" },
+      "Aucune séance d'examen : la commission n'est pas encore composée. Programmer la séance crée le lien et ouvre la composition."));
+    if (role.ecriture) {
+      carte.append(h("button", {
+        class: "btn btn-secondaire btn-petit", id: "btn-seance-examen",
+        onclick: () => modalSeanceExamen(affaire, ctx),
+      }, icone("plus"), "Programmer la séance d'examen"));
+    }
+    return carte;
+  }
+  for (const s of seances) carte.append(blocCommissionAffaire(affaire, s, ctx));
+  if (role.ecriture) {
+    const derniere = seances[seances.length - 1];
+    carte.append(h("div", { style: "display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem" },
+      h("button", {
+        class: "btn btn-secondaire btn-petit", id: "btn-ajouter-membre",
+        title: "Ajouter un membre à la commission de la séance du " + fmtDate(derniere.fields.Date),
+        onclick: () => formeParticipation(derniere, affaire.id, ctx),
+      }, icone("plus"), "Ajouter un membre à la commission"),
+      h("button", {
+        class: "btn btn-secondaire btn-petit",
+        onclick: () => modalSeanceExamen(affaire, ctx),
+      }, icone("plus"), "Programmer une autre séance")));
+  }
+  return carte;
+}
+
+function blocCommissionAffaire(affaire, seance, ctx) {
+  const { store } = ctx;
+  const role = roleActif();
+  const parts = store.participations(seance.id, affaire.id).filter((p) => p.fields.Membre);
+  const tete = h("div", { style: "display:flex;align-items:baseline;gap:0.6rem;margin:0.9rem 0 0.4rem" },
+    h("a", { href: "#/seance/" + seance.id },
+      "Séance du " + fmtDate(seance.fields.Date) + (seance.fields.Type ? " — " + seance.fields.Type : "")),
+    h("span", { class: "badge badge-neutre" },
+      String(parts.length) + " membre" + (parts.length > 1 ? "s" : "")));
+  const corps = h("div", {});
+  if (!parts.length) {
+    corps.append(h("p", { class: "vide" }, "Aucun membre : la commission n'est pas composée pour cette séance."));
+  } else {
+    corps.append(h("table", { class: "tableau" },
+      h("thead", {}, h("tr", {},
+        h("th", {}, "Membre"), h("th", {}, "Rôle"), h("th", {}, "Présent"),
+        h("th", {}, "Récusation"), h("th", { class: "sr-only", scope: "col" }, "Actions"))),
+      h("tbody", {}, ...parts.map((p) => {
+        const nom = nomMembreCommission(store, p.fields.Membre);
+        return h("tr", {},
+          h("td", {}, nom + (p.fields.Remplace
+            ? " (remplace " + nomMembreCommission(store, p.fields.Remplace) + ")" : "")),
+          h("td", {}, p.fields.Role || "—"),
+          h("td", {}, p.fields.Present ? "oui" : "non"),
+          h("td", {}, p.fields.Recusation || "—"),
+          role.ecriture
+            ? h("td", { style: "display:flex;gap:6px;justify-content:flex-end" },
+              h("button", {
+                class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+                title: "Modifier la participation",
+                "aria-label": "Modifier la participation de " + nom,
+                onclick: () => formeParticipation(seance, affaire.id, ctx, p),
+              }, icone("crayon")),
+              h("button", {
+                class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+                title: "Supprimer la participation",
+                "aria-label": "Supprimer la participation de " + nom,
+                onclick: () => supprimeParticipation(ctx, p),
+              }, icone("corbeille")))
+            : h("td", {}));
+      }))));
+  }
+  return h("div", {}, tete, corps);
+}
+
+// Programmer la séance d'examen depuis la fiche : crée la séance, puis
+// l'acte « Séance » qui rattache l'affaire (sans ce lien, la séance
+// ignore ses affaires), puis ouvre la composition de la commission.
+function modalSeanceExamen(affaire, ctx) {
+  const { store } = ctx;
+  const f = affaire.fields;
+  const typeDefaut = partieTextes(f) === "ec"
+    ? "Audience (enseignants-chercheurs)"
+    : "Examen (usagers)";
+  const types = [...new Set([...TYPES_SEANCE, ...store.seances().map((s) => s.fields.Type).filter(Boolean)])].sort();
+  const selType = h("select", { required: true }, ...types.map((t) => h("option", { value: t }, t)));
+  selType.value = typeDefaut;
+  const inpDate = h("input", { type: "date", required: true });
+  const inpHeure = h("input", { type: "time" });
+  const inpLieu = h("input", { type: "text", autocomplete: "off" });
+  const corps = h("div", { style: "display:grid;gap:0.7rem" },
+    champLibelle("Type de séance", selType),
+    champLibelle("Date", inpDate),
+    champLibelle("Heure", inpHeure),
+    champLibelle("Lieu", inpLieu));
+  modal("Programmer la séance d'examen — " + (f.Numero || ""), corps, [{
+    libelle: "Programmer et composer",
+    fait: async () => {
+      if (!inpDate.value) throw new Error("La date de la séance est requise.");
+      const idSeance = await ctx.api.create("Seances", {
+        Section: f.Section, Type: selType.value, Date: inpDate.value,
+        Heure: inpHeure.value, Lieu: inpLieu.value.trim(),
+      });
+      await ctx.api.create("Actes", {
+        Affaire: affaire.id, Type: "Séance", Date: inpDate.value,
+        Seance: idSeance, Objet: "Examen de l'affaire",
+      });
+      await ctx.recharge();
+      annonce("Séance du " + inpDate.value + " programmée : l'affaire y est examinée.");
+      const seance = ctx.store.seance(idSeance);
+      if (seance) formeParticipation(seance, affaire.id, ctx);
+    },
+  }]);
+}
+
