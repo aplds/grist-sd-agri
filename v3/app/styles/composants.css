@@ -285,6 +285,7 @@
 
 /* ---- Grille fiche affaire ---- */
 .grille-fiche { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+.grille-fiche.simple { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 900px) { .grille-fiche { grid-template-columns: 1fr; } }
 
 /* ---- En-tête de page (page-head Scribae) ---- */
@@ -431,7 +432,7 @@
 }
 
 /* ---- File d'affaires : présentation unique, sections sur la largeur ---- */
-.sections-colonnes { display: grid; gap: 16px; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(430px, 100%), 1fr)); }
+.sections-colonnes { display: grid; gap: 16px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr)); }
 
 /* ---- Tableau de bord : indicateurs et listes ---- */
 .tdb-indicateurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 12px; }
