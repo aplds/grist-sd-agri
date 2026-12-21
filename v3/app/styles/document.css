@@ -55,9 +55,11 @@
   box-shadow: 0 0 0 3px rgba(10, 118, 246, 0.35), 0 2px 16px rgba(0, 0, 0, 0.22);
 }
 
-.doc-page p { margin: 0 0 8px; }
+.doc-page p { margin: 0 0 10px; }
 .doc-page table { border-collapse: collapse; }
 .doc-page td, .doc-page th { border: 1px solid #929292; padding: 4px 8px; }
+/* Les blocs signature ne se coupent jamais entre deux pages. */
+.doc-page .signature, .doc-page .signature-container, .doc-page .signature-block { break-inside: avoid; }
 .doc-page img { max-width: 100%; }
 
 /* En-tête d'établissement (logo, colonne Logo de la table). */

@@ -117,7 +117,7 @@ function expand(store, table, rec, depth = 4, seen = new Set()) {
 
 const TOKEN_RE = /\{\{([A-Za-z0-9_]+)\}\}((?:\.(?:inline|date\([^)]*\)|[A-Za-z0-9_]+))*)/g;
 const VARIABLE_RE = /(?<!\{)\{([A-Za-z0-9_]+)\}(?!\})/g;
-const VARIABLES_HTML = new Set(["visa_code_rural"]);
+const VARIABLES_HTML = new Set(["visa_code_rural", "commission_membres"]);
 
 const estListe = (v) => Array.isArray(v);
 
@@ -199,6 +199,10 @@ export function paletteVariables(store, affaireId, trameId, libres = {}) {
     { label: "Président de la section", texte: v.section_president },
     { label: "Secrétaire", texte: v.secretaire },
     { label: "Rapporteur", texte: v.rapporteur },
+    { label: "Rapporteur adjoint", texte: v.rapporteur_adjoint },
+    { label: "Membres de la commission", texte: valeur("{commission_membres}") },
+    { label: "Autorité des poursuites", texte: v.autorite_poursuites },
+    { label: "Appellation (Madame, Monsieur)", texte: v.mec_appel },
     { label: "Destinataire", texte: [v.formule_destinataire, v.destinataire].filter(Boolean).join(" ") },
     { label: "Adresse du destinataire", texte: v.adresse },
     { label: "Emetteur (formule)", texte: v.f_emetteur },
@@ -252,6 +256,10 @@ export const BALISES_TRAME = [
   { label: "Président de la section", balise: "{section_president}" },
   { label: "Secrétaire de la section", balise: "{secretaire}" },
   { label: "Rapporteur", balise: "{rapporteur}" },
+  { label: "Rapporteur adjoint", balise: "{rapporteur_adjoint}" },
+  { label: "Membres de la commission (liste)", balise: "{commission_membres}" },
+  { label: "Autorité ayant engagé les poursuites", balise: "{autorite_poursuites}" },
+  { label: "Appellation du poursuivi (Madame, Monsieur)", balise: "{mec_appel}" },
   { label: "Visa code rural (paragraphe tout fait)", balise: "{visa_code_rural}" },
   { label: "Compléments libres (rempli à la génération)", balise: "{Champ_libre}" },
   { label: "Date libre (remplie à la génération)", balise: "{Date_libre}" },
@@ -335,6 +343,18 @@ export function contexte(store, affaireId, trameId, libres = {}) {
   const participationsAffaire = store.table("Participations").filter((p) => p.fields.Affaire === affaireId);
   const rapporteurP = participationsAffaire.find((p) => p.fields.Role === "Rapporteur");
   const rapporteur = rapporteurP ? store.parId("Membres", rapporteurP.fields.Membre) : null;
+  const rapporteurAdjointP = participationsAffaire.find((p) => p.fields.Role === "Rapporteur adjoint");
+  const rapporteurAdjoint = rapporteurAdjointP ? store.parId("Membres", rapporteurAdjointP.fields.Membre) : null;
+  // Composition de la commission : les participations de l'affaire, une seule
+  // fois par membre, le président d'abord puis le rapporteur et son adjoint.
+  const poidsRole = (role) => {
+    const i = ["Président", "Rapporteur", "Rapporteur adjoint"].indexOf(String(role || ""));
+    return i < 0 ? 99 : i;
+  };
+  const vusMembres = new Set();
+  const commission = participationsAffaire
+    .filter((p) => p.fields.Membre && !vusMembres.has(p.fields.Membre) && vusMembres.add(p.fields.Membre))
+    .sort((a, b) => poidsRole(a.fields.Role) - poidsRole(b.fields.Role));
 
   const decisions = store.decisions(affaireId).slice().sort((a, b) =>
     String(b.fields.Date_prononcement || b.fields.Date_seance || "").localeCompare(String(a.fields.Date_prononcement || a.fields.Date_seance || "")));
@@ -381,6 +401,12 @@ export function contexte(store, affaireId, trameId, libres = {}) {
     section_president: nomComplet((store.parId("Membres", section.fields.President) || { fields: {} }).fields),
     commission_president: nomComplet((store.parId("Membres", section.fields.President) || { fields: {} }).fields),
     rapporteur: rapporteur ? nomComplet(rapporteur.fields) : "",
+    rapporteur_adjoint: rapporteurAdjoint ? nomComplet(rapporteurAdjoint.fields) : "",
+    commission_membres: commission
+      .map((p) => nomComplet((store.parId("Membres", p.fields.Membre) || { fields: {} }).fields))
+      .filter(Boolean).join("<br>"),
+    autorite_poursuites: [etab.Qualite_dirigeant, etab.Dirigeant].filter(Boolean).join(" "),
+    mec_appel: feminin ? "Madame" : "Monsieur",
     secretaire: secretaire ? ((secretaire.fields.Prenom || "") + " " + (secretaire.fields.NOM || "")).trim() : "",
     numero: affaire.fields.Numero || "",
     acte_type: trame.fields.Objet || trame.fields.Nom || "",
@@ -426,6 +452,7 @@ export const CSS_DOCUMENT = [
   "p, li { orphans: 2; widows: 2; }",
   "h1, h2, h3 { break-after: avoid; }",
   "table { break-inside: avoid; }",
+  ".signature, .signature-container, .signature-block { break-inside: avoid; }",
   "@media print { body { max-width: none; padding: 0; } }",
 ].join("\n");
 
