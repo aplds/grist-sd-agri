@@ -21,6 +21,8 @@ import { roleActif } from "../roles.js";
 import { icone } from "../icons.js";
 import { rendDocument, balisesLibres, CHAMPS_LIBRES, telecharge, habille, corpsDe, paletteVariables, nomComplet } from "../generation.js";
 import { BLOC_MARIANNE } from "../marianne.js";
+import { telechargeOdt } from "../odt.js";
+import { documentAnonymisable, anonymiserHtml } from "../anonymat.js";
 import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 
 // Barre d'outils : commandes natives du navigateur, zéro dépendance.
@@ -249,6 +251,7 @@ export function renderDocument(cont, ctx) {
       majChampsLibres();
       rendPage();
       majPalette();
+      majAnonyme();
     };
     if (!retouche) { applique(); return; }
     modal("Changer de trame ?",
@@ -277,8 +280,42 @@ export function renderDocument(cont, ctx) {
   const nomBase = () => (f.Numero || "document") + " — " +
     (store.champ("Trames", trameId(), "Nom") || "document");
 
-  const exporteWord = () => telecharge(nomBase(), habille(page.innerHTML, f.Numero || "Document"));
-  const exportePdf = () => window.print();
+  // ---- Export anonymisé (décisions) : les personnes du dossier ----
+  // deviennent A. B., B. C.… dans l'ordre où elles paraissent ; les membres
+  // de la formation et le secrétaire gardent leur nom. La case ne change que
+  // la sortie : l'aperêtre montre toujours la version complète.
+  let personnesAnonyme = documentAnonymisable(store, affaire, trameId());
+  const caseAnonyme = h("input", { type: "checkbox", id: "case-anonyme", style: personnesAnonyme ? "" : "display:none" });
+  const etiquetteAnonyme = h("label", { class: "doc-anonyme", for: "case-anonyme", title: "Remplace le nom des personnes du dossier par des initiales dans le fichier exporté. Les membres de la formation et le secrétaire gardent leur nom." }, caseAnonyme, "Anonymisé");
+  etiquetteAnonyme.style.display = personnesAnonyme ? "" : "none";
+  const majAnonyme = () => {
+    personnesAnonyme = documentAnonymisable(store, affaire, trameId());
+    const visible = !!personnesAnonyme;
+    caseAnonyme.style.display = visible ? "" : "none";
+    etiquetteAnonyme.style.display = visible ? "" : "none";
+    if (!visible) caseAnonyme.checked = false;
+  };
+  const suffixeAnonyme = () => ((caseAnonyme && caseAnonyme.checked) ? " (anonymisé)" : "");
+  const htmlExport = () => {
+    const complet = habille(page.innerHTML, f.Numero || "Document");
+    if (caseAnonyme && caseAnonyme.checked) {
+      const { html, labels } = anonymiserHtml(complet, personnesAnonyme);
+      annonce("Export anonymisé : " + labels.size + (labels.size > 1 ? " personnes" : " personne") + " du dossier remplacée(s) par des initiales.");
+      return html;
+    }
+    return complet;
+  };
+
+  const exporteWord = () => telecharge(nomBase() + suffixeAnonyme(), htmlExport());
+  const exporteOdt = () => telechargeOdt(nomBase() + suffixeAnonyme(), htmlExport(), { titre: f.Numero || "Document" });
+  const exportePdf = () => {
+    if (!(caseAnonyme && caseAnonyme.checked)) { window.print(); return; }
+    const garde = page.innerHTML;
+    const { html } = anonymiserHtml(habille(garde, f.Numero || "Document"), personnesAnonyme);
+    page.innerHTML = corpsDe(html);
+    window.print();
+    page.innerHTML = garde;
+  };
 
   const enregistre = async () => {
     const contenu = habille(page.innerHTML, f.Numero || "Document");
@@ -354,7 +391,9 @@ export function renderDocument(cont, ctx) {
         h("h1", {}, (docExistant ? "Modifier un document" : "Générer un document") + " — " + (f.Numero || ""))),
       h("div", { class: "page-head-actions" },
         h("button", { class: "btn btn-secondaire", title: "Télécharger le document au format Word", onclick: exporteWord }, icone("doc"), "Word"),
+        h("button", { class: "btn btn-secondaire", title: "Télécharger au format OpenDocument (.odt)", onclick: exporteOdt }, icone("telecharger"), "ODT"),
         h("button", { class: "btn btn-secondaire", title: "Imprimer ou enregistrer en PDF", onclick: exportePdf }, icone("imprimer"), "PDF"),
+        etiquetteAnonyme,
         h("button", { class: "btn", title: "Enregistrer le document dans l'affaire", onclick: () => { enregistre(); } }, icone("check"),
           docExistant ? "Enregistrer les modifications" : "Enregistrer le brouillon"))),
     h("div", { class: "doc-editeur" },
