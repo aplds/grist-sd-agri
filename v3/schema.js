@@ -706,6 +706,9 @@ export const TABLES = [
       col("Date_notification", "Date de notification", { type: "Date" }),
       ref("Signe_president", "Signée par (président)", "Membres", "NOM"),
       ref("Signe_secretaire", "Signée par (secrétaire)", "Secretaires", "NOM"),
+      // Registre des actes : numéro séquentiel par section et par année,
+      // attribué par la page Décisions, jamais réutilisé.
+      col("Numero_acte", "N° d'acte", { type: "Text" }),
       fml("Fin_delai_appel", "Fin du délai d'appel (2 mois)", "Date", `
         # R. 712-43 transposé : deux mois à compter de la notification,
         # quantième reporté au dernier jour du mois si besoin.

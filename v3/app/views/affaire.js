@@ -12,7 +12,8 @@ import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
 import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 import { construitZip } from "../zip.js";
-import { controlesRegularite, controlesEnDefaut, LIBELLE_STATUT_CONTROLE, CLASSE_STATUT_CONTROLE } from "../controles.js";
+import { controlesRegularite, controlesEnDefaut, LIBELLE_STATUT_CONTROLE, CLASSE_STATUT_CONTROLE, butoirInstruction } from "../controles.js";
+import { suitProcedureR811_40 } from "../procedure.js";
 
 export function renderAffaire(cont, ctx) {
   const { store } = ctx;
@@ -28,6 +29,25 @@ export function renderAffaire(cont, ctx) {
     h("a", { class: "btn-retour", href: "#/accueil", "aria-label": "Revenir à la liste des affaires" },
       icone("retour"), "Affaires"));
   cont.append(entete(affaire, ctx));
+
+  // Bandeau d'échéance d'instruction : la date butoir portée par l'acte de
+  // désignation (ou le supplément d'instruction qui la prolonge) prime sur
+  // le délai légal. Le bandeau n'apparaît que lorsqu'elle approche ou
+  // qu'elle est dépassée ; le contrôle « Échéance d'instruction » dit
+  // toujours d'où elle vient.
+  if (!suitProcedureR811_40(f)) {
+    const butoir = butoirInstruction(store, affaire);
+    if (butoir && butoir.jours !== null && butoir.jours <= 15) {
+      const depassee = butoir.jours < 0;
+      cont.append(h("div", {
+        class: "bandeau-echeance" + (depassee ? " depassee" : ""), role: "status", id: "bandeau-instruction",
+      }, icone("alerte"),
+        depassee
+          ? "Instruction à clore le " + fmtDate(butoir.butoir) + " : délai dépassé de " + (-butoir.jours) +
+            " jour(s). Un supplément d'instruction fixe une nouvelle date butoir."
+          : "Instruction à clore le " + fmtDate(butoir.butoir) + " (J–" + butoir.jours + ")."));
+    }
+  }
 
   const grille = h("div", { class: "grille-fiche" + (role.documents ? "" : " simple") });
   const colonneGauche = h("div", {});
@@ -56,9 +76,10 @@ export function renderAffaire(cont, ctx) {
     if (!decs.length) carteDecisions.append(h("p", { class: "vide" }, "Aucune décision rendue."));
     else carteDecisions.append(h("table", { class: "tableau" },
       h("thead", {}, h("tr", {},
-        h("th", {}, "Nature"), h("th", {}, "Sanction ou issue"), h("th", {}, "Notifiée le"),
+        h("th", {}, "N°"), h("th", {}, "Nature"), h("th", {}, "Sanction ou issue"), h("th", {}, "Notifiée le"),
         h("th", {}, "Fin du délai d'appel"), h("th", {}, "Statut"))),
       h("tbody", {}, ...decs.map((d) => h("tr", {},
+        h("td", { class: "mono" }, d.fields.Numero_acte || "—"),
         h("td", {}, d.fields.Nature || "—"),
         h("td", {}, d.fields.Sanction ? store.libelleCatalogue(d.fields.Sanction) : (d.fields.Autre_issue || "—")),
         h("td", {}, fmtDate(d.fields.Date_notification)),

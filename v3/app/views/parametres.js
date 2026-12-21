@@ -20,6 +20,7 @@ import { construitClasseur } from "../xlsx.js";
 import { BALISES_TRAME } from "../generation.js";
 import { barreOutils } from "./document.js";
 import { procedure, compositionAttendue, collegeDe, libelleFormation, libelleOrgane, LIBELLES_COLLEGES_V3, REGIME_EC } from "../procedure.js";
+import { numeroerActes, registreActes, COLONNES_REGISTRE } from "../registre.js";
 
 const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
 
@@ -592,18 +593,62 @@ function pageDestinataires(ctx) {
 
 function pageDecisions(ctx) {
   const { store } = ctx;
-  const decisions = store.table("Decisions");
-  return panneau("Suivi des décisions",
-    "Les décisions rendues, du prononcé à la fin du délai d'appel.",
-    listeReglage(decisions.map((d) => ({
-      principal: (store.champ("Affaires", d.fields.Affaire, "Numero") || "Affaire") + " — " + (d.fields.Nature || "décision"),
-      secondaire: [
-        (d.fields.Sanction && store.champ("Catalogues", d.fields.Sanction, "Libelle")) || d.fields.Autre_issue,
-        d.fields.Date_prononcement ? "prononcée le " + fmtDate(d.fields.Date_prononcement) : null,
-        d.fields.Date_notification ? "notifiée le " + fmtDate(d.fields.Date_notification) : null,
-        d.fields.Fin_delai_appel ? "fin de l'appel le " + fmtDate(d.fields.Fin_delai_appel) : null,
-      ].filter(Boolean).join(" · ") || "—",
-    }))));
+  const { lignes, sansNumero } = registreActes(store);
+  const csv = (ligne) => ligne.map((c) => '"' + String(c === null || c === undefined ? "" : c).replace(/"/g, '""') + '"').join(";");
+  const telecharge = (nom, contenu, mime) => {
+    const blob = new Blob([contenu], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = h("a", { href: url, download: nom });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  const btnNumero = h("button", {
+    class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem",
+    onclick: async () => {
+      const { attributions, restantes } = numeroerActes(store);
+      if (!restantes) { annonce("Toutes les décisions portent déjà leur numéro."); return; }
+      for (const a of attributions) {
+        await ctx.api.update("Decisions", a.id, { Numero_acte: a.numero });
+      }
+      await ctx.recharge();
+      annonce(attributions.length + " décision(s) numérotée(s) : " +
+        attributions.map((a) => a.numero).join(", ") + ".");
+    },
+  }, icone("check"), "Numéroter les décisions non numérotées");
+  const btnCsv = h("button", {
+    class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem",
+    onclick: () => {
+      const corps = [COLONNES_REGISTRE, ...lignes.map((l) => COLONNES_REGISTRE.map((c) => l[c]))]
+        .map(csv).join("\r\n");
+      telecharge("registre-des-actes.csv", "\ufeff" + corps, "text/csv");
+      annonce("Registre des actes exporté (" + lignes.length + " ligne(s)).");
+    },
+  }, icone("telecharger"), "Exporter le registre (CSV)");
+  const tableau = lignes.length
+    ? h("table", { class: "tableau", id: "tableau-registre" },
+        h("thead", {}, h("tr", {},
+          h("th", {}, "N° d'acte"), h("th", {}, "Date"), h("th", {}, "Section"),
+          h("th", {}, "Affaire"), h("th", {}, "Poursuivi"), h("th", {}, "Nature"),
+          h("th", {}, "Sanction ou issue"))),
+        h("tbody", {}, ...lignes.map((l) => h("tr", {},
+          h("td", { class: "mono" }, l.Numero_acte),
+          h("td", {}, l.Date ? fmtDate(l.Date) : "—"),
+          h("td", {}, l.Section),
+          h("td", {}, h("a", { href: "#/affaire/" + (store.parId("Decisions", l.id)?.fields.Affaire || "") }, l.Affaire)),
+          h("td", {}, l.Poursuivi),
+          h("td", {}, l.Nature),
+          h("td", {}, l.Libelle.replace(/^[^—]*—\s*/, ""))))))
+    : h("p", { class: "muted petit" }, "Aucune décision numérotée pour l'instant.");
+  return panneau("Registre des actes",
+    "Les décisions rendues, numérotées par section et par année : une série continue, vérifiable, exportable. Le numéro suit le prononcé (à défaut, la notification) ; il n'est jamais réutilisé.",
+    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem" }, btnNumero, btnCsv),
+    sansNumero.length
+      ? h("p", { class: "muted petit", id: "note-sans-numero" },
+          sansNumero.length + " décision(s) sans numéro : « Numéroter les décisions non numérotées » leur attribue le suivant de leur série.")
+      : null,
+    tableau);
 }
 
 // Suppression d'une trame : le serveur Grist sait en général supprimer la

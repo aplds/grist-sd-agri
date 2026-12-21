@@ -694,3 +694,12 @@
 .controle-statut { font-weight: 400; color: var(--ink-2); }
 .controle-detail { margin: 0.15rem 0 0; color: var(--ink-2); }
 .liste-nue { list-style: none; margin: 0.3rem 0 0; padding: 0; display: grid; gap: 0.25rem; }
+
+/* ---- Bandeau d'échéance d'instruction (fiche affaire) ---- */
+.bandeau-echeance {
+  display: flex; gap: 0.5rem; align-items: center;
+  background: var(--warning-bg); color: var(--warning);
+  padding: 10px 14px; border-radius: var(--radius-bouton);
+  margin: 0 0 14px; font-size: var(--t-sm); font-weight: 500;
+}
+.bandeau-echeance.depassee { background: var(--error-bg); color: var(--error); }
