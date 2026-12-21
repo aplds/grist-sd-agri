@@ -183,8 +183,20 @@ export const CATEGORIES_CATALOGUE = [
 
 const choice = (choices) => JSON.stringify({ choices });
 
+// Types de colonnes réellement acceptés par l'API Grist. Le modèle décrit
+// les colonnes au plus près de l'usage à l'écran : « LongText » pour un
+// texte long, « Link » pour une adresse web. Ces deux-là n'existent pas
+// dans Grist (constat v1, grist-backend.js) et feraient échouer tout le
+// lot d'actions ; un texte Grist n'ayant pas de longueur maximale, le
+// remapping ne perd rien.
+const GRIST_TYPES = { LongText: "Text", Link: "Text" };
+
 // Colonne simple (saisie).
-const col = (id, label, fields) => ({ id, label, fields });
+const col = (id, label, fields) => {
+  const f = { ...fields };
+  if (f.type && GRIST_TYPES[f.type]) f.type = GRIST_TYPES[f.type];
+  return { id, label, fields: f };
+};
 // Colonne formule. Les formules sont écrites indentées dans les template
 // literals : on retire l'indentation commune, sinon le sandbox Python jette
 // une IndentationError (constat P1, 16/12/2026).

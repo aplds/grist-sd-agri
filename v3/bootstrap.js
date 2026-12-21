@@ -55,15 +55,23 @@ export async function bootstrapDoc(api, log = () => {}) {
   // 2. Tables manquantes, créées avec leurs colonnes simples (ni références
   //    — leur cible doit exister — ni formules, évaluées paresseusement).
   const toCreate = TABLES.filter((t) => !existing.has(t.id));
+  // Une table sans aucune colonne simple (ex. Attributions : deux références
+  // seulement) ne peut pas être créée vide : l'API POST /tables exige au
+  // moins une colonne. On la crée avec une colonne éphémère, supprimée dès
+  // que la table existe (les références sont posées à la passe suivante).
+  const colonnesSimples = (t) =>
+    t.columns
+      .filter((c) => !c.fields.isFormula && !String(c.fields.type || "").startsWith("Reference"))
+      .map((c) => ({ id: c.id, fields: c.fields }));
+  const ephemerres = toCreate.filter((t) => !colonnesSimples(t).length);
   if (toCreate.length) {
     await api.post("/tables", {
-      tables: toCreate.map((t) => ({
-        id: t.id,
-        columns: t.columns
-          .filter((c) => !c.fields.isFormula && !String(c.fields.type || "").startsWith("Reference"))
-          .map((c) => ({ id: c.id, fields: c.fields })),
-      })),
+      tables: toCreate.map((t) => {
+        const cols = colonnesSimples(t);
+        return { id: t.id, columns: cols.length ? cols : [{ id: "tmp_bootstrap", fields: { type: "Any" } }] };
+      }),
     });
+    for (const t of ephemerres) await api.del("/tables/" + t.id + "/columns/tmp_bootstrap");
     report.createdTables = toCreate.map((t) => t.id);
     log("tables créées : " + report.createdTables.join(", "));
   }
