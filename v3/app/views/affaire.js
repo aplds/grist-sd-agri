@@ -287,7 +287,9 @@ function confirmeBasculeOrdinaire(affaire, ctx) {
       "Cas visé : refus, rejet ou silence sur l'homologation de la proposition de sanction.")), [{
     libelle: "Basculer l'affaire",
     fait: async () => {
-      await ctx.api.update("Affaires", affaire.id, { Procedure: "Ordinaire", Voie_procedure: "Usagers — Ordinaire" });
+      // Voie_procedure est une colonne formule : le document la recalcule
+      // depuis Section et Procedure, on n'écrit que la procédure.
+      await ctx.api.update("Affaires", affaire.id, { Procedure: "Ordinaire" });
       await ctx.recharge();
       annonce("Affaire basculée dans la voie ordinaire.");
     },
