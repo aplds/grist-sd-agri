@@ -220,11 +220,11 @@ export function demo() {
     ],
     Documents: [
       { id: 1, fields: { Affaire: 2, Trame: 2, Acte: 5, Statut: "Signé", Date: jour(-5), Destinataire_pers: 1 } },
-      { id: 2, fields: { Affaire: 1, Trame: 1, Statut: "Brouillon", Date: jour(-30) } },
+      { id: 2, fields: { Affaire: 1, Trame: 1, Statut: "Brouillon", Date: jour(-30), Fichier: ["L", 9002] } },
     ],
     Pieces: [
-      { id: 1, fields: { Affaire: 1, Numero_bordereau: 1, Designation: "PV de fraude", Nature: "PV", Dossier: "Dirigeant/PV", Fichier: ["L", 9001] } },
-      { id: 2, fields: { Affaire: 1, Numero_bordereau: 2, Designation: "Copie du mémoire", Nature: "Pièce du dirigeant", Dossier: "Dirigeant/Mémoire" } },
+      { id: 1, fields: { Affaire: 1, Numero_bordereau: 1, Designation: "PV de fraude", Nature: "PV", Dossier: "Dirigeant/PV", Fichier: ["L", 9001], Audience: ["L", "Mis en cause", "Administration", "Membre de la section"] } },
+      { id: 2, fields: { Affaire: 1, Numero_bordereau: 2, Designation: "Copie du mémoire", Nature: "Pièce du dirigeant", Dossier: "Dirigeant/Mémoire", Audience: ["L", "Mis en cause", "Administration", "Membre de la section", "Victime"] } },
       { id: 3, fields: { Affaire: 1, Numero_bordereau: 3, Designation: "Rapport retiré du dossier", Nature: "Rapport", Dossier: "Usager/Rapports", En_corbeille: true, Date_corbeille: jour(-3), Fichier: ["L", 9003] } },
     ],
     Messages: [

@@ -73,6 +73,7 @@ const CHEMINS = {
   horloge: "M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z M8 5v3l2 1.4",
   info: "M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z M8 7.4v3 M8 5v.2",
   dossier: "M2.5 4.5h4l1.2 1.6h5.8v6.4h-11z",
+  telecharger: "M8 2.5v7.2 M5 7l3 3 3-3 M3 11.5v2h10v-2",
 };
 
 function icone(nom, taille) {
@@ -149,7 +150,8 @@ const FIXTURE = {
     { Cle_habilitation: "S2-P1", Type: "seance", Ordre: 6, Titre: "Séance d'examen", Date: jour(-5), Etape: "Examen", Detail: "09:00 — Salle du conseil" },
   ],
   documents: [
-    { Cle_habilitation: "S2-P1", Nom: "Décision définitive", Objet: "Décision sur les poursuites", Categorie: "Décision", Statut: "Signé", Date: jour(-5) },
+    { Cle_habilitation: "S2-P1", Nom: "Décision définitive", Objet: "Décision sur les poursuites", Categorie: "Décision", Statut: "Signé", Date: jour(-5), Fichier: ["L", 9001] },
+    { Cle_habilitation: "S2-P1", Nom: "PV de fraude", Objet: "Pièce du dossier — Dirigeant/PV", Categorie: "PV", Statut: "Pièce du dossier", Date: jour(-60), Fichier: ["L", 9002] },
   ],
   parametres: [
     { Cle: "contact", Valeur: "Secrétariat de la section disciplinaire" },
@@ -210,7 +212,7 @@ async function chargeDonnees() {
 
 /* ---------- état et lectures groupées ---------- */
 
-const etat = { onglet: "synthese", cle: null, q: "", categorie: "", statut: "" };
+const etat = { cle: null, q: "" };
 let donnees = null;
 
 function parametre(cle) {
@@ -324,25 +326,151 @@ function rendBandeau() {
   }
 }
 
-const ONGLETS = [
-  { cle: "synthese", libelle: "Synthèse", iconeNom: "dossier" },
-  { cle: "chronologie", libelle: "Chronologie", iconeNom: "horloge" },
-  { cle: "documents", libelle: "Documents", iconeNom: "doc" },
-  { cle: "seance", libelle: "Séance", iconeNom: "calendrier" },
-  { cle: "informations", libelle: "Mes informations", iconeNom: "utilisateur" },
-];
+/* ---------- téléchargements : le fichier suit la ligne publiée ---------- */
 
-function rendOnglets() {
-  const nav = document.getElementById("onglets");
-  nav.replaceChildren();
-  for (const o of ONGLETS) {
-    const courant = etat.onglet === o.cle;
-    nav.append(h("button", {
-      type: "button",
-      id: "onglet-" + o.cle,
-      "aria-current": courant ? "page" : null,
-      onclick: () => { etat.onglet = o.cle; rendOnglets(); rendContenu(); annonce(o.libelle); },
-    }, icone(o.iconeNom), o.libelle));
+// L'ACL reste la vraie frontière : la page ne voit que les lignes de la
+// clé d'habilitation (filtre côté serveur par jeton), donc le téléchargement
+// unitaire comme l'archive ne contiennent, par construction, que les
+// fichiers des lignes autorisées.
+
+const TABLE_CRC = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(octets) {
+  let c = 0xffffffff;
+  for (let i = 0; i < octets.length; i++) c = TABLE_CRC[(c ^ octets[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function dateDos(d = new Date()) {
+  const annee = Math.max(1980, d.getFullYear());
+  const date = ((annee - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const heure = (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2);
+  return { date, heure };
+}
+
+// Archive .zip minimale, méthode STORE, noms UTF-8 (recopiée du back-office
+// v3/app/zip.js : la page publique reste autonome, sans bundle).
+function construitZip(entrees) {
+  const enc = new TextEncoder();
+  const { date, heure } = dateDos();
+  const locales = [];
+  const centrales = [];
+  let offset = 0;
+  for (const e of entrees) {
+    const nom = enc.encode(e.nom);
+    const donnees = e.bytes instanceof Uint8Array ? e.bytes : enc.encode(String(e.bytes));
+    const crc = crc32(donnees);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true);
+    local.setUint16(8, 0, true);
+    local.setUint16(10, heure, true);
+    local.setUint16(12, date, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, donnees.length, true);
+    local.setUint32(22, donnees.length, true);
+    local.setUint16(26, nom.length, true);
+    local.setUint16(28, 0, true);
+    locales.push(new Uint8Array(local.buffer), nom, donnees);
+    const centrale = new DataView(new ArrayBuffer(46));
+    centrale.setUint32(0, 0x02014b50, true);
+    centrale.setUint16(4, 20, true);
+    centrale.setUint16(6, 20, true);
+    centrale.setUint16(8, 0x0800, true);
+    centrale.setUint16(10, 0, true);
+    centrale.setUint16(12, heure, true);
+    centrale.setUint16(14, date, true);
+    centrale.setUint32(16, crc, true);
+    centrale.setUint32(20, donnees.length, true);
+    centrale.setUint32(24, donnees.length, true);
+    centrale.setUint16(28, nom.length, true);
+    centrale.setUint32(42, offset, true);
+    centrales.push(new Uint8Array(centrale.buffer), nom);
+    offset += 30 + nom.length + donnees.length;
+  }
+  const tailleCentrale = centrales.reduce((n, b) => n + b.length, 0);
+  const fin = new DataView(new ArrayBuffer(22));
+  fin.setUint32(0, 0x06054b50, true);
+  fin.setUint16(8, entrees.length, true);
+  fin.setUint16(10, entrees.length, true);
+  fin.setUint32(12, tailleCentrale, true);
+  fin.setUint32(16, offset, true);
+  return new Blob([...locales, ...centrales, new Uint8Array(fin.buffer)], { type: "application/zip" });
+}
+
+// Identifiant d'attachement Grist : ["L", id] ou id selon la forme lue.
+function idFichier(fichier) {
+  if (Array.isArray(fichier)) return fichier[fichier.length - 1];
+  return fichier;
+}
+
+// URL de téléchargement d'un attachement : jeton d'accès en lecture seule,
+// base réelle du document (0.0.0.0 en local devient l'hôte vu du navigateur).
+async function urlTelechargement(fichier) {
+  const id = idFichier(fichier);
+  if (DEMO) return null;
+  const grist = globalThis.grist;
+  const tok = await grist.getAccessToken({ readOnly: true });
+  let hote = "";
+  try { hote = new URL(document.referrer).hostname; } catch { /* page ouverte hors iframe */ }
+  const base = tok.baseUrl.replace("0.0.0.0", hote || location.hostname);
+  return base + "/attachments/" + id + "/download?auth=" + encodeURIComponent(tok.token);
+}
+
+async function octetsFichier(fichier, nom) {
+  if (DEMO) return new TextEncoder().encode("Fichier de démonstration : " + nom);
+  const rep = await fetch(await urlTelechargement(fichier));
+  if (!rep.ok) throw new Error("HTTP " + rep.status);
+  return new Uint8Array(await rep.arrayBuffer());
+}
+
+function poseTelechargement(blob, nom) {
+  const obj = URL.createObjectURL(blob);
+  const a = h("a", { href: obj, download: nom });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(obj), 30000);
+}
+
+async function telechargeFichier(d) {
+  try {
+    const nom = (d.Nom || "document") + (String(d.Statut || "").indexOf("Pièce") === 0 ? "" : ".pdf");
+    if (DEMO) { toast("Téléchargement simulé en démonstration : " + nom); return; }
+    poseTelechargement(new Blob([await octetsFichier(d.Fichier, d.Nom)], { type: "application/octet-stream" }), nom);
+    toast("Téléchargement lancé : " + nom);
+  } catch (e) {
+    toast("Téléchargement impossible (" + String(e) + "). Contactez le secrétariat.");
+  }
+}
+
+// Le dossier complet en une archive : uniquement les lignes de la clé
+// (donc de l'ACL) qui portent un fichier, plus un bordereau récapitulatif.
+async function telechargeZip(g) {
+  try {
+    const avecFichier = g.docs.filter((d) => d.Fichier);
+    if (!avecFichier.length) { toast("Aucun fichier téléchargeable pour l'instant."); return; }
+    const entrees = [];
+    for (const d of avecFichier) {
+      entrees.push({ nom: (d.Nom || "document").replace(/[/]/g, "-"), bytes: await octetsFichier(d.Fichier, d.Nom) });
+    }
+    const bordereau = String.fromCharCode(0xfeff) + g.docs.map((d) =>
+      [(d.Nom || "").replace(/;/g, ","), (d.Statut || "").replace(/;/g, ","), d.Date || ""].join(";")).join("\r\n");
+    entrees.push({ nom: "Bordereau.csv", bytes: new TextEncoder().encode(bordereau) });
+    poseTelechargement(construitZip(entrees), "Dossier " + (g.hab.Numero_affaire || "") + ".zip");
+    if (DEMO) toast("Archive de démonstration : " + entrees.length + " entrées.");
+    else toast("Archive prête : " + entrees.length + " fichiers.");
+  } catch (e) {
+    toast("Archive impossible (" + String(e) + "). Contactez le secrétariat.");
   }
 }
 
@@ -386,14 +514,15 @@ function rendContenu() {
       h("label", { class: "petit muted", for: null, text: "Dossier :" }), sel));
   }
   const g = groupe(etat.cle);
-  const fabrique = {
-    synthese: rendSynthese,
-    chronologie: rendChronologie,
-    documents: rendDocuments,
-    seance: rendSeance,
-    informations: rendInformations,
-  }[etat.onglet] || rendSynthese;
-  fabrique(cont, g);
+  // Page unique : la chronologie de l'affaire à gauche, le dossier à
+  // droite. Pas d'onglets : tout tient sur un écran.
+  cont.append(h("div", { class: "page-unique" },
+    h("div", { class: "col-chronologie" },
+      carteAffaire(g),
+      blocChronologie(g),
+      blocSeances(g)),
+    h("div", { class: "col-dossier" },
+      blocDossier(g))));
 }
 
 function carteAffaire(g) {
@@ -408,39 +537,13 @@ function carteAffaire(g) {
       : null);
 }
 
-function rendSynthese(cont, g) {
-  cont.append(carteAffaire(g));
-  const etapesListe = etapes(g);
-  const faites = etapesFranchies(g);
-  let couranteTrouvee = false;
-  // L'étape courante est celle où le dossier se trouve (colonne Etape de
-  // l'habilitation) ; les étapes franchies avant elle sont cochées, celles
-  // d'après restent à venir. Sans étape déclarée : la première non
-  // franchie est courante.
-  const lis = etapesListe.map((e) => {
-    const courante = g.hab.Etape ? e.Titre === g.hab.Etape : (!faites.has(e.Titre) && !couranteTrouvee);
-    if (courante) couranteTrouvee = true;
-    const faite = g.hab.Etape
-      ? (faites.has(e.Titre) && e.Titre !== g.hab.Etape)
-      : faites.has(e.Titre);
-    return h("li", { class: faite ? "faite" : (courante ? "courante" : "") },
-      h("span", { class: "rond" }, icone(faite ? "check" : "horloge", 12)),
-      h("span", { text: e.Titre }));
-  });
-  cont.append(h("section", { class: "carte", id: "carte-stepper" },
-    h("h2", { text: "Où en est la procédure" }),
-    etapesListe.length
-      ? h("ol", { class: "stepper", id: "stepper" }, lis)
-      : h("p", { class: "vide", text: "Le chemin de procédure n'est pas encore publié." })));
-  const mention = parametre("mention_synthese");
-  if (mention) {
-    cont.append(h("p", { class: "notice", id: "mention-synthese" }, icone("info"), " " + mention));
-  }
-}
+// (L'ancienne synthèse à onglets a laissé place à la page unique :
+// chronologie à gauche, dossier à droite. L'étape courante reste
+// affichée par la carte d'affaire.)
 
-function rendChronologie(cont, g) {
+function blocChronologie(g) {
   const liste = actes(g);
-  cont.append(h("section", { class: "carte", id: "carte-chronologie" },
+  return h("section", { class: "carte", id: "carte-chronologie" },
     h("h2", { text: "Chronologie de la procédure" }),
     liste.length
       ? h("ul", { class: "timeline", id: "timeline" },
@@ -448,45 +551,47 @@ function rendChronologie(cont, g) {
             h("span", { class: "tl-date", text: fmtDate(a.Date) }),
             h("p", { class: "titre-evt", text: a.Titre || "Acte" }),
             a.Detail ? h("p", { class: "detail", text: a.Detail }) : null)))
-      : h("p", { class: "vide", text: "Aucun acte publié pour l'instant." })));
+      : h("p", { class: "vide", text: "Aucun acte publié pour l'instant." }));
 }
 
-function rendDocuments(cont, g) {
+// Le dossier : les pièces et actes publiés, chacun téléchargeable quand le
+// fichier suit la ligne, plus l'archive complète (uniquement les fichiers
+// des lignes autorisées par l'ACL de la clé).
+function blocDossier(g) {
   const tous = g.docs;
-  const categories = [...new Set(tous.map((d) => d.Categorie).filter(Boolean))].sort();
-  const statuts = [...new Set(tous.map((d) => d.Statut).filter(Boolean))].sort();
   const q = etat.q.trim().toLowerCase();
-  const visibles = tous.filter((d) => {
-    if (etat.categorie && (d.Categorie || "") !== etat.categorie) return false;
-    if (etat.statut && (d.Statut || "") !== etat.statut) return false;
-    if (q && !((d.Nom || "") + " " + (d.Objet || "")).toLowerCase().includes(q)) return false;
-    return true;
-  });
-
-  const carte = h("section", { class: "carte", id: "carte-documents" },
-    h("h2", { text: "Documents communicables" }),
+  const visibles = tous.filter((d) =>
+    !q || ((d.Nom || "") + " " + (d.Objet || "")).toLowerCase().includes(q));
+  const telechargeurs = tous.filter((d) => d.Fichier).length;
+  return h("section", { class: "carte", id: "carte-documents" },
+    h("h2", { text: "Dossier" }),
     h("div", { class: "outils-docs" },
       h("input", {
-        type: "search", id: "recherche-doc", placeholder: "Rechercher un document…",
-        "aria-label": "Rechercher un document",
+        type: "search", id: "recherche-doc", placeholder: "Rechercher dans le dossier…",
+        "aria-label": "Rechercher dans le dossier",
         value: etat.q,
-        oninput: (ev) => { etat.q = ev.target.value; rendDocuments(document.getElementById("contenu"), g); const inp = document.getElementById("recherche-doc"); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } },
+        oninput: (ev) => {
+          etat.q = ev.target.value;
+          // La recherche rafraîchit la seule colonne dossier, sans
+          // perdre le focus du champ.
+          const col = document.querySelector(".col-dossier");
+          if (col) col.replaceChildren(blocDossier(g));
+          const inp = document.getElementById("recherche-doc");
+          if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+        },
       }),
-      categories.length > 1 ? h("select", {
-        id: "filtre-categorie", "aria-label": "Filtrer par catégorie",
-        onchange: (ev) => { etat.categorie = ev.target.value; rendContenu(); },
-      }, h("option", { value: "", text: "Toutes les catégories" }),
-        categories.map((c) => h("option", { value: c, selected: c === etat.categorie ? true : null, text: c }))) : null,
-      statuts.length > 1 ? h("select", {
-        id: "filtre-statut", "aria-label": "Filtrer par statut",
-        onchange: (ev) => { etat.statut = ev.target.value; rendContenu(); },
-      }, h("option", { value: "", text: "Tous les statuts" }),
-        statuts.map((s) => h("option", { value: s, selected: s === etat.statut ? true : null, text: s }))) : null),
+      telechargeurs
+        ? h("button", {
+            class: "btn btn-petit", type: "button", id: "btn-zip",
+            title: "Télécharger tous les fichiers autorisés dans une archive",
+            onclick: () => telechargeZip(g),
+          }, icone("dossier"), "Tout télécharger (.zip)")
+        : null),
     tous.length
       ? (visibles.length
         ? h("ul", { class: "liste-docs", id: "liste-docs" },
             visibles.map((d) => h("li", {},
-              h("span", { class: "marque" }, icone("doc")),
+              h("span", { class: "marque" }, icone(d.Fichier ? "doc" : "horloge")),
               h("div", { class: "corps" },
                 h("p", { class: "nom-doc", text: d.Nom || "Document" }),
                 d.Objet ? h("p", { class: "muted petit", text: d.Objet }) : null,
@@ -494,14 +599,21 @@ function rendDocuments(cont, g) {
                   d.Categorie ? h("span", { class: "badge badge-brand", text: d.Categorie }) : null,
                   d.Statut ? h("span", { class: "badge badge-neutre", text: d.Statut }) : null,
                   d.Date ? h("span", { class: "muted petit", text: fmtDate(d.Date) }) : null)),
-              h("button", {
-                class: "btn btn-secondaire btn-petit", type: "button",
-                "aria-label": "Aperçu du document " + (d.Nom || ""),
-                onclick: () => modaleApercu(d),
-              }, icone("recherche"), "Aperçu"))))
+              h("div", { class: "actions-doc" },
+                h("button", {
+                  class: "btn btn-secondaire btn-petit", type: "button",
+                  "aria-label": "Détails du document " + (d.Nom || ""),
+                  onclick: () => modaleApercu(d),
+                }, icone("recherche"), "Détails"),
+                d.Fichier
+                  ? h("button", {
+                      class: "btn btn-petit", type: "button",
+                      "aria-label": "Télécharger " + (d.Nom || "le document"),
+                      onclick: () => telechargeFichier(d),
+                    }, icone("telecharger"), "Télécharger")
+                  : null))))
         : h("p", { class: "vide", id: "aucun-doc", text: "Aucun document ne correspond à votre recherche." }))
-      : h("p", { class: "vide", text: "Aucun document communicable pour l'instant." }));
-  cont.append(carte);
+      : h("p", { class: "vide", text: "Aucun document communicable pour l'instant. Les pièces et actes signés paraîtront ici dès leur publication." }));
 }
 
 function modaleApercu(d) {
@@ -511,11 +623,16 @@ function modaleApercu(d) {
       h("dt", { text: "Catégorie" }), h("dd", { text: d.Categorie || "—" }),
       h("dt", { text: "Statut" }), h("dd", { text: d.Statut || "—" }),
       h("dt", { text: "Date" }), h("dd", { text: d.Date ? fmtDate(d.Date) : "—" })),
-    h("p", { class: "notice" },
-      icone("info"), " Aucune copie n'est téléchargeable ici : le document officiel vous est notifié par courrier.")));
+    d.Fichier
+      ? h("button", {
+          class: "btn", type: "button",
+          onclick: () => telechargeFichier(d),
+        }, icone("telecharger"), "Télécharger")
+      : h("p", { class: "notice" },
+          icone("info"), " Aucune copie n'est encore téléchargeable : le document vous est notifié par courrier dès qu'il est signé.")));
 }
 
-function rendSeance(cont, g) {
+function blocSeances(g) {
   const toutes = seances(g);
   const passees = toutes.filter((s) => s.Date && String(s.Date) <= AUJOURDHUI);
   const futures = toutes.filter((s) => !s.Date || String(s.Date) > AUJOURDHUI);
@@ -530,47 +647,16 @@ function rendSeance(cont, g) {
               s.Detail ? h("p", { class: "detail", text: s.Detail }) : null),
             h("span", { class: "date", text: fmtDate(s.Date) }))))
       : h("p", { class: "vide", text: videTexte }));
-  cont.append(h("section", { class: "carte bloc-seances", id: "carte-seance" },
+  return h("section", { class: "carte bloc-seances", id: "carte-seance" },
     h("h2", { text: "Séance d'examen" }),
     h("p", { class: "muted petit" },
       "La séance est l'audience au cours de laquelle la section examine l'affaire. Vous avez été convoqué par courrier : les horaires et le lieu notifiés par courrier font foi."),
     bloc("Séances à venir", futures, "Aucune séance programmée pour l'instant.", "seances-futures"),
-    bloc("Séances tenues", passees, "Aucune séance tenue pour l'instant.", "seances-passees")));
+    bloc("Séances tenues", passees, "Aucune séance tenue pour l'instant.", "seances-passees"));
 }
 
-function rendInformations(cont, g) {
-  const nom = [g.hab.Prenom, g.hab.NOM].filter(Boolean).join(" ");
-  const courriel = parametre("courriel");
-  cont.append(h("div", { class: "grille-info" },
-    h("section", { class: "carte", id: "carte-profil" },
-      h("h2", { text: "Mes informations" }),
-      h("dl", { class: "def-liste" },
-        h("dt", { text: "Nom" }), h("dd", { text: nom || "—" }),
-        h("dt", { text: "Dossier" }), h("dd", { text: g.hab.Numero_affaire || "—" }),
-        h("dt", { text: "Étape actuelle" }), h("dd", { text: g.hab.Etape || "—" })),
-      h("p", { class: "muted petit" },
-        "Vos coordonnées ne sont pas modifiables en ligne. Pour toute rectification, contactez le secrétariat.")),
-    h("section", { class: "carte confidentialite", id: "carte-confidentialite" },
-      h("h2", { text: "Confidentialité" }),
-      h("p", {},
-        "Cet espace présente uniquement les informations de votre dossier que le secrétariat a validées. " +
-        "Il n'affiche ni les échanges internes, ni les documents de travail, ni aucune pièce avant publication."),
-      h("p", {},
-        "L'accès est personnel : ne le partagez pas. Il peut être retiré à tout moment par le secrétariat."),
-      h("div", { class: "contact-bloc" },
-        h("div", {},
-          h("p", { class: "muted petit", text: "Contact" }),
-          h("p", { text: parametre("contact") || "Secrétariat de la section disciplinaire" }),
-          courriel ? h("p", { class: "petit", id: "courriel-contact", text: courriel }) : null),
-        courriel ? h("button", {
-          class: "btn btn-secondaire btn-petit", type: "button", id: "btn-copier",
-          "aria-label": "Copier le courriel du secrétariat",
-          onclick: async () => {
-            try { await navigator.clipboard.writeText(courriel); toast("Courriel copié."); }
-            catch { toast("Copie impossible : " + courriel); }
-          },
-        }, icone("copie"), "Copier le courriel") : null))));
-}
+// (Les informations personnelles et la confidentialité vivent désormais
+// dans la carte d'affaire et la modale d'aide : la page reste unique.)
 
 /* ---------- amorçage ---------- */
 
@@ -587,7 +673,6 @@ async function demarre() {
     return;
   }
   rendBandeau();
-  rendOnglets();
   rendContenu();
   rendPied();
 }
