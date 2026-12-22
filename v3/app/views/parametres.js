@@ -15,7 +15,7 @@ import {
 } from "../mandats.js";
 import { litConfig, ecritConfig, configUtilisable, appelIA, messagesIA, testConnexion, URL_DEFAUT } from "../ia.js";
 import { mailtoDe, boutonEcrire, boutonMailLigne, presidentEffectif } from "../contacts.js";
-import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME, TABLES } from "../../schema.js";
+import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME, ROLES_PARTICIPATION, TABLES } from "../../schema.js";
 import { construitClasseur } from "../xlsx.js";
 import { BALISES_TRAME } from "../generation.js";
 import { barreOutils } from "./document.js";
@@ -35,6 +35,7 @@ const SOUS_PAGES = [
   { id: "personnes", label: "Personnes", groupe: "Section" },
   { id: "secretaires", label: "Secrétaires", groupe: "Section" },
   { id: "attribution", label: "Attribution des affaires", groupe: "Section" },
+  { id: "commissions", label: "Commissions de jugement", groupe: "Section" },
   { id: "destinataires", label: "Destinataires", groupe: "Section" },
   { id: "decisions", label: "Suivi des décisions", groupe: "Bibliothèque" },
   { id: "trames", label: "Trames", groupe: "Bibliothèque" },
@@ -62,6 +63,7 @@ const PAGES = {
   personnes: pagePersonnes,
   secretaires: pageSecretaires,
   attribution: pageAttribution,
+  commissions: pageCommissions,
   destinataires: pageDestinataires,
   decisions: pageDecisions,
   trames: pageTrames,
@@ -599,6 +601,121 @@ function pageDestinataires(ctx) {
           }),
         ],
       }))));
+}
+
+// ---- Section : commissions et formations de jugement ----
+
+// Champs d'une commission, partagés entre ajout et édition. Le collège
+// ciblé ne sert qu'aux formations EC : la commission proposée suit le
+// collège du mis en cause (collegeDuCorps, procedure.js).
+function specsCommission(optionsSections) {
+  return [
+    { cle: "Nom", libelle: "Nom (ex. Commission A, Formation PR)", requis: true },
+    { cle: "Section", libelle: "Section", type: "select", options: optionsSections, requis: true },
+    { cle: "Public", libelle: "Public", type: "select", options: [["Usagers", "Usagers"], ["Enseignants-chercheurs", "Enseignants-chercheurs"]] },
+    { cle: "College_cible", libelle: "Collège ciblé (formations EC, facultatif)", type: "select", options: [["", "Tous collèges"], ["professeurs", "Professeurs"], ["maitres", "Maîtres de conférences"], ["enseignants", "Enseignants"], ["personnels", "Personnels BIATSS"]] },
+    { cle: "Actif", libelle: "Active", type: "checkbox", defaut: true },
+  ];
+}
+
+function pageCommissions(ctx) {
+  const { store } = ctx;
+  const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
+  const commissions = store.table("Commissions").filter((c) => c.fields.Nom);
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une commission", specsCommission(optionsSections), async (v) => { await ctx.api.create("Commissions", v); annonce("Commission enregistrée."); }) },
+    icone("plus"), "Ajouter une commission");
+  if (!commissions.length) {
+    return panneau("Commissions de jugement",
+      "Les commissions et formations pré-enregistrées, proposées dès l'enregistrement d'une affaire. Une affaire peut aussi se composer librement (ad hoc).",
+      btn,
+      h("p", { class: "muted petit" }, "Aucune commission pour l'instant : créez la première, sa composition suivra."));
+  }
+  return panneau("Commissions de jugement",
+    "Les commissions et formations pré-enregistrées, proposées dès l'enregistrement d'une affaire. Côté enseignants-chercheurs, la formation suit le collège du mis en cause ; une affaire peut aussi se composer librement (ad hoc).",
+    btn,
+    listeReglage(commissions.map((c) => {
+      const membres = store.table("Commission_Membres").filter((m) => m.fields.Commission === c.id);
+      const secondaire = [store.structureSection(c.fields.Section), c.fields.Public || "",
+        c.fields.College_cible ? "collège : " + c.fields.College_cible : "",
+        membres.length + " membre" + (membres.length > 1 ? "s" : "")].filter(Boolean).join(" · ");
+      return {
+        principal: c.fields.Nom + (c.fields.Actif === false ? " (inactive)" : ""),
+        secondaire,
+        actions: [
+          h("button", {
+            class: "btn btn-secondaire btn-petit", title: "Composer la commission",
+            onclick: () => modaleMembresCommission(ctx, c),
+          }, icone("liste"), "Membres"),
+          h("button", {
+            class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+            "aria-label": "Modifier " + c.fields.Nom,
+            onclick: () => formeEdition(ctx, "Modifier une commission", specsCommission(optionsSections), c, async (v) => {
+              await ctx.api.update("Commissions", c.id, v);
+              annonce("Commission enregistrée.");
+            }),
+          }, icone("crayon")),
+          boutonSupprime(ctx, {
+            table: "Commissions", id: c.id, titre: "la commission", nom: c.fields.Nom,
+            texte: "La commission « " + c.fields.Nom + " » va être supprimée du document. Cette action est irréversible.",
+            cascades: [{ table: "Commission_Membres", libelle: "membre(s) de la commission",
+              lignes: () => membres.map((m) => m.id) }],
+            vidage: { Nom: "", Section: null, Actif: false },
+          }),
+        ],
+      };
+    })));
+}
+
+// Composition d'une commission : la modale reste ouverte pour
+// enchaîner les membres, comme la composition d'une séance (carte 121).
+function modaleMembresCommission(ctx, commission) {
+  const { store } = ctx;
+  const membresSection = store.membres(commission.fields.Section);
+  const selM = h("select", { "aria-label": "Membre à ajouter" });
+  const selR = h("select", { "aria-label": "Rôle" },
+    ...ROLES_PARTICIPATION.map((r) => h("option", { value: r }, r)));
+  selR.value = "Membre";
+  const liste = h("ul", { class: "liste-nue" });
+  const dessine = () => {
+    const lignes = store.table("Commission_Membres").filter((m) => m.fields.Commission === commission.id);
+    const deja = lignes.map((m) => m.fields.Membre).filter(Boolean);
+    if (!lignes.length) {
+      liste.replaceChildren(h("li", { class: "muted petit", style: "list-style:none;margin:0" }, "Aucun membre pour l'instant."));
+    } else {
+      liste.replaceChildren(...lignes.map((m) => h("li", { style: "display:flex;gap:0.5rem;align-items:center;margin:0.2rem 0" },
+        h("span", { style: "flex:1" }, nomMembre(store.parId("Membres", m.fields.Membre)) + " — " + (m.fields.Role || "Membre")),
+        h("button", {
+          class: "btn btn-secondaire btn-petit btn-icone", title: "Retirer de la commission",
+          "aria-label": "Retirer " + nomMembre(store.parId("Membres", m.fields.Membre)),
+          onclick: async () => {
+            if (!await ctx.api.supprime("Commission_Membres", m.id)) {
+              await ctx.api.update("Commission_Membres", m.id, { Membre: null, Role: "" });
+            }
+            await ctx.recharge();
+            dessine();
+          },
+        }, icone("corbeille")))));
+    }
+    selM.replaceChildren(
+      h("option", { value: "" }, "— choisir —"),
+      ...membresSection.filter((m) => !deja.includes(m.id)).map((m) => h("option", { value: String(m.id) }, nomMembre(m))));
+  };
+  dessine();
+  const btnAjoute = h("button", { class: "btn btn-petit", onclick: async () => {
+    if (!selM.value) { selM.focus(); return; }
+    await ctx.api.create("Commission_Membres", { Commission: commission.id, Membre: Number(selM.value), Role: selR.value });
+    await ctx.recharge();
+    annonce("Membre ajouté à la commission.");
+    dessine();
+  } }, icone("plus"), "Ajouter");
+  modal("Membres de " + (commission.fields.Nom || "la commission"),
+    h("div", { style: "display:grid;gap:0.7rem" },
+      liste,
+      h("div", { style: "display:grid;grid-template-columns:2fr 1fr auto;gap:0.5rem;align-items:end" },
+        champLibelle("Membre", selM),
+        champLibelle("Rôle", selR),
+        btnAjoute)),
+    []);
 }
 
 // ---- Bibliothèque : suivi des décisions, trames ----
