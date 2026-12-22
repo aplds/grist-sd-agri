@@ -1,13 +1,18 @@
-// Cérès — vue publique : l'espace du mis en cause. Page autonome en
-// lecture seule, sans dépendance au bundle du back-office : elle peut
+// Cérès — vue publique : l'espace de la personne concernée. Page autonome
+// en lecture seule, sans dépendance au bundle du back-office : elle peut
 // évoluer sans risque pour lui. En mode widget, seule la lecture des
 // quatre tables de publication est demandée (requiredAccess "full" : lire
 // plusieurs tables exige ce niveau en Grist 1.7.22 ; l ACL reste la frontière
-// table") : aucune écriture, aucun jeton d'accès, aucun sélecteur de
-// rôle. Les ACL du document restent la vraie frontière : cette page
-// n'affiche jamais les colonnes techniques (Cle_habilitation,
-// Email_compte, Qualite, Actif) ni rien qui sorte des lignes autorisées.
-// Mode démonstration (?demo=1) : données entièrement fictives, sans réseau.
+// table"). Aucune écriture. Le jeton d'accès est exclusivement readOnly :
+// il ne sert qu'aux téléchargements et aux aperçus des fichiers publiés.
+// Les ACL du document restent la vraie frontière : cette page n'affiche
+// jamais les colonnes techniques (Cle_habilitation, Email_compte, Jeton,
+// Actif) ni rien qui sorte des lignes autorisées. La qualité de la personne
+// (Qualite : « Mis en cause », « Victime »...) est affichée dans le bandeau :
+// c'est son propre rôle dans l'affaire, l'ACL laisse cette colonne lisible
+// au lien personnel. Mode démonstration (?demo=1) : données entièrement
+// fictives, la page génère de vrais PDF de démonstration, téléchargeables
+// et prévisualisables comme en production.
 
 "use strict";
 
@@ -260,7 +265,7 @@ function etapesFranchies(g) {
 
 /* ---------- modale (accessible : Échap, focus, retour) ---------- */
 
-function modal(titre, corps) {
+function modal(titre, corps, classe) {
   const precedent = document.activeElement;
   const ferme = () => {
     const fond = document.querySelector(".modal-fond");
@@ -277,7 +282,7 @@ function modal(titre, corps) {
     class: "modal-fond",
     onclick: (ev) => { if (ev.target === fond) ferme(); },
   },
-    h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": titre },
+    h("div", { class: "modal" + (classe ? " " + classe : ""), role: "dialog", "aria-modal": "true", "aria-label": titre },
       h("div", { class: "modal-titre" }, h("h3", { text: titre }), btnX),
       corps));
   function auClavier(ev) {
@@ -313,8 +318,10 @@ function rendBandeau() {
       h("p", { class: "titre", text: "Cérès : suivi de dossier" }),
       h("p", { class: "sous-titre", text: "Espace réservé aux personnes concernées, en lecture seule" })),
     h("div", { class: "badges" },
-      h("span", { class: "badge badge-brand" }, icone("utilisateur"), "Espace personnel"),
-      h("span", { class: "badge badge-neutre" }, icone("bouclier"), "Lecture seule")),
+      h("span", {
+        class: "badge badge-brand", id: "badge-role",
+        title: "Votre rôle dans la procédure disciplinaire",
+      }, icone("utilisateur"), "Personne concernée")),
     h("div", { class: "actions-aide" },
       h("button", {
         class: "btn btn-secondaire btn-petit", type: "button", id: "btn-aide",
@@ -324,6 +331,19 @@ function rendBandeau() {
     const barre = document.getElementById("barre-demo");
     barre.hidden = false;
   }
+}
+
+// Le badge du bandeau porte le rôle de la personne dans l'affaire (colonne
+// Qualite de l'habilitation du dossier affiché) : « Mis en cause »,
+// « Victime », « Administration », « Membre de la section »... Il suit le
+// dossier sélectionné ; sans dossier ouvert, la mention reste générique.
+function majBadgeRole() {
+  const el = document.getElementById("badge-role");
+  if (!el) return;
+  const hab = etat.cle
+    ? (donnees.habilitations || []).find((r) => r.Cle_habilitation === etat.cle)
+    : null;
+  el.replaceChildren(icone("utilisateur"), (hab && hab.Qualite) || "Personne concernée");
 }
 
 /* ---------- téléchargements : le fichier suit la ligne publiée ---------- */
@@ -407,28 +427,113 @@ function construitZip(entrees) {
   return new Blob([...locales, ...centrales, new Uint8Array(fin.buffer)], { type: "application/zip" });
 }
 
-// Identifiant d'attachement Grist : ["L", id] ou id selon la forme lue.
+// Identifiant d'attachement Grist. La référence réelle est ["L", id],
+// mais fetchTable peut la livrer doublement encodée (["[\"[2]\"]"], la
+// cellule elle-même sérialisée en chaîne) : on redresse toutes les formes
+// et l'on extrait le dernier entier, sinon l'URL de téléchargement
+// embarque un identifiant invalide (HTTP 400).
 function idFichier(fichier) {
-  if (Array.isArray(fichier)) return fichier[fichier.length - 1];
-  return fichier;
+  let v = fichier;
+  if (Array.isArray(v) && v.length === 1 && typeof v[0] === "string") {
+    try { v = JSON.parse(v[0]); } catch (e) { /* garde la forme brute */ }
+  }
+  if (Array.isArray(v)) return v[v.length - 1];
+  if (typeof v === "string") {
+    try { const p = JSON.parse(v); if (Array.isArray(p)) return p[p.length - 1]; } catch (e) { /* pas du JSON */ }
+    const m = /\d+/.exec(v);
+    if (m) return Number(m[0]);
+  }
+  return v;
 }
 
 // URL de téléchargement d'un attachement : jeton d'accès en lecture seule,
 // base réelle du document (0.0.0.0 en local devient l'hôte vu du navigateur).
-async function urlTelechargement(fichier) {
-  const id = idFichier(fichier);
+// Grist vérifie, côté serveur, que le lecteur a bien accès à une cellule
+// d'attachement contenant le fichier : on lui fournit la cellule publiée
+// (tableId/colId/rowId) et le jeton du lien personnel (jeton_), sans
+// lequel l'ACL de la ligne refuserait l'accès. Le jeton d'URL est déjà
+// connu du lecteur (c'est son lien personnel) : le publier dans l'URL de
+// téléchargement ne révèle rien.
+async function urlTelechargement(d) {
+  const id = idFichier(d.Fichier);
   if (DEMO) return null;
   const grist = globalThis.grist;
   const tok = await grist.getAccessToken({ readOnly: true });
   let hote = "";
   try { hote = new URL(document.referrer).hostname; } catch { /* page ouverte hors iframe */ }
   const base = tok.baseUrl.replace("0.0.0.0", hote || location.hostname);
-  return base + "/attachments/" + id + "/download?auth=" + encodeURIComponent(tok.token);
+  const params = new URLSearchParams();
+  params.set("auth", tok.token);
+  if (d.Jeton) params.set("jeton_", String(d.Jeton));
+  if (d.id) {
+    params.set("tableId", "Pub_Documents");
+    params.set("colId", "Fichier");
+    params.set("rowId", String(d.id));
+  }
+  return base + "/attachments/" + id + "/download?" + params.toString();
 }
 
-async function octetsFichier(fichier, nom) {
-  if (DEMO) return new TextEncoder().encode("Fichier de démonstration : " + nom);
-  const rep = await fetch(await urlTelechargement(fichier));
+// Nature d'un fichier d'après ses octets d'en-tête : seuls les PDF et les
+// images sont prévisualisables dans la modale (moteur du navigateur).
+function natureOctets(o) {
+  if (o && o.length > 4 && o[0] === 0x25 && o[1] === 0x50 && o[2] === 0x44 && o[3] === 0x46) return "application/pdf";
+  if (o && o.length > 8 && o[0] === 0x89 && o[1] === 0x50 && o[2] === 0x4e && o[3] === 0x47) return "image/png";
+  if (o && o.length > 3 && o[0] === 0xff && o[1] === 0xd8 && o[2] === 0xff) return "image/jpeg";
+  return null;
+}
+
+// PDF de démonstration : en mode démo, la page produit de vrais fichiers
+// (téléchargement, aperçu et archive), au contenu explicitement fictif.
+// Chaine PDF : texte échappé, accents convertis en octal WinAnsi (les
+// polices Type1 standard n'acceptent pas l'UTF-8).
+function chainePdf(s) {
+  let out = "";
+  for (const ch of String(s || "")) {
+    const c = ch.codePointAt(0);
+    if (ch === "(" || ch === ")") out += "\\" + ch;
+    else if (ch === "\\") out += "\\\\";
+    else if (c >= 0x20 && c <= 0x7e) out += ch;
+    else if (c >= 0xa0 && c <= 0xff) out += "\\" + c.toString(8).padStart(3, "0");
+    else if (c >= 0x100) out += " ";
+    else out += " ";
+  }
+  return out;
+}
+
+function pdfDemonstration(titre, sousTitre) {
+  // Tout le texte passe par chainePdf : la chaine reste en ASCII pur
+  // (accents en octal WinAnsi), sa longueur en caracteres egale sa
+  // longueur en octets et les offsets du xref restent justes.
+  const flux = "BT /F1 16 Tf 50 780 Td (" + chainePdf(titre) + ") Tj " +
+    "/F1 11 Tf 0 -24 Td (" + chainePdf(sousTitre) + ") Tj " +
+    "/F1 10 Tf 0 -46 Td (" + chainePdf("Document de démonstration : toutes les données de cette page sont fictives.") + ") Tj " +
+    "0 -18 Td (" + chainePdf("Cérès : suivi de dossier disciplinaire.") + ") Tj " +
+    "0 -18 Td (" + chainePdf("Généré le " + new Date().toLocaleDateString("fr-FR") + " en mode démonstration.") + ") Tj ET";
+  const objets = {
+    1: "<< /Type /Catalog /Pages 2 0 R >>",
+    2: "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    3: "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    4: "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    5: "<< /Length " + flux.length + " >>\nstream\n" + flux + "\nendstream",
+  };
+  let pdf = "%PDF-1.4\n";
+  const offsets = {};
+  for (const n of [1, 2, 3, 4, 5]) {
+    offsets[n] = pdf.length;
+    pdf += n + " 0 obj\n" + objets[n] + "\nendobj\n";
+  }
+  const xref = pdf.length;
+  pdf += "xref\n0 6\n0000000000 65535 f \n";
+  for (const n of [1, 2, 3, 4, 5]) pdf += String(offsets[n]).padStart(10, "0") + " 00000 n \n";
+  pdf += "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+  return new TextEncoder().encode(pdf);
+}
+
+// Octets d'un fichier publié : en production, l'attachement Grist de la
+// ligne (jeton readOnly) ; en démonstration, un PDF fictif mais réel.
+async function octetsFichier(d) {
+  if (DEMO) return pdfDemonstration(d.Nom, d.Objet);
+  const rep = await fetch(await urlTelechargement(d));
   if (!rep.ok) throw new Error("HTTP " + rep.status);
   return new Uint8Array(await rep.arrayBuffer());
 }
@@ -444,9 +549,10 @@ function poseTelechargement(blob, nom) {
 
 async function telechargeFichier(d) {
   try {
-    const nom = (d.Nom || "document") + (String(d.Statut || "").indexOf("Pièce") === 0 ? "" : ".pdf");
-    if (DEMO) { toast("Téléchargement simulé en démonstration : " + nom); return; }
-    poseTelechargement(new Blob([await octetsFichier(d.Fichier, d.Nom)], { type: "application/octet-stream" }), nom);
+    const extensionPdf = DEMO || String(d.Statut || "").indexOf("Pièce") !== 0;
+    const nom = (d.Nom || "document") + (extensionPdf ? ".pdf" : "");
+    const octets = await octetsFichier(d);
+    poseTelechargement(new Blob([octets], { type: natureOctets(octets) || "application/octet-stream" }), nom);
     toast("Téléchargement lancé : " + nom);
   } catch (e) {
     toast("Téléchargement impossible (" + String(e) + "). Contactez le secrétariat.");
@@ -460,15 +566,17 @@ async function telechargeZip(g) {
     const avecFichier = g.docs.filter((d) => d.Fichier);
     if (!avecFichier.length) { toast("Aucun fichier téléchargeable pour l'instant."); return; }
     const entrees = [];
+    const EXTENSIONS = { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg" };
     for (const d of avecFichier) {
-      entrees.push({ nom: (d.Nom || "document").replace(/[/]/g, "-"), bytes: await octetsFichier(d.Fichier, d.Nom) });
+      const octets = await octetsFichier(d);
+      const ext = EXTENSIONS[natureOctets(octets)] || "";
+      entrees.push({ nom: (d.Nom || "document").replace(/[/]/g, "-") + (ext ? "." + ext : ""), bytes: octets });
     }
     const bordereau = String.fromCharCode(0xfeff) + g.docs.map((d) =>
       [(d.Nom || "").replace(/;/g, ","), (d.Statut || "").replace(/;/g, ","), d.Date || ""].join(";")).join("\r\n");
     entrees.push({ nom: "Bordereau.csv", bytes: new TextEncoder().encode(bordereau) });
     poseTelechargement(construitZip(entrees), "Dossier " + (g.hab.Numero_affaire || "") + ".zip");
-    if (DEMO) toast("Archive de démonstration : " + entrees.length + " entrées.");
-    else toast("Archive prête : " + entrees.length + " fichiers.");
+    toast("Archive prête : " + entrees.length + " fichiers.");
   } catch (e) {
     toast("Archive impossible (" + String(e) + "). Contactez le secrétariat.");
   }
@@ -496,11 +604,13 @@ function rendContenu() {
         parametre("courriel")
           ? h("p", { class: "muted petit", text: "Courriel : " + parametre("courriel") })
           : null));
+    majBadgeRole();
     return;
   }
   if (!etat.cle || !actives.some((r) => r.Cle_habilitation === etat.cle)) {
     etat.cle = actives[0].Cle_habilitation;
   }
+  majBadgeRole();
   cont.replaceChildren();
   if (actives.length > 1) {
     const sel = h("select", {
@@ -562,7 +672,7 @@ function blocDossier(g) {
   const q = etat.q.trim().toLowerCase();
   const visibles = tous.filter((d) =>
     !q || ((d.Nom || "") + " " + (d.Objet || "")).toLowerCase().includes(q));
-  const telechargeurs = tous.filter((d) => d.Fichier).length;
+
   return h("section", { class: "carte", id: "carte-documents" },
     h("h2", { text: "Dossier" }),
     h("div", { class: "outils-docs" },
@@ -580,12 +690,12 @@ function blocDossier(g) {
           if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
         },
       }),
-      telechargeurs
+      tous.length
         ? h("button", {
             class: "btn btn-petit", type: "button", id: "btn-zip",
-            title: "Télécharger tous les fichiers autorisés dans une archive",
+            title: "Télécharger tous les fichiers publiés dans une archive",
             onclick: () => telechargeZip(g),
-          }, icone("dossier"), "Tout télécharger (.zip)")
+          }, icone("dossier"), "Télécharger le dossier (.zip)")
         : null),
     tous.length
       ? (visibles.length
@@ -602,9 +712,9 @@ function blocDossier(g) {
               h("div", { class: "actions-doc" },
                 h("button", {
                   class: "btn btn-secondaire btn-petit", type: "button",
-                  "aria-label": "Détails du document " + (d.Nom || ""),
+                  "aria-label": (d.Fichier ? "Aperçu du document " : "Détails du document ") + (d.Nom || ""),
                   onclick: () => modaleApercu(d),
-                }, icone("recherche"), "Détails"),
+                }, icone(d.Fichier ? "doc" : "recherche"), d.Fichier ? "Aperçu" : "Détails"),
                 d.Fichier
                   ? h("button", {
                       class: "btn btn-petit", type: "button",
@@ -616,20 +726,55 @@ function blocDossier(g) {
       : h("p", { class: "vide", text: "Aucun document communicable pour l'instant. Les pièces et actes signés paraîtront ici dès leur publication." }));
 }
 
-function modaleApercu(d) {
+// Aperçu intégré : le fichier publié est rendu dans la modale par le
+// moteur du navigateur (PDF natif, image pour les pièces graphiques),
+// avec les métadonnées et le téléchargement. Sans fichier joint, la
+// modale reste informative (détails seuls).
+async function modaleApercu(d) {
+  const liste = h("dl", { class: "def-liste" },
+    h("dt", { text: "Objet" }), h("dd", { text: d.Objet || "—" }),
+    h("dt", { text: "Catégorie" }), h("dd", { text: d.Categorie || "—" }),
+    h("dt", { text: "Statut" }), h("dd", { text: d.Statut || "—" }),
+    h("dt", { text: "Date" }), h("dd", { text: d.Date ? fmtDate(d.Date) : "—" }));
+  if (!d.Fichier) {
+    modal("Détails — " + (d.Nom || "Document"), h("div", {},
+      liste,
+      h("p", { class: "notice" },
+        icone("info"), " Aucune copie n'est encore téléchargeable : le document vous est notifié par courrier dès qu'il est signé.")));
+    return;
+  }
+  const cadre = h("div", { class: "apercu-cadre" },
+    h("p", { class: "muted apercu-attente", text: "Chargement de l'aperçu…" }));
   modal("Aperçu — " + (d.Nom || "Document"), h("div", {},
-    h("dl", { class: "def-liste" },
-      h("dt", { text: "Objet" }), h("dd", { text: d.Objet || "—" }),
-      h("dt", { text: "Catégorie" }), h("dd", { text: d.Categorie || "—" }),
-      h("dt", { text: "Statut" }), h("dd", { text: d.Statut || "—" }),
-      h("dt", { text: "Date" }), h("dd", { text: d.Date ? fmtDate(d.Date) : "—" })),
-    d.Fichier
-      ? h("button", {
-          class: "btn", type: "button",
-          onclick: () => telechargeFichier(d),
-        }, icone("telecharger"), "Télécharger")
-      : h("p", { class: "notice" },
-          icone("info"), " Aucune copie n'est encore téléchargeable : le document vous est notifié par courrier dès qu'il est signé.")));
+    cadre,
+    liste,
+    h("div", { class: "apercu-actions" },
+      h("button", {
+        class: "btn", type: "button",
+        onclick: () => telechargeFichier(d),
+      }, icone("telecharger"), "Télécharger"))), "apercu");
+  try {
+    const octets = await octetsFichier(d);
+    const nature = natureOctets(octets);
+    if (nature === "application/pdf") {
+      cadre.replaceChildren(h("iframe", {
+        class: "apercu-pdf",
+        title: "Aperçu du document " + (d.Nom || ""),
+        src: URL.createObjectURL(new Blob([octets], { type: nature })),
+      }));
+    } else if (nature) {
+      cadre.replaceChildren(h("img", {
+        alt: "Aperçu de " + (d.Nom || "la pièce"),
+        src: URL.createObjectURL(new Blob([octets], { type: nature })),
+      }));
+    } else {
+      cadre.replaceChildren(h("p", { class: "notice" },
+        icone("info"), " Ce format ne peut pas être prévisualisé ici : téléchargez le fichier pour l'ouvrir."));
+    }
+  } catch (e) {
+    cadre.replaceChildren(h("p", { class: "notice" },
+      icone("info"), " L'aperçu n'a pas pu être chargé (" + String(e) + "). Téléchargez le fichier ou contactez le secrétariat."));
+  }
 }
 
 function blocSeances(g) {
