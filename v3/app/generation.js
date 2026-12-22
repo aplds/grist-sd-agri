@@ -257,6 +257,12 @@ export const BALISES_TRAME = [
   { label: "Secrétaire de la section", balise: "{secretaire}" },
   { label: "Rapporteur", balise: "{rapporteur}" },
   { label: "Rapporteur adjoint", balise: "{rapporteur_adjoint}" },
+  { label: "Rôle du président (accordé)", balise: "{president_role}" },
+  { label: "Rôle du rapporteur (accordé)", balise: "{rapporteur_role}" },
+  { label: "Formule du rapporteur (accordée)", balise: "{rapporteur_formule}" },
+  { label: "Pronom du rapporteur (accordé)", balise: "{rapporteur_pronom}" },
+  { label: "Accord du rapporteur (e)", balise: "{rapporteur_e}" },
+  { label: "Formule du secrétaire (accordée)", balise: "{secretaire_formule}" },
   { label: "Membres de la commission (liste)", balise: "{commission_membres}" },
   { label: "Autorité ayant engagé les poursuites", balise: "{autorite_poursuites}" },
   { label: "Appellation du poursuivi (Madame, Monsieur)", balise: "{mec_appel}" },
@@ -285,18 +291,22 @@ function auteurDocument(store, section, trame, ctx) {
   const empeche = !!section.fields.VP || !!(ctx && ctx.vp);
   const presidentBrut = store.parId("Membres", section.fields.President);
   const president = empeche && vice ? vice : presidentBrut;
-  const formulePresidence = (suffixe) => (empeche && vice
-    ? (genreFeminin(vice) ? "La vice-présidente " : "Le vice-président ") + suffixe
-    : "Le président " + suffixe);
+  const formulePresidence = (suffixe) => {
+    if (empeche && vice) return (genreFeminin(vice) ? "La vice-présidente " : "Le vice-président ") + suffixe;
+    return (genreFeminin(presidentBrut) ? "La présidente " : "Le président ") + suffixe;
+  };
   const secretaire = secreteDeSection(store, section);
   const etab = (store.etablissement() || { fields: {} }).fields;
   const a = trame.fields.Auteur || "";
   if (a === "Secrétaire") {
-    return { nom: secretaire ? ((secretaire.fields.Prenom || "") + " " + (secretaire.fields.NOM || "")).trim() : "", formule: "Le secrétaire de la section disciplinaire" };
+    return {
+      nom: secretaire ? ((secretaire.fields.Prenom || "") + " " + (secretaire.fields.NOM || "")).trim() : "",
+      formule: (genreFeminin(secretaire) ? "La secrétaire" : "Le secrétaire") + " de la section disciplinaire",
+    };
   }
   if (a === "Rapporteur" || a === "Commission d'instruction") {
     const r = ctx.rapporteur;
-    return { nom: r ? nomComplet(r.fields) : "", formule: "Le rapporteur" };
+    return { nom: r ? nomComplet(r.fields) : "", formule: (r && genreFeminin(r)) ? "La rapporteuse" : "Le rapporteur" };
   }
   if (a === "Autorité ayant engagé les poursuites" || a === "Chef d'établissement") {
     return { nom: etab.Dirigeant || "", formule: etab.Qualite_dirigeant || "Le dirigeant" };
@@ -409,6 +419,15 @@ export function contexte(store, affaireId, trameId, libres = {}, opts = {}) {
     mec_adresse: poursuivi ? [poursuivi.fields.Adresse, poursuivi.fields.Code_postal, poursuivi.fields.Ville].filter(Boolean).join(", ") : "",
     section_president: nomComplet((store.parId("Membres", section.fields.President) || { fields: {} }).fields),
     commission_president: nomComplet((store.parId("Membres", section.fields.President) || { fields: {} }).fields),
+    // Rôles accordés au genre (Civilité / Genre de la personne concernée) :
+    // le libellé sous un nom dans une liste, la formule qui signe, l'accord
+    // d'un participe passé et le pronom sujet d'une phrase de rapport.
+    president_role: genreFeminin(store.parId("Membres", section.fields.President)) ? "Présidente" : "Président",
+    rapporteur_role: (rapporteur && genreFeminin(rapporteur)) ? "Rapporteuse" : "Rapporteur",
+    rapporteur_formule: (rapporteur && genreFeminin(rapporteur)) ? "La rapporteuse" : "Le rapporteur",
+    rapporteur_pronom: (rapporteur && genreFeminin(rapporteur)) ? "Elle" : "Il",
+    rapporteur_e: (rapporteur && genreFeminin(rapporteur)) ? "e" : "",
+    secretaire_formule: genreFeminin(secretaire) ? "La secrétaire" : "Le secrétaire",
     rapporteur: rapporteur ? nomComplet(rapporteur.fields) : "",
     rapporteur_adjoint: rapporteurAdjoint ? nomComplet(rapporteurAdjoint.fields) : "",
     commission_membres: commission
@@ -451,7 +470,8 @@ const FEUILLE_VIERGE = [
   '<p style="text-align:center;margin:0 0 4px;font-size:14pt;"><strong>SECTION DISCIPLINAIRE</strong></p>',
   '<p style="text-align:right;margin:0 0 20px;"><em>{ville}, le {date_formatee}</em></p>',
   "{{Corps}}",
-  '<div style="text-align:right;margin-top:40px;"><strong>{f_emetteur},</strong><br /><br /><br /><strong>{nom_emetteur}</strong></div>',
+  '<p style="text-align: right; margin: 40px 0 0;"><strong>{f_emetteur},</strong></p>',
+  '<p style="text-align: right; margin: 30px 0 0;"><strong>{nom_emetteur}</strong></p>',
 ].join("\n");
 
 export const CSS_DOCUMENT = [
@@ -517,14 +537,21 @@ export function balisesLibres(html) {
 }
 
 // Export Word : le HTML est ouvert tel quel par Word et LibreOffice.
-export function telecharge(nomFichier, html) {
-  const tete = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8">';
-  const source = html.replace("<!DOCTYPE html><html><head>", tete);
-  const blob = new Blob(["\ufeff", source], { type: "application/msword" });
+// Le troisième argument (facultatif) est un téléchargement BRUT — sauvegarde
+// JSON, table CSV, classeur Excel — : le nom porte déjà son extension, le
+// type MIME fait foi et aucun habillage Word ne lui est ajouté. Sans lui,
+// le contenu est un document HTML et le fichier porte l'extension .doc.
+export function telecharge(nomFichier, html, mime) {
+  const nom = String(nomFichier).replace(/[\\/:*?"<>|]/g, "-");
+  const blob = mime
+    ? (html instanceof Blob ? html : new Blob([html], { type: mime }))
+    : new Blob(["\ufeff", String(html).replace("<!DOCTYPE html><html><head>",
+      '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8">')],
+      { type: "application/msword" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = nomFichier.replace(/[\\/:*?"<>|]/g, "-") + ".doc";
+  a.download = mime ? nom : nom + ".doc";
   document.body.append(a);
   a.click();
   a.remove();
