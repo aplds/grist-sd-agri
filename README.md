@@ -1,53 +1,245 @@
-# Gestion des sections disciplinaires — grist-sd-agri
+# Sections disciplinaires — grist-sd-agri
 
 Outil de suivi des sections disciplinaires de l'enseignement supérieur
-agricole public : affaires, formations de jugement, séances, décisions,
-recours et génération des courriers, dans un document Grist. Suite de
-l'outil générique `grist-sd` (gelé en v2.3.2), resserrée à la procédure
-agricole (R. 812-24-1 et s. du code rural et de la pêche maritime).
+agricole public (R. 812-24-1 et s. du code rural et de la pêche maritime,
+R. 811-11 et s. du code de l'éducation, R. 712-11 et s.) : affaires, actes,
+séances, décisions, documents et pièces, dans un document Grist.
+
+L'outil s'appelle **Cérès**. Son logo (un épi de blé) est remplacé par
+celui de l'établissement dès qu'une colonne `Logo` de la table
+`Etablissement` contient une URL d'image.
+
+> **Version 3, en développement, sur cette branche.** La version 2, en usage
+> au quotidien, vit sur la branche `main`.
+
+**Essai sans installation :** la démo de cette version 3 est publiée à
+l'adresse <https://aplds.github.io/grist-sd-agri/v3/>. Elle fonctionne
+seule, avec des données d'exemple, dans n'importe quel navigateur.
 
 ## Ce qu'il fait
 
-- **Suivi des affaires** par section : usagers ou enseignants-chercheurs,
-  d'établissement, d'école interne ou communes ; chronologie des actes,
-  échéances et délais d'appel.
-- **Séances** : convocations, composition, quorum, décisions.
-- **Documents** : courriers, convocations, rapports et décisions générés
-  depuis des trames ; rédaction libre ; registre des actes.
-- **Reprise d'un tableur existant** : les données déjà saisies rejoignent
-  l'outil par l'import (Réglages → Import des données).
-- **Exports** : listes et données en CSV ou Excel, calendrier `.ics`,
-  rapport d'activité.
-- **Deux chartes** : neutre (le défaut) ou marque de l'État, à demander
-  explicitement (Réglages → Charte graphique).
+- **File des affaires** par section, triée par prochaine échéance ; le
+  secrétaire déclaré titulaire d'affaires (Paramètres, Attribution) ne voit
+  que les siennes. Filtres d'état en un clic, recherche par numéro, nom ou
+  INE. L'état d'une affaire n'est jamais saisi à la main, il découle des
+  actes.
+- **Nouvelle affaire** : une vue entière enregistre l'affaire (numéro
+  automatique, personne poursuivie existante ou nouvelle avec son INE et sa
+  date de naissance, victime éventuelle choisie dans l'annuaire et rattachée
+  d'office), crée l'acte de saisine et, si un fichier est fourni,
+  le range dans le dossier Saisine ; la fiche s'ouvre aussitôt.
+- **Fiche d'affaire** : chronologie des actes, décisions, et le dossier de
+  l'affaire : pièces et documents générés réunis dans une seule arborescence
+  de dossiers et sous-dossiers (chemin libre, suggestions des dossiers
+  connus), affichée en liste ou en grille au choix ; le dépôt de la version
+  signée (PDF) passe le statut à Signé, et le nom d'un document rouvre
+  l'éditeur.
+  Une carte Contacts écrit en un clic au président de section (ou au
+  vice-président si le président est empêché), à toute la commission, aux
+  rapporteurs ou au secrétariat ; les adresses manquantes sont nommées.
+- **Recours** : les décisions qui prononcent une sanction (ou l'abandon
+  des poursuites) se contestent ; la fiche enregistre les recours formés
+  (CNESER, tribunal administratif, cour administrative d'appel...), leur
+  type, leur date et leur issue. Un recours en cours affiche l'affaire à
+  l'état « Appel » et la retient hors des archives tant que la procédure
+  n'est pas jugée.
+- **Séances** : préparation, quorum et effectifs légaux, commission par
+  affaire ; vue agenda (mois ou semaine) ou liste, programmation d'une
+  séance en un clic, impression de la feuille de séance, export
+  calendrier `.ics`.
+- **Génération documentaire** : trames (saisine, convocation, décision...)
+  filtrées par voie et public de l'affaire, champs libres, rattachement à
+  l'acte appelant. Le président empêché se remplace : un vice-président déclaré
+  par section vaut empêchement durable, la case de l'éditeur vaut pour le
+  document seul ; la formule d'émetteur et la signature suivent (le
+  vice-président signe). L'éditeur est une vue entière : le document se rédige
+  sur une feuille A4, directement dans la page (barre d'outils de mise en
+  forme, raccourcis du clavier), sans jamais montrer sa mécanique ; les
+  retouches ne sont jamais écrasées en silence. Une palette dépose les
+  données de l'affaire au curseur (recherche comprise) ; un assistant de
+  relecture signale les fautes et répond aux questions sans quitter le
+  document. Export PDF (impression, sauts de page maîtrisés) et Word ; les
+  brouillons figés se reprennent au crayon depuis la fiche. L'éditeur de
+  trames, réservé aux propriétaires, reprend le même système (page A4,
+  balises au curseur) pour écrire les modèles.
+- **Pièces jointes** : dépôt de fichiers dans le document (bouton ou
+  glisser-déposer), nom et taille affichés, téléchargement, limite d'upload
+  configurable, corbeille avec restauration, vidage définitif volontaire.
+- **Discussion du dossier** : messagerie interne du dossier, en panneau
+  latéral repliable sur la fiche de l'affaire, entre le secrétariat et la
+  présidence de section.
+- **Textes applicables** : le droit de la discipline (code rural et code
+  de l'éducation rendu applicable par renvoi), présenté par thème avec
+  recherche plein texte ; les adaptations à l'enseignement supérieur
+  agricole (ministre chargé de l'agriculture, directeur de l'établissement)
+  sont surlignées dans le texte même. Seule l'instruction en première
+  instance est couverte.
+- **Paramètres** : réglages du document en sous-navigation (Section :
+  fiche par section : président et vice-président, empêchement du
+  président, composition en tableau (collège, statut, courriel cliquable,
+  mandat, fin précalculée, durées paramétrables par catégorie) et boutons
+  d'écriture groupés (tous les membres, président, vice-président,
+  secrétariat) ; secrétaires, attribution des affaires, personnes (répertoire
+  avec recherche plein texte et coordonnées complètes), destinataires ; Bibliothèque : suivi des décisions, trames ;
+  Outil : établissement, assistant IA, statistiques, données, import,
+  profil). Chaque ligne des listes s'édite (crayon) et se supprime
+  (corbeille, confirmation avec détail des liens emportés).
+  Les destinataires et le
+  profil sont à la main de tous les secrétaires, le reste des
+  propriétaires. L'attribution des affaires répartit la file entre
+  secrétaires : déclaré titulaire dans Mon profil, un secrétaire ne voit
+  que ses affaires. L'en-tête des documents se règle côté établissement
+  (logo et nom, logo seul, ou texte seul).
+- **Import et export** : la composition d'une section se reprend par CSV
+  (modèle téléchargeable, membres reconnus par courriel, à défaut par
+  prénom et nom) ; la page Données emporte tout hors de Grist : sauvegarde
+  complète JSON, table au choix en CSV, classeur Excel, ou la liste des
+  affaires. La sauvegarde JSON se réimporte telle quelle : les lignes
+  existantes sont mises à jour, les autres créées, les références
+  réécrites.
+- **Assistant IA (optionnel)** : une question sur l'affaire, une réponse
+  du modèle pour aider à préparer les actes. Branché sur toute API
+  compatible OpenAI ; la configuration et la clé sont
+  enregistrées dans le document et servent tous ses utilisateurs, et le
+  contexte de l'affaire est envoyé à l'API configurée. L'assistant vit
+  dans l'onglet **Paramètres**, réservé aux propriétaires du document.
+  L'appel part du navigateur : l'API doit autoriser le CORS (Albert le
+  refuse ; api.mistral.ai ou OpenAI l'acceptent), sinon un proxy CORS
+  se règle dans la configuration (voir ci-dessous) ;
+  une fois activé, il apparaît aussi comme carte conversationnelle sur la
+  fiche de l'affaire ouverte (secrétariat et présidence), l'historique de
+  la conversation vivant le temps de la fiche.
+- **Archives** par année, **rôles** : secrétaire, directeur, agent,
+  président. La navigation (onglets, bouton nouvelle affaire) vit dans le
+  bandeau ; l'outil garde sa marque « Cérès », le logo de l'établissement
+  restant réservé à l'en-tête des documents générés.
+  Le bandeau affiche en permanence le nom reconnu de l'utilisateur (lu du
+  compte Grist, plus jamais choisi à la main), et les actions des tables
+  (télécharger, corbeille, restaurer) sont des icônes seules, libellées
+  au survol.
+
+### Proxy CORS pour l'assistant IA
+
+Albert (api.etalab) refuse tout appel venant d'un navigateur : aucune
+origine n'est autorisée, le preflight échoue. La configuration de
+l'assistant offre un champ **Proxy CORS** pour passer par un relais :
+un préfixe se terminant par `?url=`, auquel le widget ajoute l'URL de
+l'API encodée. Un Worker Cloudflare fait l'affaire en quelques minutes
+(compte gratuit, `https://mon-worker.workers.dev/?url=` en préfixe) :
+
+```js
+export default {
+  async fetch(request) {
+    const cible = new URL(request.url).searchParams.get("url");
+    if (!cible) return new Response("param url manquant", { status: 400 });
+    const rep = await fetch(cible, {
+      method: request.method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: request.headers.get("Authorization") || "",
+      },
+      body: request.method === "GET" ? undefined : await request.text(),
+    });
+    const cors = new Response(rep.body, rep);
+    cors.headers.set("Access-Control-Allow-Origin", "*");
+    return cors;
+  },
+};
+```
+
+Le worker voit passer la clé API : ne le partager qu'avec les
+utilisateurs du document, ou le protéger (Cloudflare Workers accepte
+un secret d'application).
 
 ## Installation
 
-1. Héberger le dépôt en HTTPS. Le plus simple : GitHub Pages
-   (Settings → Pages → branche `main`, dossier racine).
+### Widget principal (secrétariat)
+
+1. Héberger le dossier `v3/app/` en HTTPS (GitHub Pages, serveur interne).
 2. Dans un document Grist : **Ajouter au widget → Personnalisé (Custom
    URL)**, coller l'adresse de la page, puis régler l'accès du widget sur
    **Complet (Full access)**.
-3. À la première ouverture, initialiser l'établissement, puis reprendre les
-   données existantes par l'import.
+3. À la première ouverture, cliquer **Initialiser l'établissement** : les
+   tables et les données de départ (catalogues, trames, procédures) se créent.
+   L'opération est sans risque et peut être relancée : elle ne recrée jamais
+   ce qui existe déjà.
 
-L'outil fonctionne aussi seul dans un onglet de navigateur (stockage local,
-export et import JSON), sans document Grist.
+### Vue publique (espace des personnes concernées)
+
+La vue publique est une page autonome (`public/`), sans dépendance au
+widget principal : elle peut évoluer sans risque pour lui.
+
+1. Héberger le dossier `public/` en HTTPS, à côté du widget principal.
+2. Dans le même document Grist : **Ajouter au widget → Personnalisé (Custom
+   URL)**, coller l'adresse de la page publique, puis régler l'accès du
+   widget sur **Complet (Full access)**. Ce niveau est nécessaire car la vue
+   lit quatre tables de publication alors que « Lecture de table » ne donne,
+   en Grist 1.7.22, accès qu'à la seule table liée au widget. Le code reste
+   strictement lecteur : ni écriture, ni jeton, ni sélection de rôle ; la vraie
+   frontière est l'ACL du document.
+3. Activer le partage public du document en lecture (« toute personne ayant
+   le lien ») : les personnes concernées n'ont pas de compte Grist.
+4. Depuis la fiche d'une affaire (carte « Suivi en ligne »), le secrétariat
+   active le suivi d'un mis en cause ou d'une victime : un lien personnel
+   porteur d'un jeton opaque (144 bits, régénéré à chaque activation) est
+   généré et affiché pour être transmis par un canal sûr, et les événements
+   et documents communicables sont copiés vers les tables de publication
+   (`Pub_`), en valeurs figées. Le mis en cause, connu du dossier dès
+   la saisine (colonne « Personne poursuivie »), figure d'office dans la
+   carte : il n'y a qu'à générer le lien ; la victime, si elle a été
+   désignée à l'enregistrement de l'affaire, y figure elle aussi d'office ;
+   toute autre personne (victime tardive, conseil, témoin) s'y ajoute en
+   un geste.
+5. La personne concernée ouvre ce lien sans compte : le paramètre d'URL
+   `jeton_` (suffixe souligné, mécanique LinkKey de Grist) ne laisse lire
+   que ses lignes actives, en lecture seule (Synthèse, Chronologie,
+   Documents, Séance, Mes informations). Le lien porte aussi `embed=true` :
+   la page s'ouvre en interface allégée, sans la barre ni les panneaux de
+   Grist. La révocation retire l'accès et les lignes publiques, et rend le
+   lien inerte.
+
+La sécurité repose sur des ACL en liste blanche, jamais sur la page
+elle-même : tout est interdit par défaut aux non-propriétaires et
+non-éditeurs, puis ouvert explicitement, table par table, par la formule
+`user.LinkKey.jeton == rec.Jeton and rec.Actif` ; les colonnes techniques
+(jeton, qualité, courriel de contact) sont interdites et les tables `Pub_`
+ne portent aucune formule ni référence vers les tables privées. Une
+démonstration fictive est disponible avec `?demo=1`.
 
 ## Utilisation
 
-- Le **rôle** se règle dans l'outil : le secrétaire mène la procédure et
-  écrit, la direction voit l'avancement, l'agent ne voit que l'état, le
-  président voit les documents finalisés de sa section.
-- Les données livrées avec l'application sont **fictives**.
+- Sans document Grist, un mode démonstration s'ouvre en ajoutant `?demo=1`
+  à l'adresse (données fictives, rien n'est écrit).
+- Le rôle ne se choisit plus : l'identité se lit du compte Grist
+  (l'adresse du compte se détecte au chargement et se rattache d'elle-même
+  à la ligne de secrétaire ou de membre qui porte ce courriel ; à défaut,
+  le profil déclaré dans Paramètres fait foi). Le **secrétaire** mène la
+  procédure et écrit ; le **directeur** voit l'avancement et les documents ;
+  l'**agent** ne voit que l'état ; le **président** voit les documents
+  finalisés de sa section.
+
+## Accessibilité et qualité
+
+- Conformité visée RGAA 4 / WCAG 2.1 AA : navigation clavier complète (onglets,
+  modales à focus piégé, Échap pour fermer), libellés explicites associés aux
+  champs, annonces d'état en région aria-live, icônes SVG monochromes
+  (`v3/app/icons.js`), contrastes calculés en thème clair et sombre, cibles
+  tactiles ≥ 24 px.
+- Limite d'upload des pièces : `GRIST_MAX_UPLOAD_ATTACHMENT_MB` côté serveur
+  Grist, pré-contrôlée côté widget avec un message clair au-delà.
+- Auto-audit du code source à chaque push (`.github/workflows/qa.yml` exécute
+  `node v3/audit.js`) : syntaxe et imports réels des modules, zéro information
+  personnelle, zéro document de développement, cohérence du schéma, aria-labels
+  des boutons, contrastes WCAG, taille du bundle.
 
 ## Limites
 
-- Le widget exige l'accès **Complet** : sans lui, l'outil ne peut ni lire
-  ni écrire dans le document.
-- Les procédures décrites (sections, publics, tutelles) sont celles de
-  l'enseignement supérieur agricole public ; hors ce périmètre, voir
-  l'outil générique `grist-sd`.
+- Le widget exige l'accès **Complet** : sans lui, Grist ne délivre aucun
+  jeton et l'outil ne peut ni lire ni écrire.
+- Les pièces jointes voyagent avec le document : un dossier riche en PV
+  scannés fait un document Grist lourd.
+- La suppression d'une pièce passe par la corbeille ; le vidage définitif
+  balaie toutes les pièces orphelines du document, jamais une seule.
 
 ## Licence
 

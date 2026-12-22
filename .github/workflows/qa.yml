@@ -1,0 +1,24 @@
+# QA — garde-fou du dépôt public : auto-audit du code source à chaque push.
+# L'audit (v3/audit.js) tourne sans instance Grist ni navigateur : syntaxe et
+# imports réels des modules, zéro info personnelle, zéro document de dev,
+# cohérence du schéma, aria-labels des boutons, contrastes WCAG des deux
+# thèmes, taille du bundle. Échec de l'audit = push bloqué.
+name: QA
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Auto-audit du code source
+        run: node v3/audit.js

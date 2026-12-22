@@ -1,0 +1,116 @@
+/* Coquille v3 — bandeau, onglets, contenu, pied, sur le modèle Scribae :
+   page grise, surfaces blanches, plat, sticky discret. */
+
+.bandeau {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.bandeau-marque { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+.bandeau-marque img { width: 34px; height: 34px; display: block; }
+.bandeau-titre { display: flex; flex-direction: column; line-height: 1.2; }
+.bandeau-nom { font-size: var(--t-lg); font-weight: 700; line-height: 1.2; }
+.bandeau-sous { font-size: var(--t-xs); color: var(--ink-muted); line-height: 1.3; }
+
+.bandeau-outils {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--t-sm);
+}
+
+.bandeau-outils label { font-size: var(--t-xs); color: var(--ink-muted); }
+.bandeau-outils select {
+  min-height: 28px;
+  padding: 3px 24px 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23666' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center;
+  font: inherit;
+  font-size: var(--t-xs);
+  color: var(--ink);
+  appearance: none;
+  cursor: pointer;
+}
+.bandeau-outils select:hover { border-color: var(--ink-muted); }
+.bandeau-outils select:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 2px var(--brand-soft); }
+.bandeau-outils select:focus-visible { outline-offset: 0; }
+
+.bandeau-lien {
+  font-size: var(--t-xs);
+  color: var(--brand);
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.bandeau-lien:hover { text-decoration: underline; }
+
+/* Onglets : pilules dans le bandeau, à droite, actif bleu doux. */
+.onglets {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-left: auto;
+  padding: 0;
+}
+
+.onglet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  min-height: 30px;
+  border: none;
+  border-radius: var(--radius-bouton);
+  background: transparent;
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 500;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.onglet:hover { background: var(--bg-alt); color: var(--ink); }
+.onglet.actif { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+
+.contenu {
+  flex: 1;
+  padding: 20px;
+}
+
+.pied {
+  padding: 10px 20px;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+}
+
+@media (max-width: 640px) {
+  .bandeau, .onglets, .contenu, .pied { padding-left: 12px; padding-right: 12px; }
+  .bandeau-nom { font-size: var(--t-md); }
+}
+/* Logo Cérès inline : mêmes dimensions que le logo établissement en <img>. */
+.bandeau-marque svg { width: 34px; height: 34px; display: block; }
+
+/* Identité : qui suis-je, sous quel rôle — visible même sans sélecteur. */
+.bandeau-identite { font-size: var(--t-xs); color: var(--ink-2); white-space: nowrap; display: inline-flex; gap: 4px; align-items: baseline; }
+.bandeau-identite strong { font-weight: 600; }
+
+/* Impression (feuille de séance) : le papier, sans la chrome. */
+@media print {
+  .bandeau, .pied, .page-head-actions, .panneau-lateral, .btn-retour, .barre-filtres { display: none !important; }
+  .contenu { padding: 0 !important; margin: 0 !important; }
+  .carte { box-shadow: none !important; border: 1px solid #999; }
+}

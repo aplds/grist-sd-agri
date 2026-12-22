@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cérès : suivi de dossier — Espace du mis en cause</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="evitement" href="#contenu">Aller au contenu principal</a>
+<header class="bandeau" id="bandeau"></header>
+<div class="barre-demo" id="barre-demo" hidden>Démonstration — toutes les données de cette page sont fictives.</div>
+<!-- Page unique : chronologie à gauche, dossier à droite, sans onglets. -->
+<main id="contenu" class="contenu">
+  <p class="chargement">Chargement du dossier…</p>
+</main>
+<footer class="pied" id="pied"></footer>
+<div id="sr-live" class="sr-only" role="status" aria-live="polite"></div>
+<noscript>Cet espace nécessite JavaScript. Pour suivre votre dossier, contactez le secrétariat de la section disciplinaire.</noscript>
+<script src="vendor/grist-plugin-api.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

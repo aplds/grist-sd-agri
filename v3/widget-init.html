@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>grist-sd-agri v3 — initialisation</title>
+<!-- Environnement de test : l'API plugin est servie par Grist lui-même.
+     La phase 3 vendoring le bundle pour l'indépendance totale. -->
+<script src="http://127.0.0.1:8484/grist-plugin-api.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; }
+  pre { white-space: pre-wrap; background: #f5f5f4; padding: 10px; font-size: 12px; }
+  .ok { color: #106b03; font-weight: 700; }
+  .ko { color: #b6071c; font-weight: 700; }
+</style>
+</head>
+<body>
+<h3>grist-sd-agri v3 — initialisation du document</h3>
+<p>Création des tables, formules, catalogues et trames, puis recette automatisée.</p>
+<pre id="out">en cours…</pre>
+<script type="module">
+import { bootstrapDoc } from "/v3/bootstrap.js";
+import { selfTest } from "/v3/selftest.js";
+
+const out = document.getElementById("out");
+const log = [];
+const line = (m) => log.push(m);
+
+try {
+  // Spike P0 : grist.ready() AVANT tout RPC, sinon getAccessToken pend.
+  await grist.ready();
+  const tok = await grist.getAccessToken({ readOnly: false });
+  if (!tok || !tok.token) throw new Error("token d'accès absent (niveau Full access requis)");
+  const base = tok.baseUrl.replace("0.0.0.0", location.hostname);
+  const auth = (u) => u + (u.includes("?") ? "&" : "?") + "auth=" + encodeURIComponent(tok.token);
+  const json = async (res) => {
+    const t = await res.text();
+    if (!res.ok) throw new Error("HTTP " + res.status + " : " + t.slice(0, 300));
+    try { return JSON.parse(t); } catch { return t; }
+  };
+  const api = {
+    get: (p) => fetch(auth(base + p)).then(json),
+    post: (p, body) => fetch(auth(base + p), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(json),
+    patch: (p, body) => fetch(auth(base + p), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(json),
+    // Même sans corps, l'en-tête Content-Type est requis : sans lui, Grist
+    // traite la requête comme non authentifiée (401 sans CORS, d'où un
+    // « Failed to fetch » trompeur). Constat P1, 16/12/2026.
+    del: (p, body) => fetch(auth(base + p), { method: "DELETE", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }).then(json),
+  };
+
+  line("== BOOTSTRAP ==");
+  const rep = await bootstrapDoc(api, line);
+  line(JSON.stringify(rep, null, 1));
+
+  line("");
+  line("== RECETTE AUTOMATISÉE ==");
+  const test = await selfTest(api);
+  for (const a of test.assertions) {
+    line((a.ok ? "PASS" : "FAIL") + " — " + a.name + (a.ok ? "" : "  [attendu " + a.expected + " / obtenu " + a.got + "]"));
+  }
+  line("");
+  line(test.ok ? "RÉSULTAT : OK" : "RÉSULTAT : ÉCHEC");
+  if (test.note) line(test.note);
+} catch (e) {
+  line("ERREUR : " + String(e));
+}
+out.textContent = log.join("\n");
+// Le pilote lit le résultat sur le serveur de test (même origine).
+fetch("/result", { method: "POST", body: log.join("\n") + "\n[[DONE]]" }).catch(() => {});
+</script>
+</body>
+</html>

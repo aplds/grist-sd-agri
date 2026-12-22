@@ -1,0 +1,1999 @@
+// Onglet Paramètres v3 : les réglages du document, une page à la fois.
+// Sous-navigation groupée en trois familles, sur le modèle de la v1 : ce qui
+// décrit la section et ses gens (Section), la bibliothèque des modèles
+// (Bibliothèque), et l'outil lui-même (Outil). Réservé aux propriétaires du
+// document (rôle SECRÉTAIRE en simulation ; le branchement aux comptes Grist
+// lira user.Access et comparera à « owners »), sauf les pages Destinataires
+// et Mon profil, qui reviendront à tous les secrétaires.
+
+import { h, modal, alerte, annonce, champLibelle, fmtDate } from "../ui.js";
+import { icone } from "../icons.js";
+import { moiId, setMoi, moiSecretaire, setMoiSecretaire, identiteGrist } from "../roles.js";
+import {
+  CLE_DUREE_PERSONNEL, CLE_DUREE_USAGER, DUREES_DEFAUT,
+  categorieMembre, dureeMandat, finMandatCalculee, finMandatMembre,
+} from "../mandats.js";
+import { litConfig, ecritConfig, configUtilisable, appelIA, messagesIA, testConnexion, URL_DEFAUT } from "../ia.js";
+import { mailtoDe, boutonEcrire, boutonMailLigne, presidentEffectif } from "../contacts.js";
+import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME, ROLES_PARTICIPATION, AUDIENCES_PUB, TABLES } from "../../schema.js";
+import { construitClasseur } from "../xlsx.js";
+import { BALISES_TRAME } from "../generation.js";
+import { barreOutils } from "./document.js";
+import { procedure, compositionAttendue, collegeDe, libelleFormation, libelleOrgane, LIBELLES_COLLEGES_V3, REGIME_EC } from "../procedure.js";
+import { numeroerActes, registreActes, COLONNES_REGISTRE } from "../registre.js";
+import { boutonExportListe } from "../exports.js";
+import { pageImportTableur } from "../import-tableur.js";
+import { actif, journal, videJournal, serveur, setServeur, diagnostique, effaceEtat, sauveEtat } from "../autonome.js";
+import { anneauSVG, camembertSVG, colonnesSVG, barresHTML, legendeHTML } from "../graphes.js";
+
+const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
+
+// Les pages des réglages, rangées en trois groupes : la section et ses gens,
+// la bibliothèque des modèles, l'outil lui-même.
+const SOUS_PAGES = [
+  { id: "sections", label: "Sections et membres", groupe: "Section" },
+  { id: "personnes", label: "Personnes", groupe: "Section" },
+  { id: "secretaires", label: "Secrétaires", groupe: "Section" },
+  { id: "attribution", label: "Attribution des affaires", groupe: "Section" },
+  { id: "commissions", label: "Commissions de jugement", groupe: "Section" },
+  { id: "destinataires", label: "Destinataires", groupe: "Section" },
+  { id: "decisions", label: "Suivi des décisions", groupe: "Bibliothèque" },
+  { id: "trames", label: "Trames", groupe: "Bibliothèque" },
+  { id: "etablissement", label: "Établissement", groupe: "Outil" },
+  { id: "assistant", label: "Assistant IA", groupe: "Outil" },
+  { id: "stats", label: "Rapport d'activité", groupe: "Outil" },
+  { id: "donnees", label: "Données", groupe: "Outil" },
+  { id: "import", label: "Import", groupe: "Outil" },
+  { id: "import-tableur", label: "Import de tableur", groupe: "Outil" },
+  { id: "profil", label: "Mon profil", groupe: "Outil" },
+  { id: "autonome", label: "Mode autonome", groupe: "Outil", demo: true },
+];
+
+// En production, ces pages reviennent à tous les secrétaires du document, pas
+// à ses seuls propriétaires : les destinataires des courriers se tiennent à
+// jour au fil des affaires, et l'identité suivra le compte Grist.
+const PARTAGE_SECRETAIRES = new Set(["destinataires", "profil"]);
+
+// La page « Mode autonome » n'existe qu'en démo : en production, l'outil
+// vit dans son document Grist et l'édition locale n'a pas de sens.
+const DEMO = new URLSearchParams(location.search).has("demo");
+
+const PAGES = {
+  sections: pageSections,
+  personnes: pagePersonnes,
+  secretaires: pageSecretaires,
+  attribution: pageAttribution,
+  commissions: pageCommissions,
+  destinataires: pageDestinataires,
+  decisions: pageDecisions,
+  trames: pageTrames,
+  etablissement: pageEtablissement,
+  assistant: pageAssistant,
+  stats: pageStats,
+  donnees: pageDonnees,
+  import: pageImport,
+  "import-tableur": pageImportTableur,
+  profil: pageProfil,
+  autonome: pageAutonome,
+};
+
+export function renderParametres(cont, ctx) {
+  const morceaux = location.hash.replace(/^#\//, "").split("/");
+  const demande = morceaux[1] || "";
+  const page = SOUS_PAGES.some((p) => p.id === demande) ? demande : "sections";
+  cont.append(h("div", { class: "page-head" },
+    h("div", {},
+      h("h1", {}, "Paramètres"),
+      h("p", { class: "muted" }, "Les réglages du document, une page à la fois."))));
+  cont.append(sousNav(page));
+  cont.append(h("div", { class: "reglage-panneau" }, PAGES[page](ctx, morceaux[2] ? Number(morceaux[2]) : null)));
+}
+
+// Sous-navigation : les pastilles se rangent sous l'intitulé de leur groupe,
+// comme la v1 le faisait pour ses onze entrées de réglages.
+function sousNav(active) {
+  const groupes = ["Section", "Bibliothèque", "Outil"];
+  return h("nav", { class: "sous-nav", "aria-label": "Pages des réglages" },
+    ...groupes.map((g) => h("div", { class: "sous-nav-groupe" },
+      h("span", { class: "sous-nav-nom" }, g),
+      h("ul", { class: "sous-nav-liste" },
+        ...SOUS_PAGES.filter((p) => p.groupe === g && (!p.demo || DEMO)).map((p) =>
+          h("li", {}, h("a", {
+            class: "sous-nav-lien" + (p.id === active ? " actif" : ""),
+            href: "#/parametres/" + p.id,
+            "aria-current": p.id === active ? "page" : null,
+          }, p.label)))))));
+}
+
+// Chaque page : un titre, une phrase, puis le contenu. Pas de tableau : les
+// listes se lisent comme des lignes d'un registre.
+function panneau(titre, texte, ...corps) {
+  return h("section", {},
+    h("h2", { class: "reglage-titre" }, titre),
+    texte ? h("p", { class: "muted" }, texte) : null,
+    ...corps);
+}
+
+function listeReglage(entrees) {
+  if (!entrees.length) return h("p", { class: "muted petit" }, "Aucune ligne pour l'instant.");
+  return h("ul", { class: "liste-reglage" }, ...entrees.map((e) =>
+    h("li", { class: "liste-reglage-ligne" },
+      h("span", { class: "liste-reglage-principal" }, e.principal),
+      e.secondaire ? h("span", { class: "muted petit" }, e.secondaire) : null,
+      e.actions ? h("span", { class: "liste-reglage-actions" }, ...e.actions) : null)));
+}
+
+// ---- Section : sections et membres ----
+
+// Champs d'un membre, partagés entre ajout et édition. La fin de mandat
+// se précalcule (R. 812-24-20 : début + durée de la catégorie, moins un
+// jour) dès que le début ou le collège change — et reste modifiable à la
+// main pour les cas particuliers (mandat écourté, prorogation).
+function specsMembre(ctx, optionsSections) {
+  return [
+    { cle: "Section", libelle: "Section", type: "select", options: optionsSections, requis: true },
+    { cle: "Civilite", libelle: "Civilité", type: "select", options: CIVILITES.map((c) => [c, c]) },
+    { cle: "Prenom", libelle: "Prénom", requis: true },
+    { cle: "NOM", libelle: "Nom", requis: true },
+    { cle: "College", libelle: "Collège", type: "select", options: COLLEGES.map((c) => [c, c]) },
+    { cle: "Statut", libelle: "Titulaire ou suppléant", type: "select", options: STATUTS_MEMBRE.map((c) => [c, c]) },
+    { cle: "Mandat_debut", libelle: "Début de mandat", type: "date" },
+    { cle: "Mandat_fin", libelle: "Fin de mandat (précalculée, modifiable)", type: "date", auto: {
+      depend: ["Mandat_debut", "College"],
+      calcule: (v) => finMandatCalculee(v.Mandat_debut,
+        dureeMandat(categorieMembre(v.College), ctx.store.table("Parametres"))) || "",
+    } },
+    { cle: "Email", libelle: "Courriel" },
+  ];
+}
+
+// Avertissements de suppression d'un membre : les références simples qui
+// le visent (président ou vice-président de section, signataire de
+// décision) seront détachées par Grist — autant le dire avant le geste.
+function avertissementsMembre(store, m) {
+  const a = [];
+  const sec = store.sections().find((s) => s.fields.President === m.id || s.fields.Vice_president === m.id);
+  if (sec) a.push(store.structureSection(sec.id) + " restera sans " +
+    (sec.fields.President === m.id ? "président" : "vice-président") + " renseigné.");
+  const signees = store.table("Decisions").filter((d) => d.fields.Signe_president === m.id).length;
+  if (signees) a.push(signees + " décision" + (signees > 1 ? "s" : "") + " perdront leur signataire.");
+  return a;
+}
+
+// Champs d'une section, partagés entre ajout et édition.
+function specsSection() {
+  return [
+    { cle: "Structure", libelle: "Libellé de la section", requis: true },
+    { cle: "Type", libelle: "Type", type: "select", options: TYPES_SECTION.map((t) => [t, t]) },
+    { cle: "Portee", libelle: "Portée", type: "select", options: PORTEES_SECTION.map((t) => [t, t]) },
+    { cle: "Acronyme", libelle: "Acronyme (numérotation)" },
+    { cle: "Email", libelle: "Courriel du secrétariat" },
+    { cle: "Adresse_secreteriat", libelle: "Adresse du secrétariat" },
+    { cle: "Active", libelle: "Active", type: "checkbox", defaut: true },
+  ];
+}
+
+// La fiche d'une section, à la manière de la v1 : désignation,
+// présidence (avec l'empêchement du président), secrétariat, et la
+// composition en tableau dense — chaque membre s'y écrit d'un clic.
+function pageSections(ctx, idSection) {
+  const { store } = ctx;
+  const btnSection = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une section", specsSection(), async (v) => { await ctx.api.create("Sections", v); annonce("Section enregistrée."); }) },
+    icone("plus"), "Ajouter une section");
+  const sections = store.sections();
+  if (!sections.length) {
+    return panneau("Sections et membres",
+      "La ou les sections disciplinaires du document, et leur composition.",
+      btnSection,
+      h("p", { class: "muted petit" }, "Aucune section pour l'instant : créez la première, sa composition suivra."));
+  }
+
+  // Section affichée : celle de l'adresse (#/parametres/sections/<id>),
+  // sinon la première. Le sélecteur change l'adresse, la fiche suit.
+  const section = sections.find((s) => s.id === idSection) || sections[0];
+  const sf = section.fields;
+  const selSection = h("select", { id: "sel-section", "aria-label": "Section affichée" },
+    ...sections.map((s) => h("option", { value: String(s.id), selected: s.id === section.id || null },
+      s.fields.Structure || "Section")));
+  selSection.addEventListener("change", () => { ctx.navigue("#/parametres/sections/" + selSection.value); });
+
+  const optionsSections = sections.map((s) => [s.id, s.fields.Structure || "Section"]);
+  const specs = specsMembre(ctx, optionsSections);
+  const btnMembre = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => forme(ctx, "Ajouter un membre", specs, { bouton: "Ajouter", valeurs: { Section: section.id } }, async (v) => {
+    await ctx.api.create("Membres", { ...v, Section: Number(v.Section) });
+    annonce("Membre enregistré.");
+  }) }, icone("plus"), "Ajouter un membre");
+  const btnModifieSection = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeEdition(ctx, "Modifier la section", specsSection(), section, async (v) => {
+    await ctx.api.update("Sections", section.id, v);
+    annonce("Section enregistrée.");
+  }) }, icone("crayon"), "Modifier la section");
+  // Durées de mandat par catégorie : réglages du document (Parametres),
+  // préremplis à l'installation, modifiables ci-dessous.
+  const dur = {
+    personnel: dureeMandat("personnel", store.table("Parametres")),
+    usager: dureeMandat("usager", store.table("Parametres")),
+  };
+  const ans = (n) => n + " an" + (n > 1 ? "s" : "");
+  const btnDurees = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => modaleDurees(ctx) },
+    icone("crayon"), "Modifier les durées");
+
+  // ---- Présidence : président, vice-président, empêchement ----
+  const membresSection = store.table("Membres")
+    .filter((m) => m.fields.Section === section.id && (m.fields.NOM || m.fields.Prenom));
+  const optionsMembres = [[0, "— aucun —"], ...membresSection.map((m) => [m.id, nomMembre(m)])];
+  const selPresident = h("select", { id: "sel-president", "aria-label": "Président de la section" },
+    ...optionsMembres.map((o) => h("option", { value: String(o[0]), selected: (sf.President || 0) === o[0] || null }, o[1])));
+  selPresident.addEventListener("change", async () => {
+    await ctx.api.update("Sections", section.id, { President: Number(selPresident.value) || null });
+    await ctx.recharge();
+    annonce("Président de la section enregistré.");
+  });
+  const selVice = h("select", { id: "sel-vice", "aria-label": "Vice-président de la section" },
+    ...optionsMembres.map((o) => h("option", { value: String(o[0]), selected: (sf.Vice_president || 0) === o[0] || null }, o[1])));
+  selVice.addEventListener("change", async () => {
+    await ctx.api.update("Sections", section.id, { Vice_president: Number(selVice.value) || null });
+    await ctx.recharge();
+    annonce("Vice-président de la section enregistré.");
+  });
+  // Empêchement durable : le vice-président signe toutes les pièces de
+  // la section. L'absence brève, le temps d'un document, se règle dans
+  // l'espace de rédaction (case propre à ce document).
+  const caseEmpeche = h("input", { type: "checkbox", id: "case-empeche" });
+  caseEmpeche.checked = !!sf.VP;
+  caseEmpeche.addEventListener("change", async () => {
+    await ctx.api.update("Sections", section.id, { VP: caseEmpeche.checked });
+    await ctx.recharge();
+    annonce(caseEmpeche.checked
+      ? "Le vice-président signera toutes les pièces de la section."
+      : "Le président signe de nouveau les pièces de la section.");
+  });
+  const signataire = presidentEffectif(store, section);
+
+  // ---- Contacts de la section : écrire, sans quitter la fiche ----
+  const sujet = "Section disciplinaire" + (sf.Acronyme ? " " + sf.Acronyme : "") + (sf.Structure ? " — " + sf.Structure : "");
+  const gensParId = (id) => {
+    const m = id ? store.parId("Membres", id) : null;
+    return m ? { nom: nomMembre(m), email: m.fields.Email } : null;
+  };
+  const boutonsEcrire = [
+    boutonEcrire("Écrire à tous les membres", membresSection.map((m) => ({ nom: nomMembre(m), email: m.fields.Email })), sujet),
+    boutonEcrire("Écrire au président", [gensParId(sf.President)], sujet),
+    boutonEcrire("Écrire au vice-président", [gensParId(sf.Vice_president)], sujet),
+    boutonEcrire("Écrire au secrétariat", sf.Email ? [{ nom: "Secrétariat de la section", email: sf.Email }] : [], sujet),
+  ].filter(Boolean);
+
+  // Composition en tableau dense, à la manière de la v1 : chaque
+  // membre s'y lit d'une ligne — collège, statut, mandat — et s'y
+  // écrit d'un clic.
+  const tableauComposition = membresSection.length
+    ? h("table", { class: "tableau" },
+        h("thead", {}, h("tr", {},
+          h("th", {}, "Prénom"), h("th", {}, "NOM"), h("th", {}, "Collège"), h("th", {}, "Statut"),
+          h("th", {}, "Courriel"), h("th", {}, "Mandat"), h("th", {}, "En fonctions"),
+          h("th", {}, "Actions"))),
+        h("tbody", {}, ...membresSection.map((m) => h("tr", {},
+          h("td", {}, m.fields.Prenom || "—"),
+          h("td", {}, m.fields.NOM || "—"),
+          h("td", {}, m.fields.College || "—"),
+          h("td", {}, m.fields.Statut || "—"),
+          h("td", {}, m.fields.Email
+            ? h("a", { href: mailtoDe([m.fields.Email], sujet), title: "Écrire à " + nomMembre(m) }, m.fields.Email)
+            : h("span", { class: "muted" }, "—")),
+          h("td", {}, m.fields.Mandat_debut
+            ? fmtDate(m.fields.Mandat_debut) + " → " +
+              fmtDate(m.fields.Mandat_fin || finMandatMembre(m, store.table("Parametres")))
+            : "—"),
+          h("td", {}, m.fields.En_fonctions
+            ? h("span", { class: "badge badge-vert" }, "En fonctions")
+            : h("span", { class: "muted petit" }, "Mandat échu")),
+          h("td", {},
+            boutonMailLigne(m.fields.Email, sujet, nomMembre(m)),
+            h("button", {
+              class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+              "aria-label": "Modifier " + nomMembre(m),
+              onclick: () => formeEdition(ctx, "Modifier un membre", specsMembre(ctx, optionsSections), m, async (v) => {
+                await ctx.api.update("Membres", m.id, { ...v, Section: Number(v.Section) });
+                annonce("Membre enregistré.");
+              }),
+            }, icone("crayon")),
+            boutonSupprime(ctx, {
+              table: "Membres", id: m.id, titre: "le membre", nom: nomMembre(m),
+              texte: "Le membre « " + nomMembre(m) + " » va être supprimé du document. Cette action est irréversible.",
+              cascades: [{
+                table: "Participations", libelle: "participation(s) à des séances",
+                lignes: () => store.table("Participations").filter((p) => p.fields.Membre === m.id).map((p) => p.id),
+              }],
+              avertissements: avertissementsMembre(store, m),
+              vidage: { NOM: "", Prenom: "", Email: "", Mandat_debut: null, Mandat_fin: null },
+            }))))))
+    : h("p", { class: "muted petit" }, "Aucun membre rattaché à cette section pour l'instant.");
+
+  return panneau("Sections et membres",
+    "La ou les sections disciplinaires du document, et leur composition.",
+    h("h3", { class: "sous-titre" }, "Section"),
+    h("div", { class: "champ" }, h("label", { for: "sel-section" }, "Section affichée"), selSection),
+    h("p", { class: "muted petit" },
+      [sf.Type, sf.Portee, sf.Acronyme ? "acronyme " + sf.Acronyme : null, sf.Active ? null : "inactive"]
+        .filter(Boolean).join(" · ") || "—"),
+    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem;margin:0.4rem 0 0.8rem" },
+      btnSection, btnModifieSection),
+    h("div", { class: "champ" }, h("label", { for: "sel-president" }, "Président"), selPresident),
+    h("div", { class: "champ" }, h("label", { for: "sel-vice" }, "Vice-président"), selVice),
+    h("p", { class: "muted petit" },
+      h("label", { for: "case-empeche", style: "display:inline-flex;gap:0.4rem;align-items:center" }, caseEmpeche,
+        "Le président est empêché : le vice-président signe toutes les pièces de la section.")),
+    signataire.membre
+      ? h("p", { class: "muted petit" },
+          "Signataire des courriers : " + nomMembre(signataire.membre) + ", " +
+          signataire.role.toLowerCase() + " de la section.")
+      : h("p", { class: "muted petit" }, "Aucun signataire : désignez un président dans la composition ci-dessous."),
+    (sf.Email || sf.Adresse_secreteriat)
+      ? h("p", { class: "muted petit" }, "Secrétariat : " + [sf.Email, sf.Adresse_secreteriat].filter(Boolean).join(" — "))
+      : null,
+    h("h3", { class: "sous-titre" }, "Composition"),
+    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem;margin:0.4rem 0 0.8rem" },
+      btnMembre, ...boutonsEcrire),
+    tableauComposition,
+    blocProcedureComposition(section, membresSection),
+    h("h3", { class: "sous-titre" }, "Durées de mandat"),
+    h("p", { class: "muted petit" },
+      "R. 812-24-20 : la fin d'un mandat suit la catégorie du membre. La fin se précalcule à partir de ces durées (veille de l'anniversaire du début), champ par champ modifiable."),
+    listeReglage([
+      { principal: "Mandat des personnels", secondaire: ans(dur.personnel) },
+      { principal: "Mandat des représentants des usagers", secondaire: ans(dur.usager) },
+    ]),
+    btnDurees);
+}
+
+// Procédure et composition attendue (portage v1) : la confrontation des
+// membres saisis aux effectifs attendus par les textes, collège par
+// collège, et la formation appelée à juger — selon le grade du poursuivi
+// pour les enseignants-chercheurs.
+function blocProcedureComposition(section, membresSection) {
+  const d = procedure(section);
+  const comp = compositionAttendue(section);
+  const libelles = LIBELLES_COLLEGES_V3[d.public] || {};
+  const compteParCollege = new Map();
+  for (const m of membresSection) {
+    const cle = collegeDe(m);
+    if (cle) compteParCollege.set(cle, (compteParCollege.get(cle) || 0) + 1);
+  }
+  const lignes = comp.sectionListe.map((poste) => {
+    const saisis = compteParCollege.get(poste.cle) || 0;
+    const conforme = saisis >= poste.n;
+    return h("tr", {},
+      h("td", {}, libelles[poste.cle] || poste.label),
+      h("td", { class: "mono" }, String(poste.n)),
+      h("td", { class: "mono" }, String(saisis)),
+      h("td", {}, conforme
+        ? h("span", { class: "badge badge-vert" }, "Conforme")
+        : h("span", { class: "badge badge-orange" }, "Écart : " + (poste.n - saisis) + " à pourvoir")));
+  });
+  const grades = comp.formationParGrade
+    ? h("ul", { class: "liste-nue petit" },
+        h("li", {}, "Professeur ou directeur de recherche poursuivi : " + comp.formationParGrade.professeurs.reduce((s, m) => s + m.n, 0) + " membres."),
+        h("li", {}, "Maître de conférences ou chargé de recherche poursuivi : " + comp.formationParGrade.maitres.reduce((s, m) => s + m.n, 0) + " membres."),
+        h("li", {}, "Autre personnel exerçant des fonctions d'enseignement poursuivi : " + comp.formationParGrade.enseignants.reduce((s, m) => s + m.n, 0) + " membres."))
+    : h("p", { class: "muted petit" }, comp.formation ? libelleFormation(section) + " : " + comp.formation + "." : "");
+  return h("div", { id: "bloc-procedure-composition" },
+    h("h3", { class: "sous-titre" }, "Procédure et composition attendue"),
+    h("p", { class: "muted petit" },
+      libelleOrgane(section) + ". " + comp.quorum?.regle || ""),
+    h("table", { class: "tableau" },
+      h("thead", {}, h("tr", {},
+        h("th", {}, "Collège"), h("th", {}, "Attendu"), h("th", {}, "Saisis"), h("th", {}, "Conformité"))),
+      h("tbody", {}, ...lignes)),
+    h("p", { class: "muted petit" }, comp.note),
+    grades);
+}
+
+// Réglage des durées de mandat : deux clés dans la table Parametres.
+function modaleDurees(ctx) {
+  const store = ctx.store;
+  const lit = (cle, defaut) => {
+    const l = store.table("Parametres").find((p) => p.fields.Cle === cle);
+    return l && l.fields.Valeur != null && l.fields.Valeur !== "" ? String(l.fields.Valeur) : String(defaut);
+  };
+  const inpP = h("input", { type: "number", min: "1", max: "10", step: "1", value: lit(CLE_DUREE_PERSONNEL, DUREES_DEFAUT.personnel) });
+  const inpU = h("input", { type: "number", min: "1", max: "10", step: "1", value: lit(CLE_DUREE_USAGER, DUREES_DEFAUT.usager) });
+  modal("Durées de mandat",
+    h("div", { style: "display:grid;gap:0.7rem" },
+      champLibelle("Mandat des personnels (années)", inpP),
+      champLibelle("Mandat des représentants des usagers (années)", inpU),
+      h("p", { class: "muted petit" },
+        "La fin de mandat se calcule comme la veille de l'anniversaire du début : un mandat ouvert le 01/09/2024 pour 3 ans court jusqu'au 31/08/2027.")),
+    [{ libelle: "Enregistrer", fait: async () => {
+      const vP = Math.round(Number(inpP.value)), vU = Math.round(Number(inpU.value));
+      if (!Number.isFinite(vP) || vP < 1 || vP > 10) throw new Error("Durée des personnels invalide (de 1 à 10 ans).");
+      if (!Number.isFinite(vU) || vU < 1 || vU > 10) throw new Error("Durée des usagers invalide (de 1 à 10 ans).");
+      await ecritParametre(ctx, CLE_DUREE_PERSONNEL, String(vP));
+      await ecritParametre(ctx, CLE_DUREE_USAGER, String(vU));
+      await ctx.recharge();
+      annonce("Durées de mandat enregistrées.");
+    } }]);
+}
+
+// Écrit un réglage interne (table Parametres) : mise à jour de la ligne,
+// ou création si la clé n'existe pas encore.
+async function ecritParametre(ctx, cle, valeur) {
+  const l = ctx.store.table("Parametres").find((p) => p.fields.Cle === cle);
+  if (l) await ctx.api.update("Parametres", l.id, { Valeur: valeur });
+  else await ctx.api.create("Parametres", { Cle: cle, Valeur: valeur });
+}
+
+// ---- Section : personnes, secrétaires, destinataires ----
+
+// Champs d'une personne, partagés entre ajout et édition.
+function specsPersonne() {
+  return [
+    { cle: "Type", libelle: "Type", type: "select", options: TYPES_PERSONNE.map((t) => [t, t]) },
+    { cle: "Civilite", libelle: "Civilité", type: "select", options: CIVILITES.map((c) => [c, c]) },
+    { cle: "Prenom", libelle: "Prénom", requis: true },
+    { cle: "NOM", libelle: "Nom", requis: true },
+    { cle: "Genre", libelle: "Genre", type: "select", options: GENRES.map((g) => [g, g]) },
+    { cle: "Date_naissance", libelle: "Date de naissance", type: "date" },
+    { cle: "INE", libelle: "INE (usagers)" },
+    { cle: "Email", libelle: "Courriel" },
+    { cle: "Telephone", libelle: "Téléphone" },
+    { cle: "Corps", libelle: "Corps ou grade (personnel)" },
+    { cle: "Adresse", libelle: "Adresse" },
+    { cle: "Code_postal", libelle: "Code postal" },
+    { cle: "Ville", libelle: "Ville" },
+  ];
+}
+
+function pagePersonnes(ctx) {
+  const { store } = ctx;
+  const specs = specsPersonne();
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une personne", specs, async (v) => { await ctx.api.create("Personnes", v); annonce("Personne enregistrée."); }) }, icone("plus"), "Ajouter une personne");
+  // Le répertoire de la v1 se cherchait par nom, courriel, INE, corps :
+  // la v3 le retrouve. Le filtre vit le temps de la page, sans état
+  // d'URL — c'est un geste, pas une navigation.
+  const inpRecherche = h("input", {
+    type: "search", id: "recherche-personnes", placeholder: "Nom, courriel, INE, corps, ville…",
+    "aria-label": "Rechercher une personne", style: STYLE_CHAMP_IA,
+  });
+  const zone = h("div", {});
+  const rangee = (p) => ({
+    principal: nomMembre(p),
+    secondaire: [p.fields.Type, p.fields.Email || "sans courriel", p.fields.INE].filter(Boolean).join(" · ") || "—",
+    actions: [
+      boutonMailLigne(p.fields.Email, "Section disciplinaire — " + nomMembre(p), nomMembre(p)),
+      h("button", {
+        class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+        "aria-label": "Modifier " + nomMembre(p),
+        onclick: () => formeEdition(ctx, "Modifier une personne", specsPersonne(), p, async (v) => {
+          await ctx.api.update("Personnes", p.id, v);
+          annonce("Personne enregistrée.");
+        }),
+      }, icone("crayon")),
+      boutonSupprime(ctx, {
+        table: "Personnes", id: p.id, titre: "la personne", nom: nomMembre(p),
+        texte: "La personne « " + nomMembre(p) + " » va être supprimée du document. Cette action est irréversible.",
+        cascades: [
+          { table: "Affaire_Personnes", libelle: "rattachement(s) à des affaires",
+            lignes: () => store.table("Affaire_Personnes").filter((a) => a.fields.Personne === p.id).map((a) => a.id) },
+          { table: "Suivi_Acces", libelle: "habilitation(s) de suivi public",
+            lignes: () => store.table("Suivi_Acces").filter((a) => a.fields.Personne === p.id).map((a) => a.id) },
+        ],
+        avertissements: (function () {
+          const docs = store.table("Documents").filter((d) => d.fields.Destinataire_pers === p.id).length;
+          return docs ? [docs + " document(s) adressé(s) perdront leur destinataire."] : [];
+        })(),
+        vidage: { NOM: "", Prenom: "", INE: null, Date_naissance: null },
+      }),
+    ],
+  });
+  const filtre = () => {
+    const q = String(inpRecherche.value || "").trim().toLowerCase();
+    const lignes = store.table("Personnes")
+      .filter((p) => p.fields.NOM || p.fields.Prenom) // coquilles vidées : masquées
+      .filter((p) => !q || [nomMembre(p), p.fields.Email, p.fields.INE, p.fields.Corps, p.fields.Telephone, p.fields.Ville]
+        .some((x) => String(x || "").toLowerCase().includes(q)));
+    zone.replaceChildren(listeReglage(lignes.map(rangee)));
+    if (q && !lignes.length)
+      zone.append(h("p", { class: "muted petit" }, "Aucune fiche ne correspond à « " + inpRecherche.value.trim() + " »."));
+  };
+  inpRecherche.addEventListener("input", filtre);
+  filtre();
+  return panneau("Personnes",
+    "Les personnes poursuivies ou entendues, au fil des affaires. Le courriel sert à les contacter d'un clic depuis les fiches et l'affaire.",
+    inpRecherche,
+    btn,
+    zone);
+}
+
+// Champs d'un secrétaire, partagés entre ajout et édition. Le courriel
+// sert de clé de rattachement au compte Grist (qui suis-je automatique).
+function specsSecretaire() {
+  return [
+    { cle: "Prenom", libelle: "Prénom", requis: true },
+    { cle: "NOM", libelle: "Nom", requis: true },
+    { cle: "Email", libelle: "Courriel (compte Grist)" },
+    { cle: "Fonction", libelle: "Fonction" },
+  ];
+}
+
+function pageSecretaires(ctx) {
+  const { store } = ctx;
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un secrétaire", specsSecretaire(), async (v) => { await ctx.api.create("Secretaires", v); annonce("Secrétaire enregistré."); }) },
+    icone("plus"), "Ajouter un secrétaire");
+  return panneau("Secrétaires",
+    "Les secrétaires de sections, signataires des documents.",
+    btn,
+    listeReglage(store.table("Secretaires")
+      .filter((s) => s.fields.NOM || s.fields.Prenom) // coquilles vidées : masquées
+      .map((s) => ({
+        principal: ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim() || "—",
+        secondaire: [s.fields.Email, s.fields.Fonction].filter(Boolean).join(" · ") || "—",
+        actions: [
+          boutonMailLigne(s.fields.Email, "Secrétariat des sections disciplinaires",
+            ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim()),
+          h("button", {
+            class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+            "aria-label": "Modifier " + ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim(),
+            onclick: () => formeEdition(ctx, "Modifier un secrétaire", specsSecretaire(), s, async (v) => {
+              await ctx.api.update("Secretaires", s.id, v);
+              annonce("Secrétaire enregistré.");
+            }),
+          }, icone("crayon")),
+          boutonSupprime(ctx, {
+            table: "Secretaires", id: s.id, titre: "le secrétaire",
+            nom: ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim(),
+            texte: "Le secrétaire « " + ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim() + " » va être supprimé du document. Cette action est irréversible.",
+            cascades: [{ table: "Attributions", libelle: "attribution(s) d'affaires",
+              lignes: () => store.table("Attributions").filter((a) => a.fields.Secretaire === s.id).map((a) => a.id) }],
+            avertissements: (function () {
+              const secs = store.sections().filter((x) => (x.fields.Secretaires || []).includes(s.id));
+              return secs.length ? [secs.map((x) => store.structureSection(x.id)).join(", ") + " perdront ce secrétaire dans leur liste."] : [];
+            })(),
+            vidage: { Prenom: "", NOM: "", Email: "", Fonction: "" },
+          }),
+        ],
+      }))));
+}
+
+// Champs d'un destinataire, partagés entre ajout et édition.
+function specsDestinataire(optionsSections) {
+  return [
+    { cle: "Qualite", libelle: "Qualité", requis: true },
+    { cle: "Nom_complet", libelle: "Nom complet", requis: true },
+    { cle: "Adresse", libelle: "Adresse" },
+    { cle: "Formule_de_politesse", libelle: "Formule de politesse" },
+    { cle: "Signature", libelle: "Signature" },
+    { cle: "Sections", libelle: "Sections concernées (aucune = toutes)", type: "checkboxes", options: optionsSections },
+  ];
+}
+
+function pageDestinataires(ctx) {
+  const { store } = ctx;
+  const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter un destinataire", specsDestinataire(optionsSections), async (v) => { await ctx.api.create("Destinataires", v); annonce("Destinataire enregistré."); }) },
+    icone("plus"), "Ajouter un destinataire");
+  return panneau("Destinataires",
+    "Les destinataires des courriers, avec leur formule d'appel. Cette liste se tient à jour au fil des affaires : en production, elle revient à tous les secrétaires du document.",
+    btn,
+    listeReglage(store.table("Destinataires")
+      .filter((d) => d.fields.Nom_complet || d.fields.Qualite) // coquilles vidées : masquées
+      .map((d) => ({
+        principal: (d.fields.Qualite ? d.fields.Qualite + " " : "") + (d.fields.Nom_complet || "—"),
+        secondaire: (d.fields.Sections || []).length
+          ? (d.fields.Sections || []).map((id) => store.structureSection(id)).join(", ")
+          : "Toutes sections",
+        actions: [
+          h("button", {
+            class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+            "aria-label": "Modifier " + (d.fields.Nom_complet || "le destinataire"),
+            onclick: () => formeEdition(ctx, "Modifier un destinataire", specsDestinataire(optionsSections), d, async (v) => {
+              await ctx.api.update("Destinataires", d.id, v);
+              annonce("Destinataire enregistré.");
+            }),
+          }, icone("crayon")),
+          boutonSupprime(ctx, {
+            table: "Destinataires", id: d.id, titre: "le destinataire",
+            nom: (d.fields.Qualite ? d.fields.Qualite + " " : "") + (d.fields.Nom_complet || "—"),
+            texte: "Le destinataire « " + (d.fields.Nom_complet || "—") + " » va être supprimé du document. Cette action est irréversible.",
+            avertissements: (function () {
+              const docs = store.table("Documents").filter((x) => x.fields.Destinataire_inst === d.id).length;
+              return docs ? [docs + " document(s) adressé(s) perdront leur destinataire."] : [];
+            })(),
+            vidage: { Qualite: "", Nom_complet: "", Adresse: "", Formule_de_politesse: "", Signature: "", Sections: null },
+          }),
+        ],
+      }))));
+}
+
+// ---- Section : commissions et formations de jugement ----
+
+// Champs d'une commission, partagés entre ajout et édition. Le collège
+// ciblé ne sert qu'aux formations EC : la commission proposée suit le
+// collège du mis en cause (collegeDuCorps, procedure.js).
+function specsCommission(optionsSections) {
+  return [
+    { cle: "Nom", libelle: "Nom (ex. Commission A, Formation PR)", requis: true },
+    { cle: "Section", libelle: "Section", type: "select", options: optionsSections, requis: true },
+    { cle: "Public", libelle: "Public", type: "select", options: [["Usagers", "Usagers"], ["Enseignants-chercheurs", "Enseignants-chercheurs"]] },
+    { cle: "College_cible", libelle: "Collège ciblé (formations EC, facultatif)", type: "select", options: [["", "Tous collèges"], ["professeurs", "Professeurs"], ["maitres", "Maîtres de conférences"], ["enseignants", "Enseignants"], ["personnels", "Personnels BIATSS"]] },
+    { cle: "Actif", libelle: "Active", type: "checkbox", defaut: true },
+  ];
+}
+
+function pageCommissions(ctx) {
+  const { store } = ctx;
+  const optionsSections = store.sections().map((s) => [s.id, s.fields.Structure || "Section"]);
+  const commissions = store.table("Commissions").filter((c) => c.fields.Nom);
+  const btn = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une commission", specsCommission(optionsSections), async (v) => { await ctx.api.create("Commissions", v); annonce("Commission enregistrée."); }) },
+    icone("plus"), "Ajouter une commission");
+  if (!commissions.length) {
+    return panneau("Commissions de jugement",
+      "Les commissions et formations pré-enregistrées, proposées dès l'enregistrement d'une affaire. Une affaire peut aussi se composer librement (ad hoc).",
+      btn,
+      h("p", { class: "muted petit" }, "Aucune commission pour l'instant : créez la première, sa composition suivra."));
+  }
+  return panneau("Commissions de jugement",
+    "Les commissions et formations pré-enregistrées, proposées dès l'enregistrement d'une affaire. Côté enseignants-chercheurs, la formation suit le collège du mis en cause ; une affaire peut aussi se composer librement (ad hoc).",
+    btn,
+    listeReglage(commissions.map((c) => {
+      const membres = store.table("Commission_Membres").filter((m) => m.fields.Commission === c.id);
+      const secondaire = [store.structureSection(c.fields.Section), c.fields.Public || "",
+        c.fields.College_cible ? "collège : " + c.fields.College_cible : "",
+        membres.length + " membre" + (membres.length > 1 ? "s" : "")].filter(Boolean).join(" · ");
+      return {
+        principal: c.fields.Nom + (c.fields.Actif === false ? " (inactive)" : ""),
+        secondaire,
+        actions: [
+          h("button", {
+            class: "btn btn-secondaire btn-petit", title: "Composer la commission",
+            onclick: () => modaleMembresCommission(ctx, c),
+          }, icone("liste"), "Membres"),
+          h("button", {
+            class: "btn btn-secondaire btn-petit btn-icone", title: "Modifier",
+            "aria-label": "Modifier " + c.fields.Nom,
+            onclick: () => formeEdition(ctx, "Modifier une commission", specsCommission(optionsSections), c, async (v) => {
+              await ctx.api.update("Commissions", c.id, v);
+              annonce("Commission enregistrée.");
+            }),
+          }, icone("crayon")),
+          boutonSupprime(ctx, {
+            table: "Commissions", id: c.id, titre: "la commission", nom: c.fields.Nom,
+            texte: "La commission « " + c.fields.Nom + " » va être supprimée du document. Cette action est irréversible.",
+            cascades: [{ table: "Commission_Membres", libelle: "membre(s) de la commission",
+              lignes: () => membres.map((m) => m.id) }],
+            vidage: { Nom: "", Section: null, Actif: false },
+          }),
+        ],
+      };
+    })));
+}
+
+// Composition d'une commission : la modale reste ouverte pour
+// enchaîner les membres, comme la composition d'une séance (carte 121).
+function modaleMembresCommission(ctx, commission) {
+  const { store } = ctx;
+  const membresSection = store.membres(commission.fields.Section);
+  const selM = h("select", { "aria-label": "Membre à ajouter" });
+  const selR = h("select", { "aria-label": "Rôle" },
+    ...ROLES_PARTICIPATION.map((r) => h("option", { value: r }, r)));
+  selR.value = "Membre";
+  const liste = h("ul", { class: "liste-nue" });
+  const dessine = () => {
+    const lignes = store.table("Commission_Membres").filter((m) => m.fields.Commission === commission.id);
+    const deja = lignes.map((m) => m.fields.Membre).filter(Boolean);
+    if (!lignes.length) {
+      liste.replaceChildren(h("li", { class: "muted petit", style: "list-style:none;margin:0" }, "Aucun membre pour l'instant."));
+    } else {
+      liste.replaceChildren(...lignes.map((m) => h("li", { style: "display:flex;gap:0.5rem;align-items:center;margin:0.2rem 0" },
+        h("span", { style: "flex:1" }, nomMembre(store.parId("Membres", m.fields.Membre)) + " — " + (m.fields.Role || "Membre")),
+        h("button", {
+          class: "btn btn-secondaire btn-petit btn-icone", title: "Retirer de la commission",
+          "aria-label": "Retirer " + nomMembre(store.parId("Membres", m.fields.Membre)),
+          onclick: async () => {
+            if (!await ctx.api.supprime("Commission_Membres", m.id)) {
+              await ctx.api.update("Commission_Membres", m.id, { Membre: null, Role: "" });
+            }
+            await ctx.recharge();
+            dessine();
+          },
+        }, icone("corbeille")))));
+    }
+    selM.replaceChildren(
+      h("option", { value: "" }, "— choisir —"),
+      ...membresSection.filter((m) => !deja.includes(m.id)).map((m) => h("option", { value: String(m.id) }, nomMembre(m))));
+  };
+  dessine();
+  const btnAjoute = h("button", { class: "btn btn-petit", onclick: async () => {
+    if (!selM.value) { selM.focus(); return; }
+    await ctx.api.create("Commission_Membres", { Commission: commission.id, Membre: Number(selM.value), Role: selR.value });
+    await ctx.recharge();
+    annonce("Membre ajouté à la commission.");
+    dessine();
+  } }, icone("plus"), "Ajouter");
+  modal("Membres de " + (commission.fields.Nom || "la commission"),
+    h("div", { style: "display:grid;gap:0.7rem" },
+      liste,
+      h("div", { style: "display:grid;grid-template-columns:2fr 1fr auto;gap:0.5rem;align-items:end" },
+        champLibelle("Membre", selM),
+        champLibelle("Rôle", selR),
+        btnAjoute)),
+    []);
+}
+
+// ---- Bibliothèque : suivi des décisions, trames ----
+
+function pageDecisions(ctx) {
+  const { store } = ctx;
+  const { lignes, sansNumero } = registreActes(store);
+  const btnNumero = h("button", {
+    class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem",
+    onclick: async () => {
+      const { attributions, restantes } = numeroerActes(store);
+      if (!restantes) { annonce("Toutes les décisions portent déjà leur numéro."); return; }
+      for (const a of attributions) {
+        await ctx.api.update("Decisions", a.id, { Numero_acte: a.numero });
+      }
+      await ctx.recharge();
+      annonce(attributions.length + " décision(s) numérotée(s) : " +
+        attributions.map((a) => a.numero).join(", ") + ".");
+    },
+  }, icone("check"), "Numéroter les décisions non numérotées");
+  // Export du registre : les cinq formats des listes, sur les décisions
+  // numérotées.
+  const LIBELLES_REGISTRE = {
+    Numero_acte: "N° acte", Date: "Date", Section: "Section", Affaire: "Affaire",
+    Poursuivi: "Poursuivi", Nature: "Nature", Libelle: "Libellé",
+  };
+  const btnExportRegistre = lignes.length ? boutonExportListe({
+    id: "btn-export-registre",
+    titre: "Registre des actes",
+    sousTitre: "Décisions numérotées",
+    nomFichier: "registre-des-actes",
+    donnees: () => ({
+      colonnes: COLONNES_REGISTRE.map((c) => LIBELLES_REGISTRE[c] || c),
+      lignes: lignes.map((l) => COLONNES_REGISTRE.map((c) => l[c])),
+    }),
+  }) : null;
+  const tableau = lignes.length
+    ? h("table", { class: "tableau", id: "tableau-registre" },
+        h("thead", {}, h("tr", {},
+          h("th", {}, "N° d'acte"), h("th", {}, "Date"), h("th", {}, "Section"),
+          h("th", {}, "Affaire"), h("th", {}, "Poursuivi"), h("th", {}, "Nature"),
+          h("th", {}, "Sanction ou issue"), h("th", { class: "sr-only", scope: "col" }, "Actions"))),
+        h("tbody", {}, ...lignes.map((l) => h("tr", {},
+          h("td", { class: "mono" }, l.Numero_acte),
+          h("td", {}, l.Date ? fmtDate(l.Date) : "—"),
+          h("td", {}, l.Section),
+          h("td", {}, h("a", { href: "#/affaire/" + (store.parId("Decisions", l.id)?.fields.Affaire || "") }, l.Affaire)),
+          h("td", {}, l.Poursuivi),
+          h("td", {}, l.Nature),
+          h("td", {}, l.Libelle.replace(/^[^—]*—\s*/, "")),
+          h("td", {}, h("button", {
+            class: "btn btn-secondaire btn-petit", title: "Ouvrir la fiche et l'atelier de décision",
+            onclick: () => ctx.navigue("#/affaire/" + (store.parId("Decisions", l.id)?.fields.Affaire || "")),
+          }, icone("crayon"), "Rédiger"))))))
+    : h("p", { class: "muted petit" }, "Aucune décision numérotée pour l'instant.");
+  return panneau("Registre des actes",
+    "Les décisions rendues, numérotées par section et par année : une série continue, vérifiable, exportable. Le numéro suit le prononcé (à défaut, la notification) ; il n'est jamais réutilisé.",
+    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem" }, btnNumero, btnExportRegistre),
+    sansNumero.length
+      ? h("p", { class: "muted petit", id: "note-sans-numero" },
+          sansNumero.length + " décision(s) sans numéro : « Numéroter les décisions non numérotées » leur attribue le suivant de leur série.")
+      : null,
+    tableau);
+}
+
+// Suppression d'une trame : le serveur Grist sait en général supprimer la
+// ligne ; quand son API ne le permet pas (constat 1.7.22), la ligne est vidée
+// et quitte la liste, comme une coquille masquée par l'interface.
+function supprimeTrame(ctx, trame, apres) {
+  const nom = trame.fields.Nom || "Trame";
+  modal("Supprimer la trame",
+    h("div", {},
+      h("p", { style: "margin-top:0" },
+        "La trame « " + nom + " » va être supprimée du document. Cette action est irréversible."),
+      h("p", { class: "muted petit" },
+        "Si le serveur ne sait pas supprimer la ligne, elle sera vidée et n'apparaîtra plus dans la liste.")),
+    [{
+      libelle: "Supprimer définitivement",
+      fait: async () => {
+        if (!await ctx.api.supprime("Trames", trame.id)) {
+          await ctx.api.update("Trames", trame.id, {
+            Nom: "", Objet: "", Template_contenu: "", Active: false,
+          });
+        }
+        await ctx.recharge();
+        annonce("Trame supprimée.");
+        if (apres) apres();
+      },
+    }]);
+}
+
+function pageTrames(ctx, idTrame) {
+  if (idTrame) return editeurTrame(ctx, idTrame);
+  const { store } = ctx;
+  // Les coquilles vidées par une suppression sans DELETE serveur ne
+  // remontent pas : une trame vit toujours sous un nom.
+  const trames = () => store.table("Trames").filter((t) => String(t.fields.Nom || "").trim());
+  const btnAjout = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => formeAjout(ctx, "Ajouter une trame", [
+    { cle: "Nom", libelle: "Nom de la trame", requis: true },
+    { cle: "Format", libelle: "Format", type: "select", options: store.table("Formats").map((x) => [x.id, x.fields.Nom || "Format"]) },
+    { cle: "Objet", libelle: "Objet" },
+  ], async (v) => {
+    const id = await ctx.api.create("Trames", { Nom: v.Nom, Format: Number(v.Format), Objet: v.Objet || "", Active: true, Template_contenu: "" });
+    annonce("Trame créée.");
+    location.hash = "#/parametres/trames/" + id;
+  }) }, icone("plus"), "Ajouter une trame");
+  const inpRecherche = h("input", {
+    type: "search",
+    class: "doc-palette-recherche",
+    style: "max-width:420px",
+    placeholder: "Chercher une trame (nom, auteur, voie)…",
+    "aria-label": "Chercher une trame",
+  });
+  const zoneListe = h("div", {});
+  const majListe = () => {
+    const q = String(inpRecherche.value || "").trim().toLowerCase();
+    const visibles = trames().filter((t) => !q ||
+      [t.fields.Nom, t.fields.Voie, t.fields.Auteur,
+        store.champ("Formats", t.fields.Format, "Nom")]
+        .filter(Boolean).join(" ").toLowerCase().includes(q));
+    if (!visibles.length) {
+      zoneListe.replaceChildren(h("p", { class: "muted petit" },
+        q ? "Aucune trame ne correspond à « " + q + " »." : "Aucune trame pour l'instant."));
+      return;
+    }
+    zoneListe.replaceChildren(listeReglage(visibles.map((t) => ({
+      principal: t.fields.Nom || "Trame",
+      secondaire: [t.fields.Voie, t.fields.Auteur, t.fields.Active === false ? "désactivée" : null].filter(Boolean).join(" · ") || "—",
+      actions: [
+        h("button", {
+          class: "btn btn-petit btn-secondaire", type: "button",
+          "aria-label": "Modifier la trame " + (t.fields.Nom || ""),
+          onclick: () => { location.hash = "#/parametres/trames/" + t.id; },
+        }, icone("crayon"), "Modifier"),
+        h("button", {
+          class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+          title: "Supprimer la trame",
+          "aria-label": "Supprimer la trame " + (t.fields.Nom || ""),
+          onclick: () => supprimeTrame(ctx, t, majListe),
+        }, icone("corbeille")),
+      ],
+    }))));
+  };
+  inpRecherche.addEventListener("input", majListe);
+  majListe();
+  return panneau("Trames",
+    "Les modèles dont partent les documents générés, rangés par voie de procédure. Chaque trame s'ouvre dans l'éditeur, sur sa feuille A4.",
+    btnAjout,
+    inpRecherche,
+    zoneListe);
+}
+
+// L'éditeur de trames (3C-5) : la même feuille A4 que l'éditeur de
+// documents, mais les balises y restent visibles, puisque c'est un modèle.
+// Réservé aux propriétaires du document : la page vit dans les réglages.
+function editeurTrame(ctx, idTrame) {
+  const { store } = ctx;
+  const trame = store.parId("Trames", idTrame);
+  if (!trame) return panneau("Trames", null,
+    h("p", { class: "vide" }, "Cette trame n'existe plus."),
+    h("a", { class: "btn btn-secondaire btn-petit", href: "#/parametres/trames" }, icone("retour"), "Toutes les trames"));
+  const f = trame.fields;
+  const inpNom = h("input", { type: "text", value: String(f.Nom || ""), style: STYLE_CHAMP_IA, "aria-label": "Nom de la trame" });
+  const inpObjet = h("input", { type: "text", value: String(f.Objet || ""), style: STYLE_CHAMP_IA, "aria-label": "Objet de la trame" });
+  const selFormat = h("select", { "aria-label": "Format de la trame", style: STYLE_CHAMP_IA },
+    ...store.table("Formats").map((x) => h("option", { value: String(x.id), selected: x.id === f.Format }, x.fields.Nom || "Format")));
+  const selChoix = (label, valeurs, courante) => h("select", { "aria-label": label, style: STYLE_CHAMP_IA },
+    h("option", { value: "" }, "—"),
+    ...valeurs.map((v) => h("option", { value: v, selected: v === courante }, v)));
+  const selAuteur = selChoix("Auteur du document", AUTEURS_TRAME, f.Auteur);
+  const selDestinataire = selChoix("Destinataire du document", DESTINATAIRES_TRAME, f.Destinataire);
+  const selPublic = selChoix("Public visé", PUBLICS, f.Public);
+  const selVoie = selChoix("Voie de procédure", VOIES_TRAME, f.Voie);
+  const chkActive = h("input", { type: "checkbox" });
+  chkActive.checked = f.Active !== false;
+  const chkDecision = h("input", { type: "checkbox" });
+  chkDecision.checked = !!f.Decision_definitive;
+  // Audience par défaut des documents issus de la trame : copiée sur le
+  // document à sa création, réglable ensuite document par document.
+  const casesAudienceTrame = AUDIENCES_PUB.map((a) => {
+    const c = h("input", { type: "checkbox", value: a });
+    c.checked = Array.isArray(f.Audience_defaut) && f.Audience_defaut.includes(a);
+    return c;
+  });
+
+  // La feuille : le contenu de la trame, balises visibles et éditables.
+  const page = h("div", {
+    class: "doc-page",
+    role: "textbox",
+    "aria-multiline": "true",
+    "aria-label": "Contenu de la trame, texte modifiable",
+    spellcheck: "true",
+  });
+  page.contentEditable = "true";
+  page.innerHTML = String(f.Template_contenu || "");
+
+  // Les balises du modèle, à déposer au curseur comme les données de
+  // l'éditeur de documents.
+  const inpPalette = h("input", {
+    type: "search",
+    class: "doc-palette-recherche",
+    placeholder: "Chercher une balise (nom, date, numéro)…",
+    "aria-label": "Chercher une balise à insérer",
+  });
+  const zonePalette = h("div", { class: "doc-palette-liste" });
+  const insereAuCurseur = (texte) => {
+    const selDom = window.getSelection();
+    if (!selDom || !selDom.rangeCount || !page.contains(selDom.anchorNode)) {
+      const r = document.createRange();
+      r.selectNodeContents(page);
+      r.collapse(false);
+      selDom.removeAllRanges();
+      selDom.addRange(r);
+    }
+    page.focus();
+    document.execCommand("insertText", false, texte);
+  };
+  const majPalette = () => {
+    const q = String(inpPalette.value || "").trim().toLowerCase();
+    const items = BALISES_TRAME.filter((b) => !q || (b.label + " " + b.balise).toLowerCase().includes(q));
+    zonePalette.replaceChildren(...items.map((b) => h("button", {
+      class: "doc-palette-item",
+      type: "button",
+      title: "Insérer : " + b.balise,
+      onmousedown: (ev) => { ev.preventDefault(); insereAuCurseur(b.balise); },
+    },
+      h("span", { class: "doc-palette-label" }, b.label),
+      h("span", { class: "doc-palette-valeur" }, b.balise))));
+    if (!items.length)
+      zonePalette.append(h("p", { class: "muted petit", style: "margin:0" }, "Aucune balise ne correspond."));
+  };
+  inpPalette.addEventListener("input", majPalette);
+  majPalette();
+
+  const btnEnregistrer = h("button", { class: "btn", type: "button", onclick: async () => {
+    await ctx.api.update("Trames", trame.id, {
+      Nom: inpNom.value.trim() || "Trame",
+      Objet: inpObjet.value.trim(),
+      Format: Number(selFormat.value) || null,
+      Auteur: selAuteur.value,
+      Destinataire: selDestinataire.value,
+      Public: selPublic.value,
+      Voie: selVoie.value,
+      Active: chkActive.checked,
+      Decision_definitive: chkDecision.checked,
+      Audience_defaut: ["L", ...casesAudienceTrame.filter((c) => c.checked).map((c) => c.value)],
+      Template_contenu: page.innerHTML,
+    });
+    await ctx.recharge();
+    annonce("Trame enregistrée.");
+  } }, icone("check"), "Enregistrer la trame");
+
+  // La suppression vit dans l'éditeur aussi : action rare, donc discrète,
+  // mais toujours à côté de celle qui sauvegarde.
+  const btnSupprimer = h("button", {
+    class: "btn btn-secondaire btn-petit", type: "button",
+    style: "margin-top:0.4rem",
+    onclick: () => supprimeTrame(ctx, trame, () => { location.hash = "#/parametres/trames"; }),
+  }, icone("corbeille"), "Supprimer la trame");
+
+  return h("div", { class: "doc-editeur trame-editeur" },
+    h("aside", { class: "doc-reglages" },
+      h("div", { class: "carte" },
+        h("h2", { class: "titre-bloc" }, "Réglages de la trame"),
+        champLibelle("Nom", inpNom),
+        champLibelle("Objet", inpObjet),
+        champLibelle("Format", selFormat),
+        champLibelle("Auteur", selAuteur),
+        champLibelle("Destinataire", selDestinataire),
+        champLibelle("Public", selPublic),
+        champLibelle("Voie de procédure", selVoie),
+        h("label", { style: "display:flex;gap:0.4rem;align-items:center" }, chkActive, "Trame active"),
+        h("label", { style: "display:flex;gap:0.4rem;align-items:center" }, chkDecision, "Décision définitive"),
+        champLibelle("Audience par défaut (publication)",
+          h("div", { style: "display:flex;flex-wrap:wrap;gap:0.35rem 1rem" },
+            ...AUDIENCES_PUB.map((a, i) => h("label", { style: "display:flex;gap:0.35rem;align-items:center" },
+              casesAudienceTrame[i], h("span", { class: "petit" }, a))))),
+        btnEnregistrer, btnSupprimer),
+      h("div", { class: "carte" },
+        h("h2", { class: "titre-bloc" }, "Balises du modèle"),
+        h("p", { class: "muted petit", style: "margin:0" },
+          "Cherchez une balise, cliquez : elle s'insère dans la trame à l'endroit du curseur. " +
+          "Au moment de générer, chaque balise prend la valeur de l'affaire."),
+        inpPalette,
+        zonePalette),
+      h("p", { class: "muted petit", style: "margin:0" },
+        "La trame se règle à gauche et s'écrit à droite, comme une feuille de papier : " +
+        "les balises y restent visibles, puisque c'est un modèle."),
+      h("a", { class: "btn btn-secondaire btn-petit", href: "#/parametres/trames" }, icone("retour"), "Toutes les trames")),
+    h("div", { class: "doc-zone" },
+      barreOutils(page, "Mise en forme de la trame"),
+      h("div", { class: "doc-feuille" }, page)));
+}
+
+// ---- Outil : établissement ----
+
+const CHAMPS_ETAB = [
+  ["Denomination", "Dénomination"],
+  ["Acronyme", "Acronyme (numérotation des affaires)"],
+  ["Adresse", "Adresse"],
+  ["Code_postal", "Code postal"],
+  ["Ville", "Ville"],
+  ["Telephone", "Téléphone"],
+  ["Email", "Courriel"],
+  ["Site_web", "Site web"],
+  ["Logo", "Logo (chemin ou URL)"],
+  ["Dirigeant", "Dirigeant (nom)"],
+  ["Qualite_dirigeant", "Qualité du dirigeant"],
+];
+
+function pageEtablissement(ctx) {
+  const { store } = ctx;
+  const etab = store.etablissement();
+  const controles = {};
+  for (const [cle, libelle] of CHAMPS_ETAB) {
+    controles[cle] = h("input", { type: "text", value: String((etab && etab.fields[cle]) || ""), style: STYLE_CHAMP_IA, autocomplete: "off" });
+  }
+  const inpTutelle = h("input", { type: "text", value: String((etab && etab.fields.Tutelle) || "Ministère chargé de l'agriculture"), disabled: true, style: STYLE_CHAMP_IA });
+  const selEntete = h("select", { style: STYLE_CHAMP_IA },
+    ...ENTETES_DOCUMENT.map((m) => h("option", { value: m, selected: (etab && etab.fields.Entete_documents) === m || null }, m)));
+  const btn = h("button", { class: "btn btn-petit", style: "margin-top:0.6rem", onclick: async () => {
+    try {
+      const valeurs = { Entete_documents: selEntete.value };
+      for (const [cle] of CHAMPS_ETAB) valeurs[cle] = controles[cle].value.trim();
+      if (!etab) await ctx.api.create("Etablissement", valeurs);
+      else await ctx.api.update("Etablissement", etab.id, valeurs);
+      await ctx.recharge();
+      annonce("Établissement enregistré.");
+    } catch (e) {
+      alerte(document.body, String(e.message || e));
+    }
+  } }, icone("check"), "Enregistrer");
+  return panneau("Établissement",
+    "L'identité de l'établissement ; l'en-tête des documents générés suit le réglage d'affichage ci-dessous.",
+    h("div", { style: "display:grid;gap:0.7rem" },
+      champLibelle("Dénomination", controles.Denomination),
+      champLibelle("Acronyme (numérotation des affaires)", controles.Acronyme),
+      champLibelle("Tutelle (verrouillée)", inpTutelle),
+      champLibelle("Adresse", controles.Adresse),
+      champLibelle("Code postal", controles.Code_postal),
+      champLibelle("Ville", controles.Ville),
+      champLibelle("Téléphone", controles.Telephone),
+      champLibelle("Courriel", controles.Email),
+      champLibelle("Site web", controles.Site_web),
+      champLibelle("Logo (chemin ou URL)", controles.Logo),
+      champLibelle("Dirigeant (nom)", controles.Dirigeant),
+      champLibelle("Qualité du dirigeant", controles.Qualite_dirigeant),
+      champLibelle("En-tête des documents", selEntete),
+      h("p", { class: "muted petit", style: "margin:0" },
+        "« Logo et nom de létablissement » : le logo et la dénomination en tête des documents ; " +
+        "« Logo seul » : le logo seul ; « Texte seul » : la dénomination seule ; " +
+        "« Bloc marque Marianne + logo établissement » : bloc-marque officiel de la République " +
+        "à gauche, logo de l'établissement à droite (charte institutionnelle)."),
+      btn));
+}
+
+// ---- Outil : statistiques, données, profil ----
+
+function compteCle(entrees) {
+  const comptes = {};
+  for (const e of entrees) comptes[e] = (comptes[e] || 0) + 1;
+  return Object.entries(comptes).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "fr"));
+}
+
+// Année lue dans le rapport : le temps de la page, elle survit aux re-rendus.
+let anneeRapport = null;
+
+function anneeDe(iso) {
+  const m = String(iso || "").match(/^(\d{4})/);
+  return m ? m[1] : null;
+}
+
+function pageStats(ctx) {
+  const { store } = ctx;
+  const affaires = store.affaires();
+  const decisions = store.table("Decisions");
+  const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+  // Années proposées : celles des enregistrements et des décisions.
+  const annees = [...new Set([
+    ...affaires.map((a) => anneeDe(a.fields.Date_enregistrement)),
+    ...decisions.map((d) => anneeDe(d.fields.Date_prononcement || d.fields.Date_notification)),
+  ].filter(Boolean))].sort().reverse();
+  const courante = String(new Date().getFullYear());
+  if (!anneeRapport || !annees.includes(anneeRapport)) {
+    anneeRapport = annees.includes(courante) ? courante : (annees[0] || courante);
+  }
+  const selAnnee = h("select", { id: "sel-annee-rapport", "aria-label": "Année du rapport" },
+    ...annees.map((a) => h("option", { value: a }, a)));
+  selAnnee.value = anneeRapport;
+  selAnnee.addEventListener("change", () => { anneeRapport = selAnnee.value; ctx.rend(); });
+
+  const annee = anneeRapport;
+  const enregistrees = affaires.filter((a) => anneeDe(a.fields.Date_enregistrement) === annee);
+  const rendues = decisions.filter((d) => anneeDe(d.fields.Date_prononcement || d.fields.Date_notification) === annee);
+  const sanctions = rendues.filter((d) => d.fields.Nature === "Sanction");
+
+  // Délai moyen : de l'enregistrement de l'affaire au prononcé.
+  const delais = [];
+  for (const d of rendues) {
+    const aff = d.fields.Affaire ? store.parId("Affaires", d.fields.Affaire) : null;
+    const dep = aff && aff.fields.Date_enregistrement;
+    if (dep && d.fields.Date_prononcement) {
+      delais.push(Math.round((new Date(d.fields.Date_prononcement) - new Date(dep)) / 86400000));
+    }
+  }
+  const delaiMoyen = delais.length ? Math.round(delais.reduce((s, x) => s + x, 0) / delais.length) : null;
+
+  const parMois = MOIS_COURTS.map((m, i) => ({
+    label: m,
+    valeur: enregistrees.filter((a) => Number(String(a.fields.Date_enregistrement).slice(5, 7)) === i + 1).length,
+  }));
+  const parNature = compteCle(rendues.map((d) => d.fields.Nature || "—"));
+  const parSection = compteCle(enregistrees.map((a) => store.structureSection(a.fields.Section)));
+  const parEtat = compteCle(affaires.filter((a) => !a.fields.Archivee).map((a) => a.fields.Etat || "—"));
+
+  const chiffre = (libelle, valeur, sous) => h("div", { class: "tdb-indicateur" },
+    h("span", { class: "tdb-nombre mono" }, String(valeur)),
+    h("span", { class: "tdb-libelle" }, libelle),
+    sous ? h("span", { class: "tdb-sous" }, sous) : null);
+  const graphe = (titre, dessin, legende) => h("section", { class: "carte rapport-graphe" },
+    h("h3", { class: "titre-bloc" }, titre),
+    h("div", { class: "rapport-graphe-corps" }, dessin, legende || null));
+  const enParts = (comptes) => comptes.map(([k, n]) => ({ label: k, valeur: n }));
+
+  // Export CSV : les tableaux du rapport, ligne à ligne.
+  const btnCsv = h("button", {
+    class: "btn btn-secondaire btn-petit",
+    onclick: () => {
+      const lignes = [["Domaine", "Catégorie", "Nombre"]];
+      parMois.forEach((m, i) => lignes.push(["Affaires enregistrées par mois", MOIS_COURTS[i], String(m.valeur)]));
+      for (const [k, n] of parNature) lignes.push(["Décisions par nature", k, String(n)]);
+      for (const [k, n] of parSection) lignes.push(["Affaires par section", k, String(n)]);
+      for (const [k, n] of parEtat) lignes.push(["Affaires actives par état", k, String(n)]);
+      lignes.push(["Chiffres", "Affaires enregistrées", String(enregistrees.length)]);
+      lignes.push(["Chiffres", "Décisions rendues", String(rendues.length)]);
+      lignes.push(["Chiffres", "Sanctions prononcées", String(sanctions.length)]);
+      lignes.push(["Chiffres", "Délai moyen (jours)", delaiMoyen === null ? "" : String(delaiMoyen)]);
+      const csv = (l) => l.map((c) => '"' + String(c === null || c === undefined ? "" : c).replace(/"/g, '""') + '"').join(";");
+      const blob = new Blob(["\ufeff" + lignes.map(csv).join("\r\n")], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = h("a", { href: url, download: "rapport-activite-" + annee + ".csv" });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      annonce("Rapport d'activité " + annee + " exporté (CSV).");
+    },
+  }, icone("telecharger"), "Exporter (CSV)");
+  const btnImprimer = h("button", {
+    class: "btn btn-secondaire btn-petit",
+    onclick: () => window.print(),
+  }, icone("imprimer"), "Imprimer");
+
+  return panneau("Rapport d'activité",
+    "Les chiffres de la vie disciplinaire, année par année : affaires enregistrées, décisions rendues, délais, répartitions. L'export CSV emporte les tableaux, l'impression fait le reste.",
+    h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center" },
+      h("label", { class: "muted petit", for: "sel-annee-rapport" }, "Année"),
+      selAnnee, btnCsv, btnImprimer),
+    h("div", { class: "tdb-indicateurs", id: "chiffres-rapport" },
+      chiffre("Affaires enregistrées", enregistrees.length, "en " + annee),
+      chiffre("Décisions rendues", rendues.length, "en " + annee),
+      chiffre("Sanctions prononcées", sanctions.length, "parmi les décisions de " + annee),
+      chiffre("Délai moyen", delaiMoyen === null ? "—" : delaiMoyen + " j", "de l'enregistrement au prononcé")),
+    h("div", { class: "rapport-graphes" },
+      graphe("Affaires enregistrées par mois (" + annee + ")", colonnesSVG(parMois)),
+      graphe("Décisions par nature (" + annee + ")",
+        camembertSVG(enParts(parNature)),
+        legendeHTML(enParts(parNature))),
+      graphe("Affaires par section (" + annee + ")",
+        barresHTML(enParts(parSection), "barres-sections-rapport")),
+      graphe("Affaires actives par état (toutes années)",
+        anneauSVG(enParts(parEtat)),
+        legendeHTML(enParts(parEtat)))));
+}
+
+function pageDonnees(ctx) {
+  const { store } = ctx;
+  const telecharge = (nom, contenu, mime) => {
+    const blob = new Blob([contenu], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = h("a", { href: url, download: nom });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  const csv = (ligne) => ligne.map((c) => '"' + String(c === null || c === undefined ? '' : c).replace(/"/g, '""') + '"').join(';');
+  // Entêtes et lignes d'une table : les colonnes du schéma (hors formules),
+  // à défaut les champs de la première ligne (tables hors schéma).
+  const defTable = (t) => TABLES.find((x) => x.id === t) || null;
+  const entetesTable = (t) => {
+    const def = defTable(t);
+    if (def) return def.columns.filter((c) => !c.fields.isFormula).map((c) => c.label || c.id);
+    const premiere = store.table(t)[0];
+    return premiere ? Object.keys(premiere.fields) : [];
+  };
+  const lignesTable = (t) => {
+    const def = defTable(t);
+    const cols = def ? def.columns.filter((c) => !c.fields.isFormula).map((c) => c.id) : null;
+    return store.table(t).map((r) => (cols || Object.keys(r.fields)).map((c) => r.fields[c]));
+  };
+  const nomsTables = () => Object.keys(store.donnees).sort();
+  const selTable = h("select", { id: "sel-export-table", "aria-label": "Table à exporter" },
+    ...nomsTables().map((t) => h("option", { value: t }, t)));
+  return panneau("Données",
+    "Emportez les données du document hors de Grist, sans quitter l'outil : sauvegarde complète, table au choix en CSV, ou classeur Excel (une feuille par table).",
+    h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center" },
+      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
+        const tables = {};
+        for (const t of Object.keys(store.donnees)) tables[t] = store.table(t).map((r) => ({ id: r.id, ...r.fields }));
+        telecharge("donnees-sections-disciplinaires.json", JSON.stringify(tables, null, 2), "application/json");
+        annonce("Export JSON téléchargé.");
+      } }, icone("telecharger"), "Sauvegarde complète (JSON)"),
+      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
+        const t = selTable.value;
+        telecharge(t + ".csv", "\ufeff" + [csv(entetesTable(t)), ...lignesTable(t).map(csv)].join("\r\n"), "text/csv");
+        annonce("Export CSV de " + t + " téléchargé.");
+      } }, icone("telecharger"), "Table (CSV)"),
+      selTable,
+      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
+        const feuilles = nomsTables().map((t) => ({ nom: t, lignes: [entetesTable(t), ...lignesTable(t)] }));
+        telecharge("donnees-sections-disciplinaires.xlsx", construitClasseur(feuilles), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        annonce("Classeur Excel téléchargé (" + feuilles.length + " feuilles).");
+      } }, icone("telecharger"), "Classeur Excel (.xlsx)")),
+    h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap" },
+      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
+        const entetes = ["Numero", "Etat", "Section", "Personne poursuivie", "Procedure", "Enregistrement"];
+        const lignes = store.affaires().map((a) => [
+          a.fields.Numero, a.fields.Etat, store.structureSection(a.fields.Section),
+          store.nomPersonne(a.fields.Poursuivi), a.fields.Procedure, a.fields.Date_enregistrement,
+        ]);
+        telecharge("affaires.csv", "\ufeff" + [csv(entetes), ...lignes.map(csv)].join("\r\n"), "text/csv");
+        annonce("Export CSV téléchargé.");
+      } }, icone("telecharger"), "Affaires (CSV)")));
+}
+
+function nomMembre(m) {
+  return ((m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || "")).trim();
+}
+
+function pageProfil(ctx) {
+  const { store } = ctx;
+  // Hors maquette, l'identité ne se déclare plus à la main : le compte
+  // Grist se rattache tout seul par son adresse de courriel (roles.js,
+  // rattacheIdentite). Les deux selects ne servent qu'en démo, où il
+  // n'y a pas de compte derrière.
+  const demo = !!window.__SD_DEMO;
+  const membres = store.table("Membres");
+  const sel = h("select", { id: "sel-moi", "aria-label": "Qui suis-je", disabled: !demo || null },
+    h("option", { value: "" }, "— non déclaré —"),
+    ...membres.map((m) => h("option", { value: String(m.id), selected: moiId() === m.id || null },
+      nomMembre(m) + " — " + (store.structureSection(m.fields.Section) || "section ?"))));
+  sel.addEventListener("change", () => {
+    setMoi(sel.value ? Number(sel.value) : null);
+    annonce(sel.value ? "Profil enregistré : vos formulaires partiront pré-remplis." : "Profil effacé.");
+  });
+  const secretaires = store.table("Secretaires");
+  const selSec = h("select", { id: "sel-moi-secretaire", "aria-label": "Je suis secrétaire", disabled: !demo || null },
+    h("option", { value: "" }, "— non déclaré —"),
+    ...secretaires.map((s) => h("option", { value: String(s.id), selected: moiSecretaire() === s.id || null },
+      ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim())));
+  selSec.addEventListener("change", () => {
+    setMoiSecretaire(selSec.value ? Number(selSec.value) : null);
+    annonce(selSec.value ? "Profil secrétaire enregistré : la file n'affichera que vos affaires attribuées." : "Profil secrétaire effacé.");
+  });
+  const email = identiteGrist();
+  return panneau("Mon profil",
+    demo
+      ? "Mode maquette : l'identité se déclare ci-dessous, il n'y a pas de compte Grist derrière. Sur un document réel, la reconnaissance est automatique par l'adresse du compte."
+      : "Le compte Grist détermine l'identité : son adresse se lit du document au chargement et se rattache d'elle-même à votre ligne de secrétaire (courriel) et, s'il existe, de membre. Rien à déclarer, la reconnaissance est automatique.",
+    email ? h("p", { class: "muted petit" }, "Compte détecté : " + email) : null,
+    // Label manuel : champLibelle forcerait son propre id et écraserait
+    // « sel-moi », que la recette et le futur branchement Grist visent.
+    h("div", { class: "champ" }, h("label", { for: "sel-moi" }, "Qui suis-je (membre)" + (demo ? "" : " (maquette uniquement)")), sel),
+    h("div", { class: "champ" }, h("label", { for: "sel-moi-secretaire" }, "Je suis secrétaire" + (demo ? "" : " (maquette uniquement)")), selSec));
+}
+
+// ---- Outil : assistant IA (moteur : ../ia.js ; configuration : GristHidden_IA) ----
+
+function pageAssistant(ctx) {
+  const carte = h("section", {},
+    h("h2", { class: "reglage-titre" }, "Assistant IA"),
+    h("p", { class: "muted" },
+      "Aide à la rédaction et au suivi, question par question, sur une affaire choisie."));
+  const etat = h("p", { class: "muted petit" }, "Lecture de la configuration…");
+  carte.append(etat);
+  litConfig(ctx.api).then((cfg) => {
+    etat.remove();
+    if (!configUtilisable(cfg)) {
+      carte.append(
+        h("p", { class: "muted petit" }, "Assistant non configuré : renseignez une clé API puis activez l'assistant."),
+        h("button", { class: "btn btn-secondaire btn-petit", onclick: () => ouvreModaleConfigIA(ctx) },
+          icone("ia"), "Configurer l'assistant"));
+      return;
+    }
+    carte.append(
+      h("p", { class: "muted petit" }, "Modèle : " + cfg.modele),
+      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => ouvreModaleConfigIA(ctx) },
+        icone("ia"), "Configurer l'assistant"),
+      bacDiscussion(cfg, ctx));
+  }).catch((e) => {
+    etat.remove();
+    carte.append(h("p", { class: "muted petit" }, "Configuration illisible : " + String(e.message || e)));
+  });
+  return carte;
+}
+
+// Bac de questions : une affaire, une question, la réponse du modèle.
+function bacDiscussion(cfg, ctx) {
+  const { store } = ctx;
+  const affaires = store.affaires().filter((a) => !a.fields.Archivee);
+  if (!affaires.length) return h("p", { class: "muted petit" }, "Aucune affaire active à interroger.");
+  const sel = h("select", { "aria-label": "Affaire interrogée" },
+    ...affaires.map((a) => h("option", { value: String(a.id) },
+      (a.fields.Numero || "Affaire") + " — " + store.nomPersonne(a.fields.Poursuivi))));
+  const zone = h("textarea", {
+    rows: 3, placeholder: "Poser une question sur cette affaire…",
+    "aria-label": "Question à l'assistant IA",
+    style: STYLE_CHAMP_IA + ";resize:vertical",
+  });
+  const reponse = h("div", { class: "ia-reponse", role: "status", "aria-live": "polite" });
+  const btn = h("button", { class: "btn btn-petit", style: "margin-top:0.4rem", onclick: async () => {
+    const question = zone.value.trim();
+    if (!question) { zone.focus(); return; }
+    const affaire = store.affaire(Number(sel.value));
+    if (!affaire) return;
+    btn.disabled = true;
+    reponse.replaceChildren();
+    reponse.append(h("p", { class: "muted petit", style: "margin:0" }, "Interrogation du modèle…"));
+    try {
+      const texte = await appelIA(cfg, messagesIA(cfg, affaire, ctx, question));
+      reponse.replaceChildren();
+      reponse.append(texte);
+    } catch (e) {
+      reponse.replaceChildren();
+      reponse.append(h("p", { class: "muted petit", style: "margin:0" }, String(e.message || e)));
+    } finally {
+      btn.disabled = false;
+    }
+  } }, icone("ia"), "Demander");
+  return h("div", { style: "margin-top:0.8rem" },
+    champLibelle("Affaire", sel),
+    zone, btn, reponse,
+    h("p", { class: "muted petit", style: "margin:0.4rem 0 0" },
+      "Réponse générée par IA, à relire et vérifier : elle ne remplace pas l'analyse juridique. " +
+      "Le contexte de l'affaire est envoyé à l'API configurée."));
+}
+
+// Bouton de suppression d'une ligne : ouvre la confirmation, qui détaille
+// ce qui part avec la ligne (cascades) et ce qui sera détaché (références
+// simples). Si le serveur ne sait pas supprimer la ligne (API sans
+// DELETE), elle est vidée : les listes la masquent.
+function boutonSupprime(ctx, o) {
+  return h("button", {
+    class: "btn btn-secondaire btn-petit btn-icone", title: "Supprimer",
+    "aria-label": "Supprimer " + (o.nom || o.titre || "la ligne"),
+    onclick: () => confirmeSuppression(ctx, o),
+  }, icone("corbeille"));
+}
+
+function confirmeSuppression(ctx, o) {
+  const cascades = (o.cascades || []).map((c) => ({ ...c, lignes: c.lignes() }));
+  const detail = [];
+  detail.push(h("p", { style: "margin-top:0" },
+    o.texte || ("« " + (o.nom || "cette ligne") + " » va être supprimé du document. Cette action est irréversible.")));
+  const liees = cascades.filter((c) => c.lignes.length);
+  if (liees.length) detail.push(h("p", {},
+    "Seront également supprimés : " + liees.map((c) => c.lignes.length + " " + (c.libelle || "ligne(s) liée(s)")).join(", ") + "."));
+  if (o.avertissements && o.avertissements.length) {
+    detail.push(h("p", { class: "muted petit" }, o.avertissements.join(" ")));
+  }
+  detail.push(h("p", { class: "muted petit" },
+    "Si le serveur refuse la suppression, la ligne sera vidée et n'apparaîtra plus dans les listes."));
+  modal("Supprimer " + (o.titre || "la ligne"), h("div", {}, ...detail), [{
+    libelle: "Supprimer définitivement",
+    fait: async () => {
+      for (const c of cascades) {
+        for (const id of c.lignes) await ctx.api.supprime(c.table, id);
+      }
+      if (!await ctx.api.supprime(o.table, o.id)) {
+        await ctx.api.update(o.table, o.id, o.vidage || {});
+      }
+      await ctx.recharge();
+      annonce((o.titre || "Ligne") + " supprimé.");
+    },
+  }]);
+}
+
+// Modale de formulaire générique : chaque spec décrit un champ (texte,
+// date, select, case à cocher, liste de sections). La validation bloque
+// sur les champs requis sans fermer la modale. En édition, les contrôles
+// partent préremplis des valeurs de la ligne. Une spec peut porter
+// « auto » : la valeur du champ se recalcule à partir des champs
+// « depend » tant que l'utilisateur ne l'a pas modifiée à la main (fin
+// de mandat précalculée depuis le début et la durée de la catégorie).
+function forme(ctx, titre, specs, opts, fait) {
+  const valeurs0 = (opts && opts.valeurs) || {};
+  const controles = {};
+  const touches = new Set();
+  const corps = h("div", { style: "display:grid;gap:0.7rem" },
+    ...specs.map((sp) => {
+      let c;
+      if (sp.type === "select") c = h("select", {}, ...sp.options.map((o) => h("option", { value: String(o[0]) }, o[1])));
+      else if (sp.type === "date") c = h("input", { type: "date" });
+      else if (sp.type === "checkbox") { c = h("input", { type: "checkbox" }); c.checked = sp.defaut !== false; }
+      else if (sp.type === "checkboxes") c = h("div", { style: "display:grid;gap:0.2rem" },
+        ...sp.options.map((o) => h("label", {}, h("input", { type: "checkbox", value: String(o[0]) }), " " + o[1])));
+      else c = h("input", { type: sp.type || "text", autocomplete: "off" });
+      // Préremplissage (édition) : textes, dates, selects, cases. Les
+      // listes Grist viennent encodées ["L", ids].
+      const v0 = valeurs0[sp.cle];
+      if (sp.type === "checkbox") {
+        if (v0 !== undefined && v0 !== null) c.checked = !!v0;
+      } else if (sp.type === "checkboxes") {
+        let ids = Array.isArray(v0) ? v0.filter((x) => typeof x === "number") : [];
+        if (Array.isArray(v0) && v0[0] === "L" && Array.isArray(v0[1])) ids = v0[1];
+        for (const i of c.querySelectorAll("input")) i.checked = ids.includes(Number(i.value));
+      } else if (sp.type === "select") {
+        if (v0 !== undefined && v0 !== null) c.value = String(v0);
+      } else if (v0 !== undefined && v0 !== null) {
+        c.value = String(v0);
+      }
+      controles[sp.cle] = c;
+      return champLibelle(sp.libelle, c);
+    }));
+  // Champs auto-calculés : recalculés à chaque changement d'une
+  // dépendance, jamais après une modification manuelle du champ.
+  for (const sp of specs) {
+    if (!sp.auto) continue;
+    controles[sp.cle].addEventListener("input", () => touches.add(sp.cle));
+    const maj = () => {
+      if (touches.has(sp.cle)) return;
+      const vals = {};
+      for (const dep of sp.auto.depend) {
+        vals[dep] = String(controles[dep] && controles[dep].value || "").trim();
+      }
+      controles[sp.cle].value = sp.auto.calcule(vals) || "";
+    };
+    for (const dep of sp.auto.depend) {
+      controles[dep].addEventListener(controles[dep].tagName === "SELECT" ? "change" : "input", maj);
+    }
+  }
+  modal(titre, corps, [{
+    libelle: (opts && opts.bouton) || "Ajouter",
+    fait: async () => {
+      const valeurs = {};
+      for (const sp of specs) {
+        const c = controles[sp.cle];
+        if (sp.type === "checkboxes") {
+          const ids = [...c.querySelectorAll("input:checked")].map((i) => Number(i.value));
+          valeurs[sp.cle] = ids.length ? ["L", ids] : null;
+        } else if (sp.type === "checkbox") {
+          valeurs[sp.cle] = c.checked;
+        } else {
+          const v = String(c.value || "").trim();
+          if (sp.requis && !v) throw new Error(sp.libelle + " est obligatoire.");
+          valeurs[sp.cle] = v || null;
+        }
+      }
+      await fait(valeurs);
+      await ctx.recharge();
+    },
+  }]);
+}
+
+function formeAjout(ctx, titre, specs, cree) {
+  forme(ctx, titre, specs, { bouton: "Ajouter" }, cree);
+}
+
+// Édition d'une ligne existante : mêmes specs que l'ajout, contrôles
+// préremplis, bouton « Enregistrer ». Tous les champs du formulaire sont
+// réécrits : vider un champ l'efface dans la table.
+function formeEdition(ctx, titre, specs, rec, enregistre) {
+  forme(ctx, titre, specs, { bouton: "Enregistrer", valeurs: rec.fields }, enregistre);
+}
+
+// Modale de configuration : URL, modèle, clé, instructions, drapeau actif.
+// Enregistrer écrit la ligne unique de GristHidden_IA : la configuration
+// persiste dans le document et sert tous ses utilisateurs.
+// Modèles proposés quand l'URL pointe vers Albert (liste indicative,
+// issue du widget grist-aichat : l'offre d'Albert évolue).
+const MODELES_ALBERT = [
+  "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+  "mistralai/Ministral-3-8B-Instruct-2512",
+  "openai/gpt-oss-120b",
+  "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+];
+
+function ouvreModaleConfigIA(ctx) {
+  litConfig(ctx.api).then((cfg) => {
+    const c = cfg || { url: URL_DEFAUT, modele: "", cle: "", instructions: "", proxy: "", actif: false };
+    const inUrl = h("input", { type: "text", value: c.url, style: STYLE_CHAMP_IA });
+    const inModele = h("input", { type: "text", value: c.modele, list: "dl-modeles-ia", placeholder: "ex. mistralai/Mistral-Small-3.2-24B-Instruct-2506", style: STYLE_CHAMP_IA });
+    const dlModeles = h("datalist", { id: "dl-modeles-ia" },
+      ...MODELES_ALBERT.map((m) => h("option", { value: m })));
+    const inCle = h("input", { type: "password", value: c.cle, placeholder: "sk-…", autocomplete: "off", style: STYLE_CHAMP_IA });
+    const inInstr = h("textarea", { rows: 3, value: c.instructions, style: STYLE_CHAMP_IA + ";resize:vertical" });
+    const inProxy = h("input", { type: "text", value: c.proxy, placeholder: "https://xxx.workers.dev/?url=", style: STYLE_CHAMP_IA });
+    const inActif = h("input", { type: "checkbox" });
+    inActif.checked = !!c.actif;
+    const corps = h("div", {},
+      champLibelle("URL de base de l'API (compatible OpenAI)", inUrl),
+      h("p", { class: "muted petit" },
+        "L'appel part du navigateur : l'API doit autoriser le CORS. Albert le refuse ; " +
+        "api.mistral.ai (https://api.mistral.ai/v1) l'accepte."),
+      champLibelle("Modèle", inModele),
+      dlModeles,
+      champLibelle("Clé API (Bearer)", inCle),
+      champLibelle("Instructions système (facultatif)", inInstr),
+      champLibelle("Proxy CORS (optionnel)", inProxy),
+      h("p", { class: "muted petit" },
+        "Pour une API qui refuse le navigateur (Albert) : préfixe se terminant par ?url=, " +
+        "ex. https://mon-worker.workers.dev/?url= ; l'URL de l'API y est ajoutée encodée. " +
+        "Voir le README pour déployer un worker en quelques minutes."),
+      champLibelle("Assistant activé", inActif),
+      h("p", { class: "muted petit", style: "margin-top:0.6rem" },
+        "La clé est enregistrée dans le document (table masquée de l'interface Grist) : " +
+        "elle persiste avec lui et sert tous ses utilisateurs. Préférez une clé à quota limité."));
+    const litChamps = () => ({
+      url: inUrl.value.trim(),
+      modele: inModele.value.trim(),
+      cle: inCle.value.trim(),
+      instructions: inInstr.value.trim(),
+      proxy: inProxy.value.trim(),
+      actif: inActif.checked,
+    });
+    modal("Assistant IA — configuration", corps, [
+      { libelle: "Tester la connexion", secondaire: true, ferme: false, fait: async () => {
+          const rep = await testConnexion(litChamps());
+          annonce("Connexion réussie : " + String(rep).slice(0, 120));
+        } },
+      { libelle: "Enregistrer", fait: async () => {
+          await ecritConfig(ctx.api, litChamps());
+          await ctx.recharge();
+        } },
+    ]);
+  }).catch((e) => alerte(document.body, String(e.message || e)));
+}
+
+/* ---- Section : Attribution des affaires ---- */
+
+// Le poste de commande de la répartition : chaque affaire active porte
+// son titulaire. Un secrétaire déclaré titulaire (Mon profil) ne voit
+// dans la file que ses affaires ; les autres rôles voient leur périmètre.
+function pageAttribution(ctx) {
+  const { store } = ctx;
+  const secretaires = store.table("Secretaires");
+  if (!secretaires.length) {
+    return panneau("Attribution des affaires",
+      "La répartition suppose des secrétaires déclarés : commencez par la page Secrétaires.");
+  }
+  const affaires = store.affaires().filter((a) => !a.fields.Archivee);
+  const attributions = store.table("Attributions");
+  const parAffaire = new Map(attributions.map((t) => [t.fields.Affaire, t]));
+  const compte = new Map();
+  for (const t of attributions) compte.set(t.fields.Secretaire, (compte.get(t.fields.Secretaire) || 0) + 1);
+  const charge = h("p", { class: "muted petit", id: "charge-attribution" },
+    secretaires.map((s) => ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim() + " : " + (compte.get(s.id) || 0)).join(" · ")
+    + " · non attribuées : " + affaires.filter((a) => !parAffaire.has(a.id)).length);
+  const corps = h("table", { class: "tableau" },
+    h("thead", {}, h("tr", {},
+      h("th", {}, "Affaire"), h("th", {}, "Section"), h("th", {}, "État"), h("th", {}, "Titulaire"))),
+    h("tbody", {}, ...affaires.map((a) => {
+      const ligne = parAffaire.get(a.id);
+      const sel = h("select", {
+        "data-affaire": String(a.id),
+        "aria-label": "Titulaire de " + (a.fields.Numero || "l'affaire"),
+      },
+        h("option", { value: "" }, "— non attribuée —"),
+        ...secretaires.map((s) => h("option", { value: String(s.id), selected: (ligne && ligne.fields.Secretaire === s.id) || null },
+          ((s.fields.Prenom || "") + " " + (s.fields.NOM || "")).trim())));
+      sel.addEventListener("change", async () => {
+        try {
+          if (!sel.value) {
+            if (ligne) await ctx.api.applique([["BulkRemoveRecord", "Attributions", [ligne.id]]]);
+          } else if (ligne) {
+            await ctx.api.update("Attributions", ligne.id, { Secretaire: Number(sel.value) });
+          } else {
+            await ctx.api.create("Attributions", { Affaire: a.id, Secretaire: Number(sel.value) });
+          }
+          await ctx.recharge();
+        } catch (err) { alerte(document.body, String(err.message || err)); }
+      });
+      return h("tr", {},
+        h("td", {}, a.fields.Numero || "—"),
+        h("td", {}, store.structureSection(a.fields.Section) || "—"),
+        h("td", {}, a.fields.Etat || "—"),
+        h("td", {}, sel));
+    })));
+  return panneau("Attribution des affaires",
+    "Qui suit quelle affaire. Un secrétaire déclaré titulaire (Mon profil) ne voit dans la file que ses affaires ; sans attribution, chacun voit tout le périmètre.",
+    charge, corps);
+}
+
+/* ---- Outil : Import (composition CSV d'une section, reprise JSON) ---- */
+
+// Colonnes du fichier de composition, dans l'ordre. La première ligne du
+// CSV porte les libellés : l'ordre des colonnes peut varier, la
+// reconnaissance se fait par libellé.
+const COLONNES_IMPORT_MEMBRES = [
+  { id: "Civilite", label: "Civilité" },
+  { id: "Prenom", label: "Prénom" },
+  { id: "NOM", label: "NOM" },
+  { id: "Genre", label: "Genre" },
+  { id: "College", label: "Collège" },
+  { id: "Statut", label: "Titulaire ou suppléant" },
+  { id: "Email", label: "Courriel" },
+  { id: "Mandat_debut", label: "Début du mandat" },
+  { id: "Mandat_fin", label: "Fin du mandat" },
+];
+
+// Analyse CSV : séparateur détecté (« ; » comme Excel en français, « , »
+// sinon), champs entre guillemets acceptés (guillemet doublé pour y
+// échapper), retours de ligne dans les champs supportés.
+function parseCsv(texte) {
+  const sep = texte.indexOf(";") >= 0 ? ";" : ",";
+  const lignes = [];
+  let ligne = [];
+  let champ = "";
+  let dansQ = false;
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte[i];
+    if (dansQ) {
+      if (c === '"') {
+        if (texte[i + 1] === '"') { champ += '"'; i++; }
+        else dansQ = false;
+      } else champ += c;
+    } else if (c === '"') dansQ = true;
+    else if (c === sep) { ligne.push(champ); champ = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && texte[i + 1] === "\n") i++;
+      ligne.push(champ); champ = "";
+      if (ligne.some((x) => String(x).trim() !== "")) lignes.push(ligne);
+      ligne = [];
+    } else champ += c;
+  }
+  ligne.push(champ);
+  if (ligne.some((x) => String(x).trim() !== "")) lignes.push(ligne);
+  return lignes;
+}
+
+async function appliqueMembresCsv(ctx, sectionId, lignes, entete) {
+  const { store } = ctx;
+  const idx = {};
+  entete.forEach((l, i) => {
+    const c = COLONNES_IMPORT_MEMBRES.find((x) =>
+      x.label.toLowerCase() === l.trim().toLowerCase() || x.id.toLowerCase() === l.trim().toLowerCase());
+    if (c) idx[c.id] = i;
+  });
+  const existants = store.table("Membres").filter((m) => m.fields.Section === sectionId);
+  let crees = 0;
+  let maj = 0;
+  for (const ligne of lignes) {
+    const val = (id) => (idx[id] !== undefined ? String(ligne[idx[id]] || "").trim() : "");
+    const prenom = val("Prenom");
+    const nom = val("NOM");
+    if (!prenom && !nom) continue;
+    const champs = {
+      Section: sectionId,
+      Civilite: val("Civilite"),
+      Prenom: prenom,
+      NOM: nom.toUpperCase(),
+      Genre: val("Genre"),
+      College: val("College"),
+      Statut: val("Statut"),
+      Email: val("Email"),
+      Mandat_debut: val("Mandat_debut") || null,
+      Mandat_fin: val("Mandat_fin") || null,
+    };
+    const email = champs.Email.toLowerCase();
+    const existant = existants.find((m) =>
+      (email && String(m.fields.Email || "").toLowerCase() === email) ||
+      (!email && (m.fields.Prenom || "").trim().toLowerCase() === prenom.toLowerCase()
+        && (m.fields.NOM || "").trim().toLowerCase() === nom.toLowerCase()));
+    if (existant) { await ctx.api.update("Membres", existant.id, champs); maj++; }
+    else { await ctx.api.create("Membres", champs); crees++; }
+  }
+  return { crees, maj };
+}
+
+// Reprise JSON (format de la sauvegarde complète, page Données) : les
+// lignes existantes sont mises à jour (même id), les autres créées ; les
+// références sont réécrites vers les nouveaux identifiants en seconde
+// passe. Seules les tables du schéma sont reprises : la zone publique
+// (Pub_) et les habilitations de suivi ne se restaurent pas, elles se
+// régénèrent par le widget.
+async function appliqueReprise(ctx, donnees) {
+  const defTable = (t) => TABLES.find((x) => x.id === t) || null;
+  const ordre = TABLES.map((t) => t.id).filter((t) => Array.isArray(donnees[t]));
+  const colonnesRef = (t) => {
+    const def = defTable(t);
+    return def ? def.columns.filter((c) => String(c.fields.type || "").startsWith("Reference")) : [];
+  };
+  const refs = new Map();
+  let crees = 0;
+  let maj = 0;
+  for (const t of ordre) {
+    refs.set(t, new Map());
+    const def = defTable(t);
+    const refIds = new Set(colonnesRef(t).map((c) => c.id));
+    const formules = new Set(def ? def.columns.filter((c) => c.fields.isFormula).map((c) => c.id) : []);
+    for (const ligne of donnees[t]) {
+      const champs = {};
+      for (const [c, v] of Object.entries(ligne)) {
+        if (c === "id" || refIds.has(c) || formules.has(c)) continue;
+        champs[c] = v;
+      }
+      const existant = ctx.store.parId(t, ligne.id);
+      if (existant) {
+        await ctx.api.update(t, existant.id, champs);
+        maj++;
+        refs.get(t).set(ligne.id, existant.id);
+      } else {
+        const nid = await ctx.api.create(t, champs);
+        crees++;
+        refs.get(t).set(ligne.id, nid);
+      }
+    }
+  }
+  // Les lignes créées doivent exister côté store avant de réécrire les
+  // références : un rechargement sépare les deux passes.
+  await ctx.recharge();
+  for (const t of ordre) {
+    const cols = colonnesRef(t);
+    if (!cols.length) continue;
+    for (const ligne of donnees[t]) {
+      const nid = refs.get(t).get(ligne.id);
+      const existant = ctx.store.parId(t, nid);
+      if (!existant) continue;
+      const champs = {};
+      let touche = false;
+      for (const c of cols) {
+        const cible = String(c.fields.type).split(":")[1];
+        const map = refs.get(cible);
+        const v = ligne[c.id];
+        if (String(c.fields.type).startsWith("ReferenceList:")) {
+          const liste = Array.isArray(v) ? v : [];
+          const nv = liste.map((x) => (map && map.has(x)) ? map.get(x) : x);
+          if (JSON.stringify(nv) !== JSON.stringify(liste)) { champs[c.id] = nv; touche = true; }
+        } else {
+          const nv = (v === null || v === undefined || v === "") ? null : (map && map.has(v)) ? map.get(v) : v;
+          if (nv !== v) { champs[c.id] = nv; touche = true; }
+        }
+      }
+      if (touche) await ctx.api.update(t, existant.id, champs);
+    }
+  }
+  return { crees, maj };
+}
+
+function pageImport(ctx) {
+  const { store } = ctx;
+  const telecharge = (nom, contenu, mime) => {
+    const url = URL.createObjectURL(new Blob([contenu], { type: mime }));
+    const a = h("a", { href: url, download: nom });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  const csvLigne = (ligne) => ligne.map((c) => '"' + String(c === null || c === undefined ? "" : c).replace(/"/g, '""') + '"').join(";");
+
+  // -- Composition d'une section par CSV --
+  const selSection = h("select", { id: "import-section", "aria-label": "Section à composer" },
+    ...store.sections().map((s) => h("option", { value: String(s.id) }, s.fields.Structure || "Section")));
+  const inpCsv = h("input", { type: "file", id: "import-csv-membres", accept: ".csv,text/csv" });
+  const etatCsv = h("p", { class: "muted petit", role: "status", id: "etat-import-csv" }, "Aucun fichier choisi.");
+  let aImporter = null;
+  inpCsv.addEventListener("change", () => {
+    const f = inpCsv.files && inpCsv.files[0];
+    if (!f) return;
+    f.text().then((texte) => {
+      const brutes = parseCsv(texte.replace(/^\ufeff/, ""));
+      if (!brutes.length) { etatCsv.textContent = "Fichier vide."; aImporter = null; return; }
+      aImporter = { entete: brutes[0], lignes: brutes.slice(1) };
+      etatCsv.textContent = aImporter.lignes.length + " ligne(s) lue(s). « Importer » crée les membres manquants et met à jour les existants, reconnus par courriel, à défaut par prénom et nom.";
+    });
+  });
+  const btnCsv = h("button", { class: "btn btn-petit", id: "btn-import-membres" }, icone("plus"), "Importer les membres");
+  btnCsv.addEventListener("click", async () => {
+    if (!aImporter) { alerte(document.body, "Choisir d'abord un fichier CSV."); return; }
+    btnCsv.disabled = true;
+    try {
+      const r = await appliqueMembresCsv(ctx, Number(selSection.value), aImporter.lignes, aImporter.entete);
+      await ctx.recharge();
+      annonce(r.crees + " membre(s) créé(s), " + r.maj + " mis à jour.");
+      aImporter = null;
+      inpCsv.value = "";
+    } catch (e) {
+      alerte(document.body, String(e.message || e));
+      btnCsv.disabled = false;
+    }
+  });
+  const btnModele = h("button", { class: "btn btn-secondaire btn-petit", id: "btn-modele-membres" }, icone("telecharger"), "Modèle (CSV)");
+  btnModele.addEventListener("click", () => {
+    telecharge("composition-modele.csv", "\ufeff" + csvLigne(COLONNES_IMPORT_MEMBRES.map((c) => c.label)) + "\r\n", "text/csv");
+    annonce("Modèle CSV téléchargé.");
+  });
+  const btnComposition = h("button", { class: "btn btn-secondaire btn-petit", id: "btn-export-composition" }, icone("telecharger"), "Composition actuelle (CSV)");
+  btnComposition.addEventListener("click", () => {
+    const sectionId = Number(selSection.value);
+    const lignes = store.table("Membres").filter((m) => m.fields.Section === sectionId)
+      .map((m) => COLONNES_IMPORT_MEMBRES.map((c) => m.fields[c.id]));
+    telecharge("composition-section.csv",
+      "\ufeff" + [csvLigne(COLONNES_IMPORT_MEMBRES.map((c) => c.label)), ...lignes.map(csvLigne)].join("\r\n"),
+      "text/csv");
+    annonce("Composition téléchargée (" + lignes.length + " membres).");
+  });
+
+  // -- Reprise JSON (sauvegarde complète) --
+  const inpJson = h("input", { type: "file", id: "import-json", accept: ".json,application/json" });
+  const etatJson = h("p", { class: "muted petit", role: "status", id: "etat-import-json" }, "Aucun fichier choisi.");
+  let reprise = null;
+  inpJson.addEventListener("change", () => {
+    const f = inpJson.files && inpJson.files[0];
+    if (!f) return;
+    f.text().then((texte) => {
+      try {
+        const donnees = JSON.parse(texte);
+        if (!donnees || typeof donnees !== "object" || Array.isArray(donnees)) throw new Error("pas un objet");
+        const tables = Object.keys(donnees).filter((t) => TABLES.some((x) => x.id === t) && Array.isArray(donnees[t]));
+        if (!tables.length) throw new Error("aucune table du schéma trouvée");
+        reprise = donnees;
+        const n = tables.reduce((s, t) => s + donnees[t].length, 0);
+        etatJson.textContent = "Sauvegarde lue : " + n + " ligne(s) sur " + tables.length + " table(s). « Appliquer » met à jour les lignes existantes et crée les autres, références réécrites.";
+      } catch (e) {
+        reprise = null;
+        etatJson.textContent = "Fichier illisible : " + String(e.message || e);
+      }
+    });
+  });
+  const btnJson = h("button", { class: "btn btn-petit", id: "btn-import-json" }, icone("plus"), "Appliquer la reprise");
+  btnJson.addEventListener("click", async () => {
+    if (!reprise) { alerte(document.body, "Choisir d'abord un fichier JSON."); return; }
+    btnJson.disabled = true;
+    try {
+      const r = await appliqueReprise(ctx, reprise);
+      await ctx.recharge();
+      annonce("Reprise appliquée : " + r.crees + " ligne(s) créée(s), " + r.maj + " mise(s) à jour.");
+      reprise = null;
+      inpJson.value = "";
+    } catch (e) {
+      alerte(document.body, String(e.message || e));
+      btnJson.disabled = false;
+    }
+  });
+
+  return panneau("Import",
+    "Reprendre des données en masse, sans saisir fiche par fiche.",
+    h("h3", { class: "reglage-titre" }, "Composition d'une section (CSV)"),
+    h("p", { class: "muted petit" },
+      "Colonnes attendues : " + COLONNES_IMPORT_MEMBRES.map((c) => c.label).join(", ") +
+      ". La première ligne porte les libellés ; séparateur « ; » ou « , ». Les membres déjà présents sont reconnus par courriel, à défaut par prénom et nom, et mis à jour ; les autres sont créés."),
+    h("div", { style: "display:grid;gap:0.6rem;max-width:42rem" },
+      selSection, inpCsv, etatCsv,
+      h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap" }, btnCsv, btnModele, btnComposition)),
+    h("h3", { class: "reglage-titre" }, "Reprise de données (JSON)"),
+    h("p", { class: "muted petit" },
+      "Le format attendu est celui de la sauvegarde complète (page Données). Les lignes existantes sont mises à jour, les autres créées, et les références réécrites vers les nouveaux identifiants. La zone publique et les habilitations de suivi ne se restaurent pas : elles se régénèrent par le widget."),
+    h("div", { style: "display:grid;gap:0.6rem;max-width:42rem" },
+      inpJson, etatJson, btnJson));
+}
+
+// ---- Mode autonome : l'édition locale, hors de tout serveur Grist ----
+
+// Horodatage lisible d'une entrée de journal : date et heure locales.
+function fmtJournal(dateIso) {
+  const d = new Date(dateIso);
+  return d.toLocaleDateString("fr-FR") + " " + d.toLocaleTimeString("fr-FR");
+}
+
+function pageAutonome(ctx) {
+  // En production, l'outil vit dans son document Grist.
+  if (!DEMO) {
+    return panneau("Mode autonome",
+      "En production, Cérès vit dans son document Grist : l'édition locale n'existe que dans la démo (?demo=1).");
+  }
+  // Démo éphémère : un bouton pour basculer en édition persistante.
+  if (!actif()) {
+    return panneau("Mode autonome",
+      "L'édition locale, hors de tout serveur Grist : les saisies restent dans ce navigateur (stockage local), avec le journal des opérations, le diagnostic de connexion et la remise à zéro. La démo, elle, reste éphémère : tout disparaît à la fermeture de l'onglet.",
+      h("button", {
+        class: "btn", id: "btn-active-autonome",
+        onclick: () => {
+          const u = new URL(location.href);
+          u.searchParams.set("demo", "1");
+          u.searchParams.set("autonome", "1");
+          u.hash = "#/parametres/autonome";
+          location.href = u.href;
+        },
+      }, icone("parametres"), "Activer le mode autonome"));
+  }
+
+  // Mode autonome actif : l'état, le journal, le serveur déclaré,
+  // la restauration des exemples et la remise à zéro.
+  const operations = journal();
+
+  const btnVideJournal = h("button", {
+    class: "btn btn-secondaire btn-petit", id: "btn-vide-journal",
+    disabled: !operations.length || null,
+    onclick: async () => { videJournal(); await ctx.rend(); annonce("Journal des opérations vidé."); },
+  }, icone("corbeille"), "Vider le journal");
+
+  const champServeur = h("input", {
+    type: "url", id: "champ-serveur-grist", value: serveur(),
+    placeholder: "https://… (adresse du document Grist)",
+    style: STYLE_CHAMP_IA,
+  });
+  const btnServeur = h("button", {
+    class: "btn btn-secondaire btn-petit", id: "btn-enregistre-serveur",
+    onclick: () => {
+      setServeur(champServeur.value);
+      annonce("Serveur Grist déclaré : " + (champServeur.value.trim() || "aucun"));
+    },
+  }, icone("check"), "Déclarer");
+
+  const zoneDiagnostic = h("span", { class: "muted petit", id: "zone-diagnostic" }, "Aucun test lancé.");
+  const btnDiagnostic = h("button", {
+    class: "btn btn-secondaire btn-petit", id: "btn-diagnostic",
+    onclick: async () => {
+      const url = champServeur.value.trim();
+      if (!url) { zoneDiagnostic.textContent = "Aucune adresse déclarée."; return; }
+      zoneDiagnostic.textContent = "Test en cours…";
+      const controleur = new AbortController();
+      const minuteur = setTimeout(() => controleur.abort(), 5000);
+      const resultat = await diagnostique(url, controleur.signal);
+      clearTimeout(minuteur);
+      zoneDiagnostic.textContent = resultat.ok
+        ? "Réponse reçue (statut " + resultat.statut + ") en " + resultat.ms + " ms."
+        : "Injoignable : " + (resultat.erreur || "statut " + resultat.statut) + " (" + resultat.ms + " ms).";
+    },
+  }, icone("rafraichir"), "Tester la connexion");
+
+  const btnExemples = h("button", {
+    class: "btn btn-secondaire btn-petit", id: "btn-restaure-exemples",
+    onclick: () => modal("Restaurer les exemples",
+      h("p", {}, "Les données d'exemple reviennent : tout ce qui a été saisi en mode autonome sera remplacé. Cette action est irréversible."),
+      [{ libelle: "Restaurer les exemples", fait: async () => {
+        const { demo } = await import("../demo/fixture.js");
+        ctx.api.donnees = demo();
+        sauveEtat(ctx.api.donnees);
+        await ctx.recharge();
+        annonce("Exemples restaurés.");
+      } }]),
+  }, icone("restaurer"), "Restaurer les exemples");
+
+  const btnZero = h("button", {
+    class: "btn btn-danger btn-petit", id: "btn-remise-a-zero",
+    onclick: () => modal("Remettre à zéro",
+      h("p", {}, "Toutes les tables seront vidées : affaires, actes, séances, décisions, pièces, documents, réglages. Le journal des opérations, lui, reste. L'outil reviendra ensuite à son écran d'initialisation : de là, la structure se recrée à vide, ou les données d'exemple se rechargement. Cette action est irréversible."),
+      [{ libelle: "Tout remettre à zéro", fait: async () => {
+        const vide = {};
+        for (const t of Object.keys(ctx.api.donnees)) vide[t] = [];
+        ctx.api.donnees = vide;
+        sauveEtat(vide);
+        await ctx.recharge();
+        annonce("Document remis à zéro.");
+      } }]),
+  }, icone("corbeille"), "Remettre à zéro");
+
+  return panneau("Mode autonome",
+    "Édition locale, hors de tout serveur : chaque saisie s'écrit dans le stockage de ce navigateur et s'y retrouve au prochain passage. Rien ne quitte la machine.",
+    h("h3", { class: "aide-intertitre" }, "Journal des opérations (" + operations.length + ")"),
+    operations.length
+      ? h("div", { style: "display:flex;gap:0.4rem;flex-wrap:wrap;margin:0.4rem 0" }, btnVideJournal)
+      : null,
+    operations.length
+      ? h("ul", { class: "liste-reglage", id: "liste-journal" },
+          ...operations.slice(0, 30).map((e) => h("li", { class: "liste-reglage-ligne" },
+            h("span", { class: "liste-reglage-principal" }, fmtJournal(e.date) + " — " + e.action + ", " + e.table),
+            h("span", { class: "muted petit" }, e.detail || ""))))
+      : h("p", { class: "muted petit", id: "journal-vide" }, "Aucune opération enregistrée pour l'instant."),
+    h("h3", { class: "aide-intertitre" }, "Serveur Grist déclaré"),
+    h("p", { class: "muted petit" }, "L'adresse du document auquel revenir le jour où l'édition locale ne suffit plus. Le diagnostic vérifie qu'elle répond."),
+    h("div", { style: "display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center" },
+      champServeur, btnServeur, btnDiagnostic),
+    h("p", { style: "margin:0.4rem 0 0" }, zoneDiagnostic),
+    h("h3", { class: "aide-intertitre" }, "Les données"),
+    h("div", { style: "display:flex;gap:0.4rem;flex-wrap:wrap" }, btnExemples, btnZero));
+}

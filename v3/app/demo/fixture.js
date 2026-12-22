@@ -1,0 +1,235 @@
+// Fixture de démonstration v3 : un établissement fictif (Valmont, déjà
+// utilisé par la v1 pour ses captures), deux sections, six affaires dans
+// tous les états de la machine, des séances, participations et décisions.
+// Les colonnes dérivées y sont précalculées au chargement : le mode démo
+// ne touche jamais un document Grist, et l'API démo recalcule les
+// colonnes dérivées à chaque écriture (api.js, _deriveAffaire).
+//
+// Les dates sont relatives au jour d'ouverture : la démonstration est
+// toujours vivante (échéances proches, délais d'appel en cours).
+
+import { isoLocale } from "../ui.js";
+
+const jour = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+};
+const jourHeure = (n, he, mi) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  d.setHours(he, mi, 0, 0);
+  return isoLocale(d);
+};
+const mois = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n * 30);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+};
+
+const LOGO_ETAB = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20120%2060'%3E%3Crect%20width='120'%20height='60'%20rx='8'%20fill='%231a7a4a'/%3E%3Ctext%20x='60'%20y='40'%20font-family='Arial'%20font-size='26'%20font-weight='bold'%20fill='%23fff'%20text-anchor='middle'%3EIAV%3C/text%3E%3C/svg%3E";
+
+export function demo() {
+  return {
+    Etablissement: [{ id: 1, fields: {
+      Denomination: "Institut agronomique de Valmont (démo)", Acronyme: "IAV",
+      Logo: LOGO_ETAB,
+      Tutelle: "Ministère chargé de l'agriculture", Ville: "Valmont",
+      Adresse: "1 place de l'Institut", Code_postal: "35000",
+      Dirigeant: "Mme la directrice générale", Qualite_dirigeant: "Directrice générale",
+      Entete_documents: "Bloc marque Marianne + logo établissement",
+    } }],
+    Secretaires: [{ id: 1, fields: { Prenom: "Sylvie", NOM: "BERTRAND", Fonction: "Secrétaire de section" } }],
+    GristHidden_IA: [{ id: 1, fields: { Url: "https://albert.api.etalab.gouv.fr/v1", Modele: "openweight-small", Cle: "demo", Instructions: "", Actif: true } }],
+    Sections: [
+      { id: 1, fields: { Structure: "Section disciplinaire des usagers", Type: "Usagers", Portee: "Établissement", Acronyme: "SDU", Active: true, Secretaires: ["L", 1], President: 1, Vice_president: 2, Email: "section.disciplinaire@valmont.fr", Adresse_secreteriat: "1 place de l'Institut" } },
+      { id: 2, fields: { Structure: "Section disciplinaire des enseignants-chercheurs", Type: "Enseignants-chercheurs", Portee: "Établissement", Acronyme: "SDEC", Active: true, President: 6 } },
+    ],
+    Membres: [
+      { id: 1, fields: { Section: 1, Civilite: "Mme", Prenom: "Hélène", NOM: "DUPONT", College: "Professeur", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400), Email: "helene.dupont@valmont.fr" } },
+      { id: 2, fields: { Section: 1, Civilite: "M.", Prenom: "Marc", NOM: "LEFEBVRE", College: "Professeur", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400), Email: "marc.lefebvre@valmont.fr" } },
+      { id: 3, fields: { Section: 1, Civilite: "M.", Prenom: "Karim", NOM: "BENALI", College: "Représentant des usagers", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400), Email: "karim.benali@valmont.fr" } },
+      { id: 4, fields: { Section: 1, Civilite: "Mme", Prenom: "Julie", NOM: "MOREL", College: "Représentant des usagers", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400), Email: "julie.morel@valmont.fr" } },
+      { id: 5, fields: { Section: 1, Civilite: "M.", Prenom: "Paul", NOM: "GIRAUD", College: "Personnel exerçant des fonctions d'enseignement", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400) } },
+      { id: 6, fields: { Section: 2, Civilite: "Mme", Prenom: "Anne", NOM: "ROUSSEL", College: "Professeur ou directeur de recherche", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400), Email: "anne.roussel@valmont.fr" } },
+      { id: 7, fields: { Section: 2, Civilite: "M.", Prenom: "Luc", NOM: "FABRE", College: "Maître de conférences ou chargé de recherche", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400) } },
+    ],
+    Personnes: [
+      { id: 1, fields: { Type: "Usager", Civilite: "M.", Prenom: "Jean", NOM: "PLOUFFE", Date_naissance: "2004-06-15", INE: "1234567890A", Email: "jean.plouffe@etu-valmont.fr", Telephone: "06 12 34 56 78", Ville: "Valmont" } },
+      { id: 2, fields: { Type: "Personnel", Civilite: "M.", Prenom: "Alain", NOM: "TERMIER", Corps: "Professeur des universités", Email: "alain.termier@valmont.fr", Ville: "Valmont" } },
+      { id: 3, fields: { Type: "Usager", Civilite: "Mme", Prenom: "Léa", NOM: "MARCHAND", Email: "lea.marchand@etu-valmont.fr" } },
+    ],
+    // Machine a etats des trois voies (conforme au seed de procedure) :
+    // la demo affiche le vrai chemin, etapes comprises (carte 120).
+    Etapes: [
+      { id: 1, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/1", Libelle: "Pré-saisine", Acte_declencheur: "Signalement", Ordre: 1 } },
+      { id: 2, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/2", Libelle: "Poursuite décidée", Acte_declencheur: "Décision de poursuite", Ordre: 2 } },
+      { id: 3, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/3", Libelle: "Saisine", Acte_declencheur: "Saisine", Ordre: 3 } },
+      { id: 4, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/4", Libelle: "Communication", Acte_declencheur: "Communication", Ordre: 4 } },
+      { id: 5, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/5", Libelle: "Instruction", Acte_declencheur: "Désignation du rapporteur", Ordre: 5 } },
+      { id: 6, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/6", Libelle: "Examen", Acte_declencheur: "Séance", Ordre: 6 } },
+      { id: 7, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/7", Libelle: "Délibéré", Acte_declencheur: "Délibéré", Ordre: 7 } },
+      { id: 8, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/8", Libelle: "Décision rendue", Acte_declencheur: "Décision", Ordre: 8 } },
+      { id: 9, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/9", Libelle: "Notifiée", Acte_declencheur: "Notification", Ordre: 9 } },
+      { id: 10, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/10", Libelle: "Appel", Acte_declencheur: "Transmission au greffe", Ordre: 10 } },
+      { id: 11, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/11", Libelle: "Terminée", Acte_declencheur: "Clôture", Ordre: 11 } },
+      { id: 12, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/1", Libelle: "Pré-saisine", Acte_declencheur: "Signalement", Ordre: 1 } },
+      { id: 13, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/2", Libelle: "Proposition", Acte_declencheur: "Proposition simplifiée", Ordre: 2 } },
+      { id: 14, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/3", Libelle: "Entretien", Acte_declencheur: "Entretien simplifié", Ordre: 3 } },
+      { id: 15, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/4", Libelle: "Réponse", Acte_declencheur: "Réponse à la proposition", Ordre: 4 } },
+      { id: 16, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/5", Libelle: "Homologation", Acte_declencheur: "Décision", Ordre: 5 } },
+      { id: 17, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/6", Libelle: "Notifiée", Acte_declencheur: "Notification", Ordre: 6 } },
+      { id: 18, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/7", Libelle: "Appel", Acte_declencheur: "Transmission au greffe", Ordre: 7, Optionnelle: true } },
+      { id: 19, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/8", Libelle: "Terminée", Acte_declencheur: "Clôture", Ordre: 8 } },
+      { id: 20, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/1", Libelle: "Enregistrée", Acte_declencheur: "Décision de poursuite", Ordre: 1 } },
+      { id: 21, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/2", Libelle: "Saisine", Acte_declencheur: "Saisine", Ordre: 2 } },
+      { id: 22, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/3", Libelle: "Communication", Acte_declencheur: "Communication", Ordre: 3 } },
+      { id: 23, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/4", Libelle: "Instruction", Acte_declencheur: "Commission d'instruction", Ordre: 4 } },
+      { id: 24, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/5", Libelle: "Rapport reçu", Acte_declencheur: "Rapport d'instruction", Ordre: 5 } },
+      { id: 25, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/6", Libelle: "Audience", Acte_declencheur: "Séance", Ordre: 6 } },
+      { id: 26, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/7", Libelle: "Délibéré", Acte_declencheur: "Délibéré", Ordre: 7 } },
+      { id: 27, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/8", Libelle: "Décision rendue", Acte_declencheur: "Décision", Ordre: 8 } },
+      { id: 28, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/9", Libelle: "Notifiée", Acte_declencheur: "Notification", Ordre: 9 } },
+      { id: 29, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/10", Libelle: "Appel", Acte_declencheur: "Transmission au greffe", Ordre: 10, Optionnelle: true } },
+      { id: 30, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/11", Libelle: "Terminée", Acte_declencheur: "Clôture", Ordre: 11 } },
+    ],
+    Catalogues: [
+      { id: 1, fields: { Categorie: "Motif", Libelle: "Plagiat", Public: "Usagers" } },
+      { id: 2, fields: { Categorie: "Sanction usagers", Libelle: "Avertissement", Public: "Usagers", Effacable: true } },
+      { id: 3, fields: { Categorie: "Motif", Libelle: "Manquement aux obligations de service", Public: "Enseignants-chercheurs" } },
+      // Sanctions enseignants-chercheurs (miroir du seed-catalogues,
+      // carte 120) : l'atelier de décision les propose côté EC.
+      { id: 20, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Rappel à l'ordre", Public: "Enseignants-chercheurs", Effacable: true } },
+      { id: 21, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Blâme", Public: "Enseignants-chercheurs", Effacable: true } },
+      { id: 22, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Retard à l'avancement d'échelon", Public: "Enseignants-chercheurs" } },
+      { id: 23, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Abaissement d'échelon", Public: "Enseignants-chercheurs" } },
+      { id: 24, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Interdiction d'accéder à une classe, grade ou corps supérieurs", Public: "Enseignants-chercheurs" } },
+      { id: 25, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Interruption de fonctions dans l'établissement", Public: "Enseignants-chercheurs" } },
+      { id: 26, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Interdiction d'exercer des fonctions d'enseignement ou de recherche", Public: "Enseignants-chercheurs" } },
+      { id: 27, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Exclusion de l'établissement", Public: "Enseignants-chercheurs" } },
+      { id: 28, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Interdiction d'exercer dans tout établissement public d'enseignement supérieur", Public: "Enseignants-chercheurs" } },
+      { id: 29, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Mise à la retraite d'office", Public: "Enseignants-chercheurs" } },
+      { id: 30, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Révocation", Public: "Enseignants-chercheurs" } },
+      { id: 31, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Interdiction accessoire d'exercer toute fonction dans un établissement public ou privé", Public: "Enseignants-chercheurs" } },
+      // Considérants de principe : le répertoire cherchable de l'atelier
+      // de décision (la version réelle s'enrichit au fil des affaires).
+      { id: 10, fields: { Categorie: "Considérant", Libelle: "Le principe de la légalité des sanctions disciplinaires impose de fonder la décision sur des dispositions en vigueur à la date des faits reprochés." } },
+      { id: 11, fields: { Categorie: "Considérant", Libelle: "La procédure disciplinaire garantit à la personne mise en cause le droit de présenter sa défense, d'être assistée d'un conseil de son choix et de consulter son dossier." } },
+      { id: 12, fields: { Categorie: "Considérant", Libelle: "Les faits reprochés sont établis par les pièces du dossier et les explications recueillies de la personne mise en cause." } },
+      { id: 13, fields: { Categorie: "Considérant", Libelle: "La sanction doit être proportionnée à la gravité des faits et tenir compte du comportement général de la personne mise en cause." } },
+    ],
+    Trames: [
+      { id: 1, fields: { Nom: "Lettre de saisine", Active: true, Format: 1, Auteur: "Autorité ayant engagé les poursuites", Destinataire: "Président de la section disciplinaire", Public: "Usagers", Voie: "Toutes", Objet: "Saisine de la section disciplinaire", Template_contenu: '<p style="text-align:justify;"><u>Objet :</u> {{Template}}.Objet</p>\n<p>{{Affaire_Section}}.Formule_complete,</p>\n<p style="text-align:justify;">Conform&eacute;ment aux dispositions des articles R.&nbsp;812-24-1 du code rural et de la p&ecirc;che maritime et R.&nbsp;811-25 du code de l&rsquo;&eacute;ducation, j&rsquo;ai l&rsquo;honneur de vous informer que je saisis la section disciplinaire que vous pr&eacute;sidez, afin d&rsquo;instruire l&rsquo;affaire :</p>\n<p style="text-align:justify;"><strong>Nom, pr&eacute;nom de l&rsquo;usager mis en cause : </strong>{{Affaire}}.Poursuivi.Prenom {{Affaire}}.Poursuivi.NOM</p>\n<p style="text-align:justify;"><strong>N&eacute;{e} le :</strong> {{Affaire_Date_de_naissance}}.date(@long)</p>\n<p style="text-align:justify;"><strong>Num&eacute;ro INE : </strong>{{Affaire}}.Poursuivi.INE</p>\n<p style="text-align:justify;"><strong>Motifs :</strong></p>\n<p style="text-align:justify;"><strong>{{Affaire}}.Motif</strong></p>\n<p style="text-align:justify;">Vous trouverez joint au pr&eacute;sent courrier l&rsquo;ensemble des &eacute;l&eacute;ments justifiant cette saisine.</p>' } },
+      { id: 2, fields: { Nom: "Décision définitive", Active: true, Format: 2, Auteur: "Formation de jugement", Destinataire: "Mis en cause", Public: "Les deux", Voie: "Toutes", Objet: "Décision sur les poursuites", Decision_definitive: true, Template_contenu: '<p style="text-align:justify;"><strong>Vu</strong> la saisine de la section disciplinaire en date du {{Affaire_Date_de_saisine}}.date(@long) ;</p>\n<p style="text-align:justify;"><strong>Vu</strong> le rapport du rapporteur et les pi&egrave;ces du dossier ;</p>\n<p style="text-align:justify;">Apr&egrave;s en avoir d&eacute;lib&eacute;r&eacute; en s&eacute;ance du {{Seance_d_examen_Date}}.date(@long), la formation de jugement rend la d&eacute;cision suivante :</p>\n<p style="text-align:justify;"><strong>D&Eacute;CIDE</strong></p>\n<p style="text-align:justify;">{{Decision}}.Nature &mdash; {{Decision}}.Sanction</p>\n{Champ_libre}' } },
+      { id: 4, fields: { Nom: "Lettre de saisine (enseignants-chercheurs)", Active: true, Format: 1, Auteur: "Autorité ayant engagé les poursuites", Destinataire: "Président de la section disciplinaire", Public: "Enseignants-chercheurs", Voie: "Toutes", Objet: "Saisine de la section disciplinaire (voie enseignants-chercheurs)", Template_contenu: '<p style=\"text-align:justify;\"><u>Objet :</u> {{Template}}.Objet</p><p style=\"text-align:justify;\">Saisine de la section disciplinaire compétente à l\'égard des enseignants-chercheurs — affaire n°{{Affaire}}.Numero.</p>' } },
+      { id: 3, fields: { Nom: "Convocation à la séance d'examen", Active: true, Format: 1, Auteur: "Secrétaire", Destinataire: "Mis en cause", Public: "Usagers", Voie: "Toutes", Objet: "Convocation à la séance d'examen", Template_contenu: '<p style="text-align:justify;"><u>Objet :</u> convocation &agrave; la s&eacute;ance d&rsquo;examen &mdash; affaire n&deg;{{Affaire}}.Numero</p>\n<p style="text-align:justify;">Madame, Monsieur,</p>\n<p style="text-align:justify;">En ma qualit&eacute; de secr&eacute;taire de la section disciplinaire, j&rsquo;ai l&rsquo;honneur de vous informer que {poursuivi_e}, vous &ecirc;tes convoqu&eacute;{e} &agrave; la s&eacute;ance d&rsquo;examen de la section disciplinaire, qui se tiendra le {{Seance_d_examen_Date}}.date(@long) &agrave; {{Seance_d_examen}}.Heure, {{Seance_d_examen}}.Lieu.</p>\n<p style="text-align:justify;">Vous pouvez vous faire assister par un conseil de votre choix et disposez du droit de consulter votre dossier au secr&eacute;tariat de la section.</p>\n<p style="text-align:justify;">Je vous prie d&rsquo;agr&eacute;er, Madame, Monsieur, l&rsquo;expression de ma consid&eacute;ration distingu&eacute;e.</p>' } },
+    ],
+    Formats: [
+      { id: 1, fields: { Nom: "Courrier", Categorie: "Courrier", Feuille_de_style: '<div style="display:flex;width:100%;margin:0 0 20px 0;">\n  <div style="width:60%;text-align:left;">\n    <p style="margin:0;font-size:14pt;line-height:1.2;"><strong>SECTION DISCIPLINAIRE<br />COMP&Eacute;TENTE &Agrave; L&rsquo;&Eacute;GARD<br />DES {nature_section}</strong></p>\n    <p style="margin:0;">Secr&eacute;tariat<br />{sec_rue}<br />{sec_ville}<br /><a href="mailto:{mail_sd}">{mail_sd}</a>&nbsp;</p>\n  </div>\n  <div style="width:40%;text-align:right;">\n    <div><em>{ville}, le {date_formatee}</em></div>\n    <div style="margin-bottom:20px;"></div>\n    <div>{formule_destinataire}<br /><strong>{destinataire}</strong></div>\n    <div>{adresse}</div>\n  </div>\n</div>\n\n{{Corps}}\n\n<div style="text-align:right;margin-top:40px;">\n  <p style="margin:0;"><strong>{f_emetteur},</strong></p>\n  <br /><br /><br />\n  <p style="margin:0;"><strong>{nom_emetteur}</strong></p>\n</div>\n<div style="margin-top:24px;font-size:9.5pt;color:#666;">{structure_nom_complet}</div>' } },
+      { id: 2, fields: { Nom: "Décision de la formation de jugement", Categorie: "Décision", Organe: "Formation de jugement", Feuille_de_style: '<div style="display:flex;width:100%;margin:0 0 20px 0;">\n  <div style="width:60%;text-align:left;">\n    <p style="margin:0;font-size:14pt;line-height:1.2;"><strong>SECTION DISCIPLINAIRE<br />COMP&Eacute;TENTE &Agrave; L&rsquo;&Eacute;GARD<br />DES {nature_section}</strong></p>\n    <p style="margin:6px 0 0;"><strong>{section_president},</strong><br />Pr&eacute;sident</p>\n    <p style="margin:6px 0 0;"><strong>{secretaire},</strong><br />Secr&eacute;taire</p>\n  </div>\n  <div style="width:40%;text-align:right;">\n    <div><strong>D&eacute;cision du {date_formatee}</strong></div>\n    <div style="margin-bottom:10px;">Affaire n&deg;{numero}</div>\n  </div>\n</div>\n\n{{Corps}}\n\n<div style="display:flex;justify-content:space-between;margin-top:50px;">\n  <div style="width:48%;text-align:center;"><strong>{f_emetteur},</strong><br /><br /><br /><strong>{nom_emetteur}</strong></div>\n  <div style="width:48%;text-align:center;"><strong>Le secr&eacute;taire,</strong><br /><br /><br /><strong>{secretaire}</strong></div>\n</div>' } },
+    ],
+    Destinataires: [
+      { id: 1, fields: { Qualite: "Madame la Ministre", Nom_complet: "Ministre chargé de l'agriculture", Adresse: "78 rue de Varenne, 75007 Paris" } },
+    ],
+    Affaires: [
+      { id: 1, fields: { Numero: "IAV-2026-001", Section: 1, Procedure: "Ordinaire", Poursuivi: 1, Auteur_poursuites: "Dirigeant", Categorie_faits: 1, Resume_faits: "Plagiat de mémoire de fin d'études.", Date_enregistrement: jour(-30), Annee: new Date().getFullYear(), Voie_procedure: "Usagers — Ordinaire", Etat: "Saisine", Prochaine_action: "Enregistrer : Communication (Communication)", Prochaine_echeance: jour(5), Archivee: false } },
+      { id: 2, fields: { Numero: "IAV-2026-002", Section: 1, Procedure: "Ordinaire", Poursuivi: 1, Auteur_poursuites: "Dirigeant", Categorie_faits: 1, Resume_faits: "Fraude à l'examen de biologie.", Date_enregistrement: jour(-60), Annee: new Date().getFullYear(), Voie_procedure: "Usagers — Ordinaire", Etat: "Notifiée", Prochaine_action: "Enregistrer : Clôture (Terminée)", Prochaine_echeance: mois(2), Archivee: false } },
+      { id: 3, fields: { Numero: "IAV-2026-003", Section: 1, Procedure: "Ordinaire", Poursuivi: 3, Auteur_poursuites: "Dirigeant", Categorie_faits: 1, Resume_faits: "Plagiat de rapport de stage.", Date_enregistrement: jour(-20), Annee: new Date().getFullYear(), Voie_procedure: "Usagers — Ordinaire", Etat: "Examen", Prochaine_action: "Enregistrer : Délibéré (Délibéré)", Prochaine_echeance: null, Archivee: false } },
+      { id: 4, fields: { Numero: "IAV-2026-004", Section: 2, Procedure: "Ordinaire", Poursuivi: 2, Auteur_poursuites: "Dirigeant", Categorie_faits: 3, Resume_faits: "Manquement aux obligations de service.", Date_enregistrement: jour(-15), Annee: new Date().getFullYear(), Voie_procedure: "Enseignants-chercheurs — Ordinaire", Etat: "Audience", Prochaine_action: "Enregistrer : Délibéré (Délibéré)", Prochaine_echeance: null, Archivee: false } },
+      { id: 5, fields: { Numero: "IAV-2025-017", Section: 1, Procedure: "Ordinaire", Poursuivi: 3, Auteur_poursuites: "Dirigeant", Categorie_faits: 1, Resume_faits: "Fraude à l'examen (affaire close).", Date_enregistrement: jour(-400), Annee: new Date().getFullYear() - 1, Voie_procedure: "Usagers — Ordinaire", Etat: "Notifiée", Prochaine_action: "Enregistrer : Clôture (Terminée)", Prochaine_echeance: null, Archivee: true } },
+      { id: 6, fields: { Numero: "IAV-2026-006", Section: 1, Procedure: "Simplifiée (R. 811-40)", Poursuivi: 1, Auteur_poursuites: "Dirigeant", Categorie_faits: 1, Resume_faits: "Fraude reconnue, procédure simplifiée.", Date_enregistrement: jour(-8), Annee: new Date().getFullYear(), Voie_procedure: "Usagers — Simplifiée (R. 811-40)", Etat: "Réponse", Prochaine_action: "Enregistrer : Décision (Homologation)", Prochaine_echeance: jour(14), Archivee: false } },
+    ],
+    Actes: [
+      { id: 1, fields: { Affaire: 1, Type: "Saisine", Date: jour(-30), Objet: "Saisine du président de section", Documents_attendus: "Lettre de saisine" } },
+      { id: 2, fields: { Affaire: 1, Type: "Convocation", Date: jour(-10), Objet: "Convocation de la commission", Echeance: jour(5), Documents_attendus: "Convocation des membres de la commission ; Convocation de la personne poursuivie (Convocation du mis en cause (séance d'examen))" } },
+      { id: 3, fields: { Affaire: 2, Type: "Saisine", Date: jour(-60), Objet: "Saisine du président de section", Documents_attendus: "Lettre de saisine" } },
+      { id: 4, fields: { Affaire: 2, Type: "Séance", Date: jour(-5), Objet: "Examen au fond", Seance: 1, Quorum_commission: true, Commission_effectif: 5, Commission_presents: 4, Effectif_attendu: 10, Composition_conforme: false } },
+      { id: 5, fields: { Affaire: 2, Type: "Décision", Date: jour(-5), Objet: "Avertissement", Documents_attendus: "Décision définitive ; Convention de mesure de responsabilisation (Si mesure de responsabilisation) ; Engagement écrit de réaliser la mesure (Si mesure de responsabilisation)" } },
+      { id: 6, fields: { Affaire: 2, Type: "Notification", Date: jour(-3), Objet: "Notification LRAR", Echeance: mois(2), Documents_attendus: "Notification de la décision (Mis en cause) ; Notification de la décision (institutionnels)" } },
+      { id: 7, fields: { Affaire: 3, Type: "Saisine", Date: jour(-20), Objet: "Saisine du président de section", Documents_attendus: "Lettre de saisine" } },
+      { id: 8, fields: { Affaire: 3, Type: "Séance", Date: jour(-5), Objet: "Examen au fond", Seance: 1, Quorum_commission: false, Commission_effectif: 2, Commission_presents: 2, Effectif_attendu: 10, Composition_conforme: false } },
+      { id: 9, fields: { Affaire: 4, Type: "Saisine", Date: jour(-15), Objet: "Saisine et bordereau des pièces", Documents_attendus: "Lettre de saisine (enseignants-chercheurs, établissement agricole)" } },
+      { id: 10, fields: { Affaire: 4, Type: "Rapport d'instruction", Date: jour(-6), Objet: "Rapport de la commission d'instruction", Documents_attendus: "Rapport d'instruction — commission d'instruction" } },
+      { id: 11, fields: { Affaire: 4, Type: "Séance", Date: jour(-2), Objet: "Audience", Seance: 2, Quorum_commission: false, Commission_effectif: 2, Commission_presents: 2, Effectif_attendu: 6, Composition_conforme: false } },
+      { id: 12, fields: { Affaire: 5, Type: "Saisine", Date: jour(-400), Objet: "Saisine", Documents_attendus: "Lettre de saisine" } },
+      { id: 13, fields: { Affaire: 5, Type: "Décision", Date: jour(-370), Objet: "Avertissement" } },
+      { id: 14, fields: { Affaire: 5, Type: "Notification", Date: jour(-365), Objet: "Notification" } },
+      { id: 15, fields: { Affaire: 5, Type: "Clôture", Date: jour(-300), Objet: "Fin de suivi" } },
+      { id: 16, fields: { Affaire: 6, Type: "Signalement", Date: jour(-8), Objet: "PV de fraude" } },
+      { id: 17, fields: { Affaire: 6, Type: "Proposition simplifiée", Date: jour(-8), Objet: "Convocation et proposition (R. 811-40)" } },
+      { id: 18, fields: { Affaire: 6, Type: "Entretien simplifié", Date: jour(-4), Objet: "Entretien avec représentant des usagers" } },
+      { id: 19, fields: { Affaire: 6, Type: "Réponse à la proposition", Date: jour(-1), Objet: "Sanction acceptée", Echeance: jour(14) } },
+    ],
+    Seances: [
+      { id: 1, fields: { Section: 1, Type: "Examen (usagers)", Date: jour(-5), Heure: "09:00", Lieu: "Salle du conseil", Appelles: 5, Presents: 4, Quorum: true, Affaires: ["L", 2, 3] } },
+      { id: 2, fields: { Section: 2, Type: "Audience (enseignants-chercheurs)", Date: jour(-2), Heure: "10:00", Lieu: "Salle du conseil", Appelles: 2, Presents: 2, Quorum: false, Affaires: ["L", 4] } },
+      { id: 3, fields: { Section: 1, Type: "Installation (section)", Date: jour(-10), Heure: "14:00", Lieu: "Salle du conseil", Appelles: 5, Presents: 5, Quorum: true, Affaires: [] } },
+    ],
+    Participations: [
+      { id: 1, fields: { Seance: 1, Membre: 1, Affaire: 2, Role: "Président", Present: true, Audience_entiere: true } },
+      { id: 2, fields: { Seance: 1, Membre: 2, Affaire: 2, Role: "Rapporteur", Present: true, Audience_entiere: true } },
+      { id: 3, fields: { Seance: 1, Membre: 3, Affaire: 2, Role: "Membre", Present: true, Audience_entiere: true } },
+      { id: 4, fields: { Seance: 1, Membre: 4, Affaire: 2, Role: "Membre", Present: true, Audience_entiere: true } },
+      { id: 5, fields: { Seance: 1, Membre: 5, Affaire: 2, Role: "Membre", Present: false } },
+      { id: 6, fields: { Seance: 1, Membre: 1, Affaire: 3, Role: "Président", Present: true, Audience_entiere: true } },
+      { id: 7, fields: { Seance: 1, Membre: 4, Affaire: 3, Role: "Rapporteur", Present: true, Audience_entiere: true } },
+      { id: 8, fields: { Seance: 2, Membre: 6, Affaire: 4, Role: "Président", Present: true, Audience_entiere: true } },
+      { id: 9, fields: { Seance: 2, Membre: 7, Affaire: 4, Role: "Rapporteur", Present: true, Audience_entiere: true } },
+    ],
+    Affaire_Personnes: [
+      { id: 1, fields: { Affaire: 2, Personne: 1, Qualite: "Mis en cause" } },
+      { id: 2, fields: { Affaire: 3, Personne: 3, Qualite: "Mis en cause" } },
+    ],
+    Attributions: [],
+    // Commissions et formations pré-enregistrées (démo) : deux côté
+    // usagers, deux côté enseignants-chercheurs selon le collège du
+    // poursuivi, proposées dès l'enregistrement d'une affaire.
+    Commissions: [
+      { id: 1, fields: { Section: 1, Nom: "Commission A", Public: "Usagers", Actif: true } },
+      { id: 2, fields: { Section: 1, Nom: "Commission B", Public: "Usagers", Actif: true } },
+      { id: 3, fields: { Section: 2, Nom: "Formation PR", Public: "Enseignants-chercheurs", College_cible: "professeurs", Actif: true } },
+      { id: 4, fields: { Section: 2, Nom: "Formation MC", Public: "Enseignants-chercheurs", College_cible: "maitres", Actif: true } },
+    ],
+    Commission_Membres: [
+      { id: 1, fields: { Commission: 1, Membre: 1, Role: "Président" } },
+      { id: 2, fields: { Commission: 1, Membre: 2, Role: "Rapporteur" } },
+      { id: 3, fields: { Commission: 1, Membre: 3, Role: "Membre" } },
+      { id: 4, fields: { Commission: 1, Membre: 4, Role: "Membre" } },
+      { id: 5, fields: { Commission: 2, Membre: 2, Role: "Président" } },
+      { id: 6, fields: { Commission: 2, Membre: 3, Role: "Rapporteur" } },
+      { id: 7, fields: { Commission: 2, Membre: 5, Role: "Membre" } },
+      { id: 8, fields: { Commission: 3, Membre: 6, Role: "Président" } },
+      { id: 9, fields: { Commission: 4, Membre: 7, Role: "Rapporteur" } },
+    ],
+    Compositions: [],
+    Recours: [],
+    Suivi_Acces: [],
+    Suivi_Journal: [],
+    Pub_Habilitations: [],
+    Pub_Evenements: [],
+    Pub_Documents: [],
+    Pub_Parametres: [
+      { id: 1, fields: { Cle: "contact", Valeur: "Secrétariat de la section disciplinaire" } },
+      { id: 2, fields: { Cle: "courriel", Valeur: "section.disciplinaire@iav-valmont.fr" } },
+      { id: 3, fields: { Cle: "mention_synthese", Valeur: "Cette synthèse ne remplace pas les courriers officiels : seules les notifications écrites font foi." } },
+      { id: 4, fields: { Cle: "aide", Valeur: "Cet espace présente l'avancement de la procédure disciplinaire vous concernant. Il est en lecture seule : pour toute question, contactez le secrétariat." } },
+    ],
+    Decisions: [
+      { id: 1, fields: { Affaire: 2, Nature: "Sanction", Sanction: 2, Sursis: false, Date_seance: jour(-5), Date_prononcement: jour(-5), Date_notification: jour(-3), Fin_delai_appel: mois(2), Effacement_prevu: mois(36), Signe_president: 1, Signe_secretaire: 1 } },
+      { id: 2, fields: { Affaire: 5, Nature: "Sanction", Sanction: 2, Sursis: false, Date_prononcement: jour(-370), Date_notification: jour(-365), Fin_delai_appel: jour(-305), Effacement_prevu: mois(-305 + 1095), Signe_president: 1, Signe_secretaire: 1 } },
+    ],
+    Documents: [
+      { id: 1, fields: { Affaire: 2, Trame: 2, Acte: 5, Statut: "Signé", Date: jour(-5), Destinataire_pers: 1 } },
+      { id: 2, fields: { Affaire: 1, Trame: 1, Statut: "Brouillon", Date: jour(-30), Fichier: ["L", 9002] } },
+    ],
+    Pieces: [
+      { id: 1, fields: { Affaire: 1, Numero_bordereau: 1, Designation: "PV de fraude", Nature: "PV", Dossier: "Dirigeant/PV", Fichier: ["L", 9001], Audience: ["L", "Mis en cause", "Administration", "Membre de la section"] } },
+      { id: 2, fields: { Affaire: 1, Numero_bordereau: 2, Designation: "Copie du mémoire", Nature: "Pièce du dirigeant", Dossier: "Dirigeant/Mémoire", Audience: ["L", "Mis en cause", "Administration", "Membre de la section", "Victime"] } },
+      { id: 3, fields: { Affaire: 1, Numero_bordereau: 3, Designation: "Rapport retiré du dossier", Nature: "Rapport", Dossier: "Usager/Rapports", En_corbeille: true, Date_corbeille: jour(-3), Fichier: ["L", 9003] } },
+    ],
+    Messages: [
+      { id: 1, fields: { Affaire: 1, Texte: "Le dossier est complet, la convocation de la commission part demain.", Auteur: "Mme Sylvie BERTRAND", Date: jourHeure(-2, 10, 15) } },
+      { id: 2, fields: { Affaire: 1, Texte: "Bien reçu. Je confirme ma disponibilité pour la séance d'examen.", Auteur: "Mme Hélène DUPONT", Date: jourHeure(-1, 18, 42) } },
+    ],
+  };
+}

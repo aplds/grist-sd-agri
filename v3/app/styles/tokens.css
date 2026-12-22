@@ -1,0 +1,99 @@
+/* Tokens v3 — repris du système de design de Scribae (src/css/app-base.css) :
+   sobre, inspiré du DSFR, sans élément d'identité d'État. Le widget v3 adopte
+   les jetons, l'échelle typographique (13-18 px, base 16) et le mode sombre
+   de Scribae-Actes, référentiel visuel retenu (16/12/2026). */
+
+:root {
+  --brand: #000091;
+  --brand-dark: #1212ff;
+  --brand-soft: #e3e3fd;
+  --ink: #161616;
+  --ink-2: #3a3a3a;
+  --ink-muted: #666666;
+  --border: #dddddd;
+  --border-strong: #929292;
+  --bg: #ffffff;
+  --bg-alt: #f6f6f6;
+  --bg-contrast: #eeeeee;
+  --radius: 4px;
+  --radius-carte: 14px;
+  --radius-bouton: 8px;
+  --focus: #0a76f6;
+  --success: #18753c;
+  --success-bg: #b8fec9;
+  --warning: #b34000;
+  --warning-bg: #ffe9e6;
+  --error: #ce0500;
+  --error-bg: #ffdedd;
+  --info: #0063cb;
+  --info-bg: #e8edff;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* L'échelle typographique de Scribae : jamais sous 13 px. */
+  --t-xs: .8125rem;
+  --t-sm: .875rem;
+  --t-md: .9375rem;
+  --t-lg: 1rem;
+  --t-xl: 1.125rem;
+
+  color-scheme: light;
+}
+
+/* Mode sombre : jetons de Scribae (la chrome s'assombrit, pas les papiers). */
+[data-theme="sombre"] {
+  --ink: #e9ebf1;
+  --ink-2: #c3c8d4;
+  --ink-muted: #9aa0af;
+  --border: #343a46;
+  --border-strong: #5d6472;
+  --bg: #1b1e26;
+  --bg-alt: #14161d;
+  --bg-contrast: #272b35;
+  --success: #7fd8a3;
+  --success-bg: #1e3b2b;
+  --warning: #f5b183;
+  --warning-bg: #3b2716;
+  --error: #ff8f88;
+  --error-bg: #3d1f1c;
+  --info: #9dbcff;
+  --info-bg: #1f2b49;
+  --focus: #7fb0ff;
+  --ombre-carte: 0 2px 10px rgba(0, 0, 0, 0.3);
+  --ombre-carte-forte: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --brand: #8f92ff;
+  --brand-soft: #262a44;
+  color-scheme: dark;
+}
+
+/* Alias : les styles inline des vues parlent encore l'ancien dialecte v3.
+   Ils suivent les jetons Scribae, y compris en mode sombre. */
+:root {
+  --police: var(--font-ui);
+  --taille: 16px;
+  --fond: var(--bg);
+  --fond-alt: var(--bg-alt);
+  --fond-carte: var(--bg);
+  --bord: var(--border);
+  --bord-fort: var(--border-strong);
+  --texte: var(--ink);
+  --texte-2: var(--ink-muted);
+  --texte-inv: #ffffff;
+  --bleu: var(--brand);
+  --bleu-hover: var(--brand-dark);
+  --bleu-fond: var(--brand-soft);
+  --rouge: var(--error);
+  --rouge-fond: var(--error-bg);
+  --vert: var(--success);
+  --vert-fond: var(--success-bg);
+  --orange: var(--warning);
+  --orange-fond: var(--warning-bg);
+  --rayon: var(--radius);
+  --rayon-fort: var(--radius);
+  --espacement: 16px;
+  --ombre: 0 1px 3px rgba(0, 0, 0, 0.12);
+  --ombre-forte: 0 8px 30px rgba(0, 0, 0, 0.25);
+  --ombre-vive: 0 2px 8px rgba(0, 0, 0, 0.18);
+  --ombre-carte: 0 2px 10px rgba(22, 22, 22, 0.05);
+  --ombre-carte-forte: 0 10px 30px rgba(22, 22, 22, 0.08);
+}
