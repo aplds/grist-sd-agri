@@ -17,9 +17,23 @@
 //  - la clé ne s'affiche jamais dans l'interface, les messages d'erreur
 //    ni les journaux.
 
+import { echap } from "./ui.js";
+
 const NL = String.fromCharCode(10);
 
 export const URL_DEFAUT = "https://albert.api.etalab.gouv.fr/v1";
+
+// Instructions systeme par defaut : le document peut fournir les siennes
+// (champ Instructions de la configuration), mais a defaut l'assistant doit
+// repondre court et structure - les reponses s'affichent dans un panneau
+// lateral, un pave de prose y est illisible.
+export const INSTRUCTIONS_DEFAUT =
+  "Tu es l'assistant du secrétariat d'une section disciplinaire. " +
+  "Réponds de façon courte et structurée : 10 lignes et 150 mots maximum, " +
+  "en points ou liste à puces si c'est plus clair, sans préambule ni formule " +
+  "de politesse. Va droit au fait ; si une action précise se dégage, termine " +
+  "par une ligne « Action : … » d'une seule phrase.";
+
 
 // ---- Configuration (table GristHidden_IA, ligne unique) ----
 
@@ -65,7 +79,13 @@ export async function appelIA(cfg, messages, opts = {}) {
     await new Promise((r) => setTimeout(r, 700));
     const derniere = messages[messages.length - 1];
     const question = String((derniere && derniere.content) || "").trim();
-    return "Réponse de démonstration : aucune clé API n'est appelée. " +
+    // Réponse de démonstration en markdown : elle sert aussi à montrer le
+    // rendu (gras, italique, code, puces, titre) sans clé API.
+    return "Réponse de démonstration — aucune clé API n'est appelée :" + NL + NL +
+      "- **gras** et *italique* rendus ;" + NL +
+      "- `code` inline ;" + NL +
+      "- puces et titres ci-dessous." + NL + NL +
+      "## Aperçu du rendu" + NL + NL +
       "Sur un document réel, l'assistant lirait le contexte de l'affaire et répondrait à : « " +
       question.slice(0, 200) + " »";
   }
@@ -174,9 +194,10 @@ export function contexteAffaire(affaire, ctx) {
 // document (configurables) puis garde-fou fixe puis contexte factuel.
 export function messagesIA(cfg, affaire, ctx, question) {
   const systeme = [
-    cfg.instructions || "",
+    cfg.instructions || INSTRUCTIONS_DEFAUT,
     "Tu assistes le secrétariat d'une section disciplinaire d'un établissement public d'enseignement supérieur agricole. " +
-      "Réponds en français, de façon factuelle et prudente. " +
+      "Réponds en français, de façon factuelle et prudente, courte et structurée : " +
+      "quelques lignes, des puces si c'est plus clair, sans préambule. " +
       "Ta réponse est une aide à la réflexion : elle ne remplace pas l'analyse juridique ni la décision de la section.",
     "Contexte du dossier :" + NL + contexteAffaire(affaire, ctx),
   ].filter(Boolean).join(NL + NL);
@@ -184,4 +205,67 @@ export function messagesIA(cfg, affaire, ctx, question) {
     { role: "system", content: systeme },
     { role: "user", content: question },
   ];
+}
+
+// ---- Rendu markdown minimal et sûr ----
+
+// Sous-ensemble volontairement restreint, suffisant pour les réponses d'un
+// modèle dans une bulle : **gras**, *italique*, `code`, puces « - »,
+// titres ## à ####. Le texte est d'abord ENTIEREMENT échappé : aucune
+// balise HTML venant du modèle ne passe jamais ; seuls des éléments que
+// ce code crée lui-même entrent dans le DOM (innerHTML ne reçoit que du
+// texte échappé plus nos propres balises). Les fragments de code sont
+// isolés avant les autres transformations pour que leurs astérisques ne
+// soient pas interprétés. Retourne un élément <div class="ia-md">, prêt
+// à être inséré dans une bulle.
+export function rendMarkdown(texte) {
+  const sortie = document.createElement("div");
+  sortie.className = "ia-md";
+  const enLigne = (t) => {
+    const codes = [];
+    let x = echap(t).replace(/`([^`]+)`/g, (_, c) => {
+      codes.push(c);
+      return "\u0000" + (codes.length - 1) + "\u0000";
+    });
+    x = x.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    return x.replace(/\u0000(\d+)\u0000/g, (_, i) => "<code>" + codes[Number(i)] + "</code>");
+  };
+  let para = [];
+  let liste = null;
+  const ferme = () => {
+    if (para.length) {
+      const p = document.createElement("p");
+      p.innerHTML = enLigne(para.join(" "));
+      sortie.append(p);
+      para = [];
+    }
+    liste = null;
+  };
+  for (const ligne of String(texte || "").split(/\r?\n/)) {
+    const l = ligne.trim();
+    if (!l) { ferme(); continue; }
+    const titre = l.match(/^(#{1,4})\s+(.*)$/);
+    if (titre) {
+      ferme();
+      const niveau = Math.min(6, titre[1].length + 2);
+      const hh = document.createElement("h" + niveau);
+      hh.innerHTML = enLigne(titre[2]);
+      sortie.append(hh);
+      continue;
+    }
+    const puce = l.match(/^[-*•]\s+(.*)$/);
+    if (puce) {
+      if (para.length) { ferme(); }
+      if (!liste) { liste = document.createElement("ul"); sortie.append(liste); }
+      const li = document.createElement("li");
+      li.innerHTML = enLigne(puce[1]);
+      liste.append(li);
+      continue;
+    }
+    if (liste) ferme();
+    para.push(l);
+  }
+  ferme();
+  return sortie;
 }
