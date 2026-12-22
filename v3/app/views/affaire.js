@@ -1340,11 +1340,14 @@ function rangeeSuivi(affaire, ligne, ctx) {
   // les lignes génériques (Administration, Membre) n'ont pas de personne
   // rattachée, leur habilitation se reconnaît donc à un champ Personne faux
   // (0, null ou undefined) et à la qualité.
-  const acces = store.table("Suivi_Acces").find((s) =>
+  // Des doublons peuvent subsister d'avant le correctif (un clic = une
+  // habilitation) : la plus récente (id le plus haut) est celle dont le
+  // jeton vit dans la publication.
+  const acces = store.table("Suivi_Acces").filter((s) =>
     s.fields.Affaire === affaire.id &&
     (ligne.fields.Personne
       ? s.fields.Personne === ligne.fields.Personne
-      : (!s.fields.Personne && s.fields.Qualite === ligne.fields.Qualite)));
+      : (!s.fields.Personne && s.fields.Qualite === ligne.fields.Qualite))).pop();
   const cellules = [
     h("td", {}, nom),
     h("td", {}, ligne.fields.Qualite || "—"),
