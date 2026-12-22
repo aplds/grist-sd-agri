@@ -157,6 +157,12 @@ export const ISSUES_RECOURS = ["En cours", "Rejeté", "Annulé", "Réformé", "D
 // l'espace de suivi en ligne. « Membre de la section » sert le lien
 // générique d'affaire transmis aux membres de la commission de jugement.
 export const AUDIENCES_PUB = ["Mis en cause", "Victime", "Administration", "Membre de la section"];
+
+// Statuts d une piece deposee depuis l espace public : quarantaine a la
+// reception, puis decision du secretariat (communication au dossier ou
+// ecartement). La communication copie la piece dans Pieces avec son
+// audience ; l ecartement laisse la ligne en quarantaine definitive.
+export const STATUTS_DEPOT = ["À examiner", "Communiquée", "Écartée"];
 // Défaut retenu : tout sauf la victime, qui ne voit que ce qui lui est
 // explicitement destiné (pièce par pièce, document par document).
 export const AUDIENCES_DEFAUT = ["Mis en cause", "Administration", "Membre de la section"];
@@ -1048,6 +1054,29 @@ export const TABLES = [
       ref("Membre", "Membre", "Membres", "NOM"),
       col("Role", "Rôle", { type: "Choice", widgetOptions: choice(ROLES_PARTICIPATION) }),
       col("Source", "Source (commission ou ad hoc)", { type: "Text" }),
+    ],
+  },
+
+  // 29. Depots : pieces deposees depuis l espace public par les personnes
+  // concernees (mis en cause, victime, administration). Le depot passe par
+  // un share Grist (formulaire publie sur cette table) : la cle du share
+  // ne donne QUE la creation de lignes ici, jamais la moindre lecture, le
+  // reste du document reste interdit au share par les regles par defaut
+  // de Grist. Le depot est en quarantaine : seul le secretariat l examine
+  // (carte Depots de la fiche) et decide de sa communication au dossier,
+  // copie en Pieces avec audience puis publication vers les personnes
+  // concernees par le mecanisme habituel, ou son ecartement.
+  {
+    id: "Depots",
+    columns: [
+      col("Fichier", "Fichier", { type: "Attachments" }),
+      col("Nom", "Nom du fichier", { type: "Text" }),
+      col("Jeton", "Jeton du déposant", { type: "Text" }),
+      col("Numero", "N° de dossier", { type: "Text" }),
+      col("Qualite", "Déposé par (qualité)", { type: "Text" }),
+      col("Date", "Déposé le", { type: "Date" }),
+      col("Statut", "Statut", { type: "Choice", widgetOptions: choice(STATUTS_DEPOT) }),
+      col("Commentaire", "Note du secrétariat", { type: "Text" }),
     ],
   },
 

@@ -5,7 +5,7 @@
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
-import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, ROLES_PARTICIPATION, AUDIENCES_PUB, AUDIENCES_DEFAUT, estSusceptibleDeRecours } from "../../schema.js";
+import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, ROLES_PARTICIPATION, AUDIENCES_PUB, AUDIENCES_DEFAUT, STATUTS_DEPOT, estSusceptibleDeRecours } from "../../schema.js";
 import { formeParticipation, supprimeParticipation } from "./seance.js";
 import { rendDocument, telecharge, nomComplet } from "../generation.js";
 import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
@@ -120,6 +120,11 @@ export function renderAffaire(cont, ctx) {
   // secrétariat : toute validation ou tout retrait passe par le widget,
   // jamais par une édition directe.
   if (role.ecriture) colonneGauche.append(carteSuivi(affaire, ctx));
+
+  // Dépôts en ligne : les pièces déposées depuis l'espace public arrivent
+  // en quarantaine (table Depots). Réservé au secrétariat, qui décide seul
+  // de la communication au dossier.
+  if (role.ecriture) colonneGauche.append(carteDepots(affaire, ctx));
 
   // Contacts : qui joindre sur cette affaire, et d'un clic. Les liens
   // mailto ouvrent le logiciel de messagerie, le dossier rappelé en
@@ -1631,6 +1636,138 @@ async function resynchroniseSuivisActifs(affaire, ctx) {
       });
     } catch { /* la journalisation ne doit jamais casser le geste */ }
   }
+}
+
+/* ---- Dépôts en ligne : la quarantaine du secrétariat ---- */
+
+// Les pièces déposées depuis l'espace public arrivent dans la table
+// Depots : le share publié ne donne que la création de lignes, jamais
+// la lecture, et cette carte est la seule porte. Le secrétariat examine
+// chaque dépôt puis décide : communiquer la pièce au dossier (copie en
+// Pieces avec audience de publication, puis resynchronisation des
+// suivis actifs) ou l'écarter. Rien ne paraît dans l'espace des
+// personnes concernées tant que la communication n'a pas eu lieu.
+function carteDepots(affaire, ctx) {
+  const { store } = ctx;
+  const numero = String(affaire.fields.Numero || "");
+  const depots = store.table("Depots")
+    .filter((d) => String(d.fields.Numero || "") === numero)
+    .sort((a, b) => b.id - a.id);
+  const carte = h("section", { class: "carte", id: "carte-depots" });
+  carte.append(h("h3", { class: "titre-bloc" }, "Dépôts en ligne"));
+  carte.append(h("p", { class: "muted petit" },
+    "Pièces déposées depuis l'espace public par les personnes concernées (mis en cause, victime, administration). Chaque dépôt reste en quarantaine : rien n'est communiqué au dossier ni publié tant que vous ne l'avez pas décidé."));
+  if (!depots.length) {
+    carte.append(h("p", { class: "vide" }, "Aucun dépôt pour cette affaire."));
+    return carte;
+  }
+  carte.append(h("table", { class: "tableau" },
+    h("thead", {}, h("tr", {},
+      h("th", {}, "Pièce"), h("th", {}, "Déposé par"), h("th", {}, "Reçu le"),
+      h("th", {}, "Statut"), h("th", { class: "sr-only", scope: "col" }, "Actions"))),
+    h("tbody", {}, ...depots.map((d) => rangeeDepot(affaire, d, ctx)))));
+  return carte;
+}
+
+function rangeeDepot(affaire, d, ctx) {
+  const { store } = ctx;
+  const f = d.fields;
+  const ids = store.idsFichier(d);
+  const enAttente = String(f.Statut || "") === STATUTS_DEPOT[0] || !f.Statut;
+  const badge = String(f.Statut || "") === "Communiquée"
+    ? h("span", { class: "badge badge-vert" }, "communiquée")
+    : String(f.Statut || "") === "Écartée"
+      ? h("span", { class: "badge badge-neutre" }, "écartée")
+      : h("span", { class: "badge badge-bleu" }, "à examiner");
+  const cellules = [
+    h("td", {},
+      h("p", { style: "margin:0" }, f.Nom || "Pièce déposée"),
+      ids.length
+        ? h("a", {
+            class: "muted petit",
+            href: ctx.api.urlFichier(ids[0]), target: "_blank", rel: "noopener",
+          }, "ouvrir le fichier" + (store.tailleFichier(ids[0]) ? " (" + store.tailleFichier(ids[0]) + ")" : ""))
+        : null,
+      f.Commentaire ? h("p", { class: "muted petit", style: "margin:2px 0 0" }, f.Commentaire) : null),
+    h("td", {}, f.Qualite || "—"),
+    h("td", {}, fmtDate(f.Date)),
+    h("td", {}, badge),
+  ];
+  const actions = [];
+  if (enAttente) {
+    actions.push(
+      h("button", {
+        class: "btn btn-petit",
+        title: "Copier la pièce au dossier et la publier aux audiences choisies",
+        onclick: () => communiqueDepot(affaire, d, ctx),
+      }, icone("check"), "Communiquer"),
+      h("button", {
+        class: "btn btn-petit btn-secondaire",
+        title: "Écarter le dépôt (journal interne, sans publication)",
+        onclick: () => ecarteDepot(affaire, d, ctx),
+      }, icone("corbeille"), "Écarter"));
+  }
+  cellules.push(h("td", {}, ...actions));
+  return h("tr", {}, ...cellules);
+}
+
+// Communication au dossier : la pièce devient une ligne Pieces (même
+// fichier, dossier « Dépôts en ligne ») avec l'audience de publication
+// choisie ; le dépôt passe à « Communiquée » et les suivis actifs sont
+// resynchronisés pour publier la pièce aux audiences concernées.
+function communiqueDepot(affaire, d, ctx) {
+  const casesAudience = AUDIENCES_PUB.map((a) => {
+    const c = h("input", { type: "checkbox", value: a });
+    c.checked = a === "Membre de la section";
+    return c;
+  });
+  const zoneAudience = h("div", { style: "display:flex;flex-wrap:wrap;gap:0.35rem 1rem" },
+    ...AUDIENCES_PUB.map((a, i) => h("label", { style: "display:flex;gap:0.35rem;align-items:center" },
+      casesAudience[i], h("span", { class: "petit" }, a))));
+  const inpDesignation = h("input", { type: "text", value: d.fields.Nom || "" });
+  modal("Communiquer le dépôt — " + (d.fields.Nom || ""), h("form", {},
+    champLibelle("Désignation au bordereau", inpDesignation),
+    champLibelle("Audience (visible dans l'espace de suivi)", zoneAudience),
+    h("p", { class: "muted petit" },
+      "La pièce rejoint le dossier (dossier « Dépôts en ligne ») et paraît dans l'espace de suivi des audiences cochées, après resynchronisation.")), [{
+    libelle: "Communiquer",
+    fait: async () => {
+      const audiences = casesAudience.filter((c) => c.checked).map((c) => c.value);
+      if (!audiences.length) throw new Error("Choisissez au moins une audience.");
+      await ctx.api.create("Pieces", {
+        Affaire: affaire.id,
+        Designation: inpDesignation.value.trim() || d.fields.Nom || "Pièce déposée en ligne",
+        Dossier: "Dépôts en ligne",
+        Date_piece: d.fields.Date || aujourdhui(),
+        Fichier: d.fields.Fichier || null,
+        Audience: ["L", ...audiences],
+      });
+      await ctx.api.update("Depots", d.id, { Statut: "Communiquée" });
+      await ctx.recharge();
+      await resynchroniseSuivisActifs(affaire, ctx).catch(() => {});
+      annonce("Dépôt communiqué au dossier et publié aux audiences choisies.");
+    },
+  }]);
+}
+
+// Écartement : le dépôt reste tracé (statut « Écartée », note
+// facultative) mais n'est ni copié au dossier ni publié.
+function ecarteDepot(affaire, d, ctx) {
+  const inpNote = h("textarea", { rows: "2", placeholder: "Facultatif : motif de l'écartement (journal interne)." });
+  modal("Écarter le dépôt — " + (d.fields.Nom || ""), h("form", {},
+    champLibelle("Note", inpNote),
+    h("p", { class: "muted petit" },
+      "Le dépôt n'est ni copié au dossier ni publié. Il reste visible ici pour la traçabilité.")), [{
+    libelle: "Écarter",
+    fait: async () => {
+      await ctx.api.update("Depots", d.id, {
+        Statut: "Écartée",
+        Commentaire: inpNote.value.trim() || d.fields.Commentaire || null,
+      });
+      await ctx.recharge();
+      annonce("Dépôt écarté.");
+    },
+  }]);
 }
 
 /* ---- Recours : les recours formés contre les décisions définitives ---- */

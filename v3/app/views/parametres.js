@@ -41,6 +41,7 @@ const SOUS_PAGES = [
   { id: "trames", label: "Trames", groupe: "Bibliothèque" },
   { id: "etablissement", label: "Établissement", groupe: "Outil" },
   { id: "assistant", label: "Assistant IA", groupe: "Outil" },
+  { id: "depots", label: "Dépôts en ligne", groupe: "Outil" },
   { id: "stats", label: "Rapport d'activité", groupe: "Outil" },
   { id: "donnees", label: "Données", groupe: "Outil" },
   { id: "import", label: "Import", groupe: "Outil" },
@@ -69,6 +70,7 @@ const PAGES = {
   trames: pageTrames,
   etablissement: pageEtablissement,
   assistant: pageAssistant,
+  depots: pageDepots,
   stats: pageStats,
   donnees: pageDonnees,
   import: pageImport,
@@ -1251,6 +1253,62 @@ function pageDonnees(ctx) {
         telecharge("affaires.csv", "\ufeff" + [csv(entetes), ...lignes.map(csv)].join("\r\n"), "text/csv");
         annonce("Export CSV téléchargé.");
       } }, icone("telecharger"), "Affaires (CSV)")));
+}
+
+// ---- Outil : dépôts en ligne (share publié sur la table Depots) ----
+
+// La clé du share (formulaire publié sur la table Depots) active le
+// dépôt depuis l'espace public : collée ici, elle est enregistrée dans
+// les réglages du document (Parametres.depot_partage) et lue par la
+// vue publique. Le share ne donne que la création de lignes Depots,
+// jamais la moindre lecture : chaque dépôt reste en quarantaine
+// jusqu'à l'examen du secrétariat (carte « Dépôts en ligne » de la
+// fiche affaire), qui décide seul de la communication au dossier.
+function pageDepots(ctx) {
+  const { store } = ctx;
+  const actuelle = store.parametre("depot_partage", "") || "";
+  const inpCle = h("input", {
+    type: "text", value: actuelle,
+    placeholder: "Clé du share, ou adresse du formulaire publié",
+    style: "width:100%",
+  });
+  const zoneEtat = h("p", { class: "muted petit", role: "status" },
+    actuelle
+      ? "Dépôt en ligne actif : la carte « Déposer une pièce » paraît dans l'espace des personnes concernées (mis en cause, victime, administration)."
+      : "Dépôt en ligne non activé : les personnes concernées ne voient pas la carte de dépôt.");
+  const bouton = h("button", {
+    class: "btn btn-petit",
+    onclick: async () => {
+      const brut = inpCle.value.trim();
+      if (!brut) { zoneEtat.textContent = "Collez la clé du share ou l'adresse du formulaire publié, ou désactivez le dépôt."; return; }
+      const m = /forms\/([A-Za-z0-9_-]+)/.exec(brut) || /\/s\/([A-Za-z0-9_-]+)/.exec(brut);
+      const cle = m ? m[1] : brut;
+      if (!/^[A-Za-z0-9_-]+$/.test(cle)) {
+        zoneEtat.textContent = "Clé incompréhensible : collez l'adresse du formulaire publié ou la clé du share telle quelle.";
+        return;
+      }
+      await ecritParametre(ctx, "depot_partage", cle);
+      await ctx.recharge();
+      zoneEtat.textContent = "Dépôt en ligne actif : la carte « Déposer une pièce » paraît dans l'espace des personnes concernées (mis en cause, victime, administration).";
+      annonce("Dépôt en ligne activé.");
+    },
+  }, icone("check"), actuelle ? "Mettre à jour la clé" : "Activer le dépôt en ligne");
+  const boutonOff = h("button", {
+    class: "btn btn-secondaire btn-petit",
+    onclick: async () => {
+      await ecritParametre(ctx, "depot_partage", "");
+      await ctx.recharge();
+      zoneEtat.textContent = "Dépôt en ligne désactivé : les personnes concernées ne voient plus la carte de dépôt.";
+      annonce("Dépôt en ligne désactivé.");
+    },
+  }, "Désactiver");
+  return panneau("Dépôts en ligne",
+    "Les personnes concernées (mis en cause, victime, administration) peuvent déposer des pièces depuis leur espace de suivi. Le dépôt passe par un formulaire Grist publié sur la table Depots : créez-le dans le document (vue « Depot de pieces », section formulaire, partage publié), puis collez ici l'adresse obtenue. Chaque dépôt arrive en quarantaine : la fiche affaire le montre aux secrétaires, qui décident seuls de sa communication au dossier.",
+    h("div", { style: "display:grid;gap:0.5rem;max-width:36rem" },
+      h("label", { class: "petit", for: null }, "Clé du share ou adresse du formulaire publié"),
+      inpCle,
+      h("div", { style: "display:flex;gap:0.5rem;flex-wrap:wrap" }, bouton, boutonOff),
+      zoneEtat));
 }
 
 function nomMembre(m) {

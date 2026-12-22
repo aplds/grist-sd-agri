@@ -392,12 +392,15 @@ function controleTaille() {
     ok, "total " + (total / 1048576).toFixed(2) + " Mo, plus gros : " + max.p + " (" + (max.o / 1024).toFixed(0) + " Ko)");
 }
 
-// ---------- 8. vue publique (public/) : autonome, lecture seule ----------
+// ---------- 8. vue publique (public/) : autonome, dépôt par share ----------
 // La vue publique du mis en cause vit sous public/ sans dépendance au
 // bundle du back-office : syntaxe vérifiée sans import réel (effets DOM),
-// autonomie vis-à-vis de v3, lecture seule stricte (niveau full exigé par
-// la lecture multi-tables, jeton d'accès limité à readOnly pour les
-// téléchargements, aucune écriture) et aucun emoji dans l'interface.
+// autonomie vis-à-vis de v3, aucune écriture par le plugin API (niveau
+// full exigé par la lecture multi-tables, jeton d'accès limité à
+// readOnly pour les téléchargements). L'unique écriture est le dépôt de
+// pièces : elle passe par un share Grist publié sur la table Depots
+// (création seule, jamais de lecture) et reste en quarantaine jusqu'à
+// l'examen du secrétariat. Aucun emoji dans l'interface.
 function controlePublic() {
   const erreurs = [];
   const BS = String.fromCharCode(92);

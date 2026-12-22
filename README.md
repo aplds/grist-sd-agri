@@ -175,9 +175,11 @@ widget principal : elle peut évoluer sans risque pour lui.
    widget sur **Complet (Full access)**. Ce niveau est nécessaire car la vue
    lit quatre tables de publication alors que « Lecture de table » ne donne,
    en Grist 1.7.22, accès qu'à la seule table liée au widget. Le code reste
-   strictement lecteur : aucune écriture, et le jeton d'accès est exigé en
-   lecture seule (il ne sert qu'aux téléchargements et à l'aperçu des
-   fichiers publiés) ; la vraie frontière est l'ACL du document.
+   strictement lecteur vis-à-vis du plugin API : aucune écriture par lui,
+   et le jeton d'accès est exigé en lecture seule (il ne sert qu'aux
+   téléchargements et à l'aperçu des fichiers publiés) ; la vraie
+   frontière est l'ACL du document. L'unique écriture est le dépôt de
+   pièces (point 6), qui passe par un share Grist, jamais par le plugin.
 3. Activer le partage public du document en lecture (« toute personne ayant
    le lien ») : les personnes concernées n'ont pas de compte Grist.
 4. Depuis la fiche d'une affaire (carte « Suivi en ligne »), le secrétariat
@@ -198,6 +200,22 @@ widget principal : elle peut évoluer sans risque pour lui.
    la page s'ouvre en interface allégée, sans la barre ni les panneaux de
    Grist. La révocation retire l'accès et les lignes publiques, et rend le
    lien inerte.
+6. **Dépôt de pièces par les personnes concernées** (mis en cause, victime,
+   administration) : dans le document, créer la vue formulaire sur la table
+   `Depots` et la publier (partage de document, section formulaire) ; le
+   share obtenu ne donne que la création de lignes `Depots`, jamais la
+   moindre lecture. Coller ensuite la clé ou l'adresse du formulaire dans
+   Paramètres → Dépôts en ligne : la carte « Déposer une pièce » paraît
+   dans l'espace des personnes concernées. Le dépôt envoie le fichier au
+   share puis crée la ligne dans la même session (le contrôle
+   d'attachement de Grist l'exige), avec le jeton du lien personnel en
+   paramètre de lien : la pièce arrive en quarantaine, visible du seul
+   secrétariat (carte « Dépôts en ligne » de la fiche affaire), qui décide
+   de la communiquer au dossier (copie en `Pieces` avec audience de
+   publication, puis resynchronisation des suivis) ou de l'écarter. La
+   page publique doit partager le domaine de l'instance Grist (le cookie
+   de session doit accompagner l'envoi et la création) ; sinon le dépôt
+   est refusé avec un message clair.
 
 La sécurité repose sur des ACL en liste blanche, jamais sur la page
 elle-même : tout est interdit par défaut aux non-propriétaires et

@@ -294,3 +294,27 @@ body {
 .page-unique > div { display: grid; gap: 20px; min-width: 0; }
 .actions-doc { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
 @media (max-width: 880px) { .page-unique { grid-template-columns: 1fr; } }
+
+/* ---- dépôt de pièces (personnes concernées) ---- */
+.carte-depot { margin-top: 20px; }
+.depot-formulaire { display: grid; gap: 6px; margin-top: 8px; max-width: 560px; }
+.depot-champ { font-size: var(--t-sm); font-weight: 600; color: var(--ink); }
+.depot-formulaire input[type="file"] {
+  font: inherit; font-size: var(--t-sm); color: var(--ink);
+  border: 1px dashed var(--border-strong); border-radius: 8px;
+  padding: 8px 10px; background: var(--bg); cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.depot-formulaire input[type="file"]:hover { border-color: var(--brand); }
+.depot-formulaire input[type="file"]:focus,
+.depot-formulaire textarea:focus {
+  outline: none; border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.depot-formulaire textarea {
+  font: inherit; font-size: var(--t-sm); color: var(--ink);
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  padding: 8px 10px; background: var(--bg); resize: vertical;
+}
+.depot-actions { margin-top: 6px; }
+.carte-depot p[role="status"] { margin: 10px 0 0; }
