@@ -92,6 +92,18 @@
   max-width: 53mm;
   width: auto;
 }
+
+/* Apercu de la trame (carte 151) : la feuille devient une page lisible de
+   bout en bout, le pied de page ancre en bas comme a l'impression. */
+.doc-page.trame-apercu { display: flex; flex-direction: column; }
+.doc-page.trame-apercu .print-footer { margin-top: auto; border-top: 1px solid #929292; padding-top: 8px; }
+
+/* Feuille d'apercu de la vue Mise en page (carte 151). */
+.doc-page.mise-en-page-apercu { display: flex; flex-direction: column; }
+.mise-en-page-corps { flex: 1 1 auto; }
+.mise-en-page-pied { font-size: 9.5pt; color: #666; }
+.mise-en-page-pied.pied-bas { margin-top: auto; border-top: 1px solid #929292; padding-top: 8px; }
+
 /* fin du papier */
 
 @media (max-width: 1100px) {
