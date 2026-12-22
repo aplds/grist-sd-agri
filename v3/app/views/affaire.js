@@ -9,7 +9,7 @@ import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFF
 import { formeParticipation, supprimeParticipation } from "./seance.js";
 import { rendDocument, telecharge, nomComplet } from "../generation.js";
 import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
-import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
+import { litConfig, configUtilisable, appelIA, messagesIA, rendMarkdown } from "../ia.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 import { construitZip } from "../zip.js";
 import { controlesRegularite, controlesEnDefaut, LIBELLE_STATUT_CONTROLE, CLASSE_STATUT_CONTROLE, butoirInstruction } from "../controles.js";
@@ -935,8 +935,50 @@ function boutonVersionSignee(d, ctx, role) {
 // Assistant IA contextuel (onglet du panneau latéral) : fil de
 // conversation en session, le contexte est celui de l'affaire ouverte.
 // La configuration (clé comprise) reste dans les réglages.
+//
+// Le fil VIT HORS DU DOM : app.js recharge les données toutes les POLL_MS
+// et rend() recrée alors toute la vue (panneau compris), ce qui vidait
+// la conversation à chaque cycle. L'état de chaque affaire vit donc dans
+// filsIA (en mémoire de session) et se rejoue à chaque affichage ; la
+// réponse en cours d'élaboration y est aussi inscrite dès la question,
+// puis comblée à l'arrivée — le rechargement périodique ne fait plus
+// perdre ni le fil, ni la question en cours.
+const filsIA = new Map(); // id d'affaire -> { messages: [{ q, r, erreur }] }
+
+// Bulles d'un tour : la question reste en texte brut, la réponse passe par
+// rendMarkdown (échappement complet du HTML puis gras, italique, code,
+// puces, titres).
+function bulleTour(m) {
+  const bulles = [h("div", { class: "ia-bulle ia-question" }, m.q)];
+  if (m.erreur) {
+    bulles.push(h("div", { class: "ia-bulle ia-erreur" }, m.erreur));
+  } else if (m.r) {
+    const b = h("div", { class: "ia-bulle" });
+    b.append(rendMarkdown(m.r));
+    bulles.push(b);
+  } else {
+    bulles.push(h("div", { class: "ia-bulle muted" }, "L'assistant prépare sa réponse…"));
+  }
+  return bulles;
+}
+
 function contenuAssistant(affaire, ctx, cfg) {
-  const fil = h("div", { class: "ia-fil", role: "log", "aria-label": "Conversation avec l'assistant" });
+  const etat = filsIA.get(affaire.id) || { messages: [] };
+  filsIA.set(affaire.id, etat);
+  const idFil = "ia-fil-" + affaire.id;
+  const fil = h("div", {
+    class: "ia-fil", role: "log", id: idFil,
+    "aria-label": "Conversation avec l'assistant",
+  });
+  // Rejoue tout l'historique dans le fil affiché (au montage et à chaque
+  // arrivée de réponse : le fil du DOM courant est retrouvé par id, que
+  // rend() l'ait recréé ou non).
+  const rejoue = () => {
+    const courant = document.getElementById(idFil) || fil;
+    courant.replaceChildren(...etat.messages.flatMap((m) => bulleTour(m)));
+    courant.scrollTop = courant.scrollHeight;
+  };
+  rejoue();
   const zone = h("textarea", {
     rows: 2, placeholder: "Poser une question sur cette affaire…",
     "aria-label": "Question à l'assistant IA",
@@ -946,19 +988,17 @@ function contenuAssistant(affaire, ctx, cfg) {
     if (!question) { zone.focus(); return; }
     btn.disabled = true;
     zone.value = "";
-    fil.append(h("div", { class: "ia-bulle ia-question" }, question));
-    const attente = h("div", { class: "ia-bulle muted" }, "L'assistant prépare sa réponse…");
-    fil.append(attente);
-    fil.scrollTop = fil.scrollHeight;
+    etat.messages.push({ q: question });
+    if (etat.messages.length > 50) etat.messages.splice(0, etat.messages.length - 50);
+    rejoue();
+    const tour = etat.messages[etat.messages.length - 1];
     try {
-      const texte = await appelIA(cfg, messagesIA(cfg, affaire, ctx, question));
-      attente.replaceChildren(texte);
-      attente.classList.remove("muted");
+      tour.r = await appelIA(cfg, messagesIA(cfg, affaire, ctx, question));
     } catch (e) {
-      attente.replaceChildren(String(e.message || e));
+      tour.erreur = String(e.message || e);
     } finally {
       btn.disabled = false;
-      fil.scrollTop = fil.scrollHeight;
+      rejoue();
     }
   } }, icone("ia"), "Demander");
   return h("div", { class: "panneau-page", role: "tabpanel", id: "panneau-assistant", "aria-labelledby": "onglet-assistant" },
