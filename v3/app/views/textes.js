@@ -99,7 +99,7 @@ function dessineSommaire(zone) {
       ...PARTIES_TRIEES.map((p) => h("section", {
         class: "carte textes-sommaire" + (SECONDAIRES.has(p.id) ? " textes-secondaire" : ""),
       },
-        h("div", { style: "display:flex;gap:0.6rem;align-items:baseline;flex-wrap:wrap" },
+        h("div", { style: "display:flex;gap:var(--es-2);align-items:baseline;flex-wrap:wrap" },
           h("h2", { style: "margin:0" }, p.titre),
           SECONDAIRES.has(p.id)
             ? h("span", { class: "badge badge-neutre" }, "pour mémoire")

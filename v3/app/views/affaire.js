@@ -235,8 +235,8 @@ function entete(affaire, ctx) {
   const f = affaire.fields;
   const role = roleActif();
   return h("section", { class: "carte carte-entete etat-" + familleEtat(f.Etat) },
-    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center" },
-      h("h1", { style: "margin-right:auto" }, f.Numero || "Affaire"),
+    h("div", { class: "entete-ligne" },
+      h("h1", {}, f.Numero || "Affaire"),
       badgeEtat(f.Etat),
       f.Voie_procedure ? h("span", { class: "badge badge-neutre" }, f.Voie_procedure) : null,
       badgeEcheance(f.Prochaine_echeance),
@@ -2101,7 +2101,7 @@ function blocCompositionPrevue(affaire, ctx) {
   const role = roleActif();
   const lignes = store.table("Compositions").filter((c) => c.fields.Affaire === affaire.id && c.fields.Membre);
   const bloc = h("div", { id: "composition-prevue" });
-  bloc.append(h("div", { style: "display:flex;align-items:baseline;gap:0.6rem;margin:0.4rem 0;flex-wrap:wrap" },
+  bloc.append(h("div", { style: "display:flex;align-items:baseline;gap:var(--es-2);margin:0.4rem 0;flex-wrap:wrap" },
     h("h4", { class: "titre-bloc", style: "margin:0" }, "Composition prévue"),
     lignes.length ? h("span", { class: "badge badge-neutre" },
       lignes.length + " membre" + (lignes.length > 1 ? "s" : "")) : null,
@@ -2158,7 +2158,7 @@ function formeCompositionPrevue(affaire, ctx) {
     ...ROLES_PARTICIPATION.map((r) => h("option", { value: r }, r)));
   selR.value = "Membre";
   modal("Composition prévue — " + (affaire.fields.Numero || "affaire"),
-    h("div", { style: "display:grid;gap:0.6rem" },
+    h("div", { style: "display:grid;gap:var(--es-2)" },
       champLibelle("Membre", selM),
       champLibelle("Rôle", selR),
       h("p", { class: "muted petit", style: "margin:0" },
@@ -2186,7 +2186,7 @@ function blocCommissionAffaire(affaire, seance, ctx) {
   const { store } = ctx;
   const role = roleActif();
   const parts = store.participations(seance.id, affaire.id).filter((p) => p.fields.Membre);
-  const tete = h("div", { style: "display:flex;align-items:baseline;gap:0.6rem;margin:0.9rem 0 0.4rem" },
+  const tete = h("div", { style: "display:flex;align-items:baseline;gap:var(--es-2);margin:0.9rem 0 0.4rem" },
     h("a", { href: "#/seance/" + seance.id },
       "Séance du " + fmtDate(seance.fields.Date) + (seance.fields.Type ? " — " + seance.fields.Type : "")),
     h("span", { class: "badge badge-neutre" },

@@ -438,7 +438,7 @@ export function pageImportTableur(ctx) {
       modes[appariements[a.source.nom]] = selMode.value;
       await ctx.rend();
     });
-    blocs.push(h("div", { class: "liste-reglage-ligne", style: "display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center" },
+    blocs.push(h("div", { class: "liste-reglage-ligne", style: "display:flex;gap:var(--es-2);flex-wrap:wrap;align-items:center" },
       h("strong", {}, a.source.nom),
       h("span", { class: "muted petit" }, Math.max(0, a.source.lignes.length - 1) + " ligne(s)"),
       h("span", { class: "muted petit" }, "vers"),

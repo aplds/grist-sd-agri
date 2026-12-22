@@ -203,7 +203,7 @@ function pageSections(ctx, idSection) {
 
   const optionsSections = sections.map((s) => [s.id, s.fields.Structure || "Section"]);
   const specs = specsMembre(ctx, optionsSections);
-  const btnMembre = h("button", { class: "btn btn-secondaire btn-petit", style: "margin:0.4rem 0 0.8rem", onclick: () => forme(ctx, "Ajouter un membre", specs, { bouton: "Ajouter", valeurs: { Section: section.id } }, async (v) => {
+  const btnMembre = h("button", { class: "btn btn-secondaire btn-petit", onclick: () => forme(ctx, "Ajouter un membre", specs, { bouton: "Ajouter", valeurs: { Section: section.id } }, async (v) => {
     await ctx.api.create("Membres", { ...v, Section: Number(v.Section) });
     annonce("Membre enregistré.");
   }) }, icone("plus"), "Ajouter un membre");
@@ -335,7 +335,7 @@ function pageSections(ctx, idSection) {
       ? h("p", { class: "muted petit" }, "Secrétariat : " + [sf.Email, sf.Adresse_secreteriat].filter(Boolean).join(" — "))
       : null,
     h("h3", { class: "sous-titre" }, "Composition"),
-    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.4rem;margin:0.4rem 0 0.8rem" },
+    h("div", { class: "actions-membres" },
       btnMembre, ...boutonsEcrire),
     tableauComposition,
     blocProcedureComposition(section, membresSection),
@@ -1176,7 +1176,7 @@ function pageStats(ctx) {
 
   return panneau("Rapport d'activité",
     "Les chiffres de la vie disciplinaire, année par année : affaires enregistrées, décisions rendues, délais, répartitions. L'export CSV emporte les tableaux, l'impression fait le reste.",
-    h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center" },
+    h("div", { style: "display:flex;gap:var(--es-2);flex-wrap:wrap;align-items:center" },
       h("label", { class: "muted petit", for: "sel-annee-rapport" }, "Année"),
       selAnnee, btnCsv, btnImprimer),
     h("div", { class: "tdb-indicateurs", id: "chiffres-rapport" },
@@ -1227,7 +1227,7 @@ function pageDonnees(ctx) {
     ...nomsTables().map((t) => h("option", { value: t }, t)));
   const panneauExport = panneau("Données",
     "Emportez les données du document hors de Grist, sans quitter l'outil : sauvegarde complète, table au choix en CSV, ou classeur Excel (une feuille par table).",
-    h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center" },
+    h("div", { style: "display:flex;gap:var(--es-2);flex-wrap:wrap;align-items:center" },
       h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
         const tables = {};
         for (const t of Object.keys(store.donnees)) tables[t] = store.table(t).map((r) => ({ id: r.id, ...r.fields }));
@@ -1245,7 +1245,7 @@ function pageDonnees(ctx) {
         telecharge("donnees-sections-disciplinaires.xlsx", construitClasseur(feuilles), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         annonce("Classeur Excel téléchargé (" + feuilles.length + " feuilles).");
       } }, icone("telecharger"), "Classeur Excel (.xlsx)")),
-    h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap" },
+    h("div", { style: "display:flex;gap:var(--es-2);flex-wrap:wrap" },
       h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
         const entetes = ["Numero", "Etat", "Section", "Personne poursuivie", "Procedure", "Enregistrement"];
         const lignes = store.affaires().map((a) => [
@@ -1290,7 +1290,7 @@ function pageDonnees(ctx) {
     }, icone("rafraichir"), "Mettre le document à jour");
     panneauMaj = panneau("Mise à jour du document",
       "Après une évolution de l'outil, un document plus ancien peut manquer de tables ou de colonnes (l'assistant IA échoue alors à l'enregistrement). La mise à jour crée uniquement ce qui manque : aucune donnée existante n'est modifiée ni supprimée, et la relancer ne recrée rien.",
-      h("div", { style: "display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap" }, btnMaj),
+      h("div", { style: "display:flex;gap:var(--es-2);align-items:center;flex-wrap:wrap" }, btnMaj),
       zoneMaj);
   }
   return h("div", {}, panneauExport, panneauMaj);
@@ -1986,13 +1986,13 @@ function pageImport(ctx) {
     h("p", { class: "muted petit" },
       "Colonnes attendues : " + COLONNES_IMPORT_MEMBRES.map((c) => c.label).join(", ") +
       ". La première ligne porte les libellés ; séparateur « ; » ou « , ». Les membres déjà présents sont reconnus par courriel, à défaut par prénom et nom, et mis à jour ; les autres sont créés."),
-    h("div", { style: "display:grid;gap:0.6rem;max-width:42rem" },
+    h("div", { style: "display:grid;gap:var(--es-2);max-width:42rem" },
       selSection, inpCsv, etatCsv,
-      h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap" }, btnCsv, btnModele, btnComposition)),
+      h("div", { style: "display:flex;gap:var(--es-2);flex-wrap:wrap" }, btnCsv, btnModele, btnComposition)),
     h("h3", { class: "reglage-titre" }, "Reprise de données (JSON)"),
     h("p", { class: "muted petit" },
       "Le format attendu est celui de la sauvegarde complète (page Données). Les lignes existantes sont mises à jour, les autres créées, et les références réécrites vers les nouveaux identifiants. La zone publique et les habilitations de suivi ne se restaurent pas : elles se régénèrent par le widget."),
-    h("div", { style: "display:grid;gap:0.6rem;max-width:42rem" },
+    h("div", { style: "display:grid;gap:var(--es-2);max-width:42rem" },
       inpJson, etatJson, btnJson));
 }
 
@@ -2343,7 +2343,7 @@ function pageRolesGrist(ctx) {
     "Le back-office ne sert plus au secrétariat seul : les comptes Grist y entrent selon leur rôle. Les secrétaires deviennent éditeurs du document, les présidences de section passent en lecture seule (l'envoi de messages de la discussion reste ouvert), le propriétaire du document n'a besoin de rien. Les règles vivent dans les règles d'accès du document : un clic les met au pair des personnes déclarées, sans toucher aux autres règles.",
     h("div", { style: "max-width:42rem" },
       listeReglage(lignes),
-      h("div", { style: "display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;margin-top:0.8rem" },
+      h("div", { style: "display:flex;gap:var(--es-2);align-items:center;flex-wrap:wrap;margin-top:0.8rem" },
         docPresent ? btnApplique : null),
       zoneEtat,
       h("h3", { class: "reglage-titre" }, "Règles d'accès du document"),
