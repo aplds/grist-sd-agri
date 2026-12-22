@@ -253,10 +253,37 @@ function entete(affaire, ctx) {
 // agit dès l'ouverture, sans chercher les boutons en bas de page.
 function actionsEntete(affaire, ctx) {
   if (!roleActif().ecriture) return null;
-  return h("div", { class: "entete-actions" },
+  const boutons = [
     h("button", { class: "btn", id: "btn-nouvel-acte", onclick: () => formeActe(affaire, ctx) }, icone("doc"), "Enregistrer un acte"),
     h("button", { class: "btn btn-secondaire", id: "btn-nouveau-document", onclick: () => ctx.navigue("#/document/" + affaire.id) }, icone("doc"), "Générer un document"),
-    h("button", { class: "btn btn-secondaire", id: "btn-nouvelle-piece", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce"));
+    h("button", { class: "btn btn-secondaire", id: "btn-nouvelle-piece", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce"),
+  ];
+  // Carte 122 : l'affaire simplifiée (R. 811-40) peut retomber dans la
+  // voie ordinaire à la main (refus, rejet ou silence sur l'homologation).
+  if (suitProcedureR811_40(affaire.fields)) boutons.push(
+    h("button", {
+      class: "btn btn-secondaire", id: "btn-bascule-ordinaire",
+      title: "R. 811-40 : refus, rejet ou silence sur l'homologation",
+      onclick: () => confirmeBasculeOrdinaire(affaire, ctx),
+    }, icone("retour"), "Basculer vers la voie ordinaire"));
+  return h("div", { class: "entete-actions" }, ...boutons);
+}
+
+// Bascule manuelle R. 811-40 : l'affaire quitte la procédure simplifiée
+// et reprend son cours dans la voie ordinaire, dans le même dossier.
+function confirmeBasculeOrdinaire(affaire, ctx) {
+  modal("Basculer vers la voie ordinaire", h("div", {},
+    h("p", { style: "margin-top:0" },
+      "L'affaire quitte la procédure simplifiée (R. 811-40) et reprend son cours dans la voie ordinaire, dans le même dossier. Les actes déjà enregistrés sont conservés."),
+    h("p", { class: "muted petit" },
+      "Cas visé : refus, rejet ou silence sur l'homologation de la proposition de sanction.")), [{
+    libelle: "Basculer l'affaire",
+    fait: async () => {
+      await ctx.api.update("Affaires", affaire.id, { Procedure: "Ordinaire", Voie_procedure: "Usagers — Ordinaire" });
+      await ctx.recharge();
+      annonce("Affaire basculée dans la voie ordinaire.");
+    },
+  }]);
 }
 
 // ---- Panneau latéral de la fiche : Assistant IA et Discussion en onglets verticaux ----
@@ -1485,9 +1512,14 @@ function carteRecours(affaire, ctx) {
 // classement, interlocutoire) est définitive d'emblée.
 function badgeStatutDecision(d, store) {
   if (!estSusceptibleDeRecours(d.fields)) return h("span", { class: "badge badge-vert" }, "Définitive");
-  const enCours = store.table("Recours").some((r) =>
-    r.fields.Decision === d.id && !String(r.fields.Issue || "").trim());
+  // Carte 117 : le formulaire écrit « En cours » (et une ligne ancienne
+  // peut laisser l'issue vide) — les deux maintiennent la décision non
+  // définitive. Dès qu'un recours est jugé (issue autre qu'« En cours »),
+  // la décision devient définitive, sans attendre la fin du délai d'appel.
+  const recours = store.table("Recours").filter((r) => r.fields.Decision === d.id);
+  const enCours = recours.some((r) => String(r.fields.Issue || "En cours").trim() === "En cours");
   if (enCours) return h("span", { class: "badge badge-orange" }, "Non définitive");
+  if (recours.length) return h("span", { class: "badge badge-vert" }, "Définitive");
   const fin = String(d.fields.Fin_delai_appel || "").slice(0, 10);
   return fin && fin <= aujourdhui()
     ? h("span", { class: "badge badge-vert" }, "Définitive")

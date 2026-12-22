@@ -362,6 +362,55 @@ export class ApiDemo {
     return unite === "jours" ? decaleJours(champs.Date, v) : plusMois(champs.Date, v);
   }
 
+  // Démo : portage JS des formules Grist d'Affaires (schema.js) —
+  // Voie_procedure, Etat, Prochaine_action, Archivee, Prochaine_echeance.
+  // En production, ce sont des colonnes à formule qui se recalculent
+  // seules ; ici, le calcul suit chaque écriture qui peut les changer
+  // (carte 118 : le pipeline vit aussi dans la démo et l'export autonome).
+  _deriveAffaire(id) {
+    const a = this._table("Affaires").find((x) => x.id === id);
+    if (!a) return;
+    const f = a.fields;
+    const section = f.Section ? this._table("Sections").find((s) => s.id === f.Section) : null;
+    const voie = f.Voie_procedure || (section
+      ? (section.fields.Type === "Enseignants-chercheurs"
+        ? "Enseignants-chercheurs — Ordinaire"
+        : (section.fields.Type || "Usagers") + " — " + (f.Procedure || "Ordinaire"))
+      : "");
+    f.Voie_procedure = voie;
+    if (!voie) return;
+    const etapes = this._table("Etapes")
+      .filter((e) => e.fields.Voie === voie)
+      .sort((x, y) => (x.fields.Ordre || 0) - (y.fields.Ordre || 0));
+    if (!etapes.length) return;
+    const types = new Set(this._table("Actes")
+      .filter((x) => x.fields.Affaire === id)
+      .map((x) => x.fields.Type));
+    const atteintes = etapes.filter((e) => types.has(e.fields.Acte_declencheur));
+    const recoursEnCours = this._table("Recours").some((r) =>
+      r.fields.Affaire === id && String(r.fields.Issue || "En cours").trim() === "En cours");
+    f.Etat = recoursEnCours ? "Appel" :
+      (atteintes.length ? atteintes[atteintes.length - 1].fields.Libelle : etapes[0].fields.Libelle);
+    const derniere = atteintes.length ? atteintes[atteintes.length - 1] : null;
+    const suivante = !derniere ? etapes[0] :
+      etapes.find((e) => (e.fields.Ordre || 0) > (derniere.fields.Ordre || 0) && !e.fields.Optionnelle) || null;
+    f.Prochaine_action = suivante
+      ? "Enregistrer : " + (suivante.fields.Acte_declencheur || "?") + " (" + suivante.fields.Libelle + ")"
+      : "—";
+    const cejour = isoLocale(new Date()).slice(0, 10);
+    const fins = this._table("Decisions")
+      .filter((d) => d.fields.Affaire === id && d.fields.Fin_delai_appel)
+      .map((d) => String(d.fields.Fin_delai_appel).slice(0, 10));
+    f.Archivee = !recoursEnCours &&
+      (types.has("Clôture") || (fins.length > 0 && fins.every((x) => x < cejour)));
+    const ech = this._table("Actes")
+      .filter((x) => x.fields.Affaire === id && x.fields.Echeance)
+      .map((x) => String(x.fields.Echeance).slice(0, 10))
+      .filter((d) => d > cejour)
+      .sort();
+    f.Prochaine_echeance = ech.length ? ech[0] : null;
+  }
+
   async create(table, fields) {
     const t = this._table(table);
     const max = t.reduce((m, r) => Math.max(m, r.id), 0);
@@ -386,6 +435,10 @@ export class ApiDemo {
     }
     t.push({ id, fields: { ...fields } });
     if (table === "Actes") this._resyncAffairesSeances();
+    if (table === "Affaires") this._deriveAffaire(id);
+    else if ((table === "Actes" || table === "Decisions" || table === "Recours") && fields.Affaire) {
+      this._deriveAffaire(fields.Affaire);
+    }
     this._noteAutonome("création", table, "ligne " + id);
     return id;
   }
@@ -423,14 +476,23 @@ export class ApiDemo {
       }
     }
     if (table === "Actes") this._resyncAffairesSeances();
+    if (table === "Affaires") this._deriveAffaire(id);
+    else if (table === "Actes" || table === "Decisions" || table === "Recours") {
+      const aff = (r && r.fields.Affaire) || fields.Affaire;
+      if (aff) this._deriveAffaire(aff);
+    }
     this._noteAutonome("modification", table, "ligne " + id + " (" + Object.keys(fields).join(", ") + ")");
   }
 
   async supprime(table, id) {
     const t = this._table(table);
     const i = t.findIndex((x) => x.id === id);
+    const aff = i >= 0 ? t[i].fields.Affaire : null;
     if (i >= 0) t.splice(i, 1);
     if (table === "Actes") this._resyncAffairesSeances();
+    if ((table === "Actes" || table === "Decisions" || table === "Recours") && aff) {
+      this._deriveAffaire(aff);
+    }
     this._noteAutonome("suppression", table, "ligne " + id);
     return true;
   }

@@ -267,13 +267,44 @@ export function ouvreAtelier(affaire, ctx, decision = null) {
     }
     return champs;
   };
+  // Carte 119 : toute décision jugée s'accompagne de son acte « Décision »
+  // (le déclencheur que le pipeline attend), mis à jour à l'édition. Les
+  // décisions interlocutoires et les récusions ne l'entraînent pas : elles
+  // n'éteignent pas les poursuites.
+  const jugement = () => selNature.value === "Sanction" ||
+    selNature.value === "Issue de procédure" ||
+    selNature.value === "Homologation (R. 811-40)";
+  const libelleCourt = () => {
+    if (selNature.value === "Sanction") return "Sanction : " + (store.libelleCatalogue(Number(selSanction.value)) || "");
+    if (selNature.value === "Homologation (R. 811-40)") return "Homologation : " + (inpIssue.value.trim() || "—");
+    return inpIssue.value.trim() || selNature.value;
+  };
+  const synchroniseActeDecision = async (champs) => {
+    if (!jugement()) return;
+    const existant = store.actes(affaire.id).filter((a) => a.fields.Type === "Décision").pop();
+    const valeurs = { Date: champs.Date_prononcement, Objet: libelleCourt() };
+    if (existant) await ctx.api.update("Actes", existant.id, valeurs);
+    else await ctx.api.create("Actes", { Affaire: affaire.id, Type: "Décision", ...valeurs });
+  };
+  // Carte 122 : refus, rejet ou silence sur l'homologation (R. 811-40) :
+  // l'affaire retombe d'elle-même dans la procédure ordinaire, sans
+  // changer de dossier.
+  const retombeOrdinaire = async () => {
+    if (selNature.value !== "Homologation (R. 811-40)") return false;
+    if (!/refus|rejet|silence/i.test(inpIssue.value)) return false;
+    await ctx.api.update("Affaires", affaire.id, { Procedure: "Ordinaire", Voie_procedure: "Usagers — Ordinaire" });
+    return true;
+  };
   const enregistreDecision = async () => {
     verifie();
     const champs = champsDecision();
     let id = decision ? decision.id : null;
     if (decision) await ctx.api.update("Decisions", decision.id, champs);
     else id = await ctx.api.create("Decisions", champs);
+    await synchroniseActeDecision(champs);
+    const basculee = await retombeOrdinaire();
     await ctx.recharge();
+    if (basculee) annonce("Homologation refusée : l'affaire retombe dans la voie ordinaire.");
     return id;
   };
   const trameDecision = () => store.table("Trames").find((t) => t.fields.Decision_definitive) ||
