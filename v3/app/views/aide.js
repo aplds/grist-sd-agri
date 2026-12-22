@@ -47,7 +47,7 @@ const GUIDE = [
         "Le secrétariat écrit tout : affaires, actes, séances, documents, réglages. C'est le seul rôle qui voit la corbeille et les Paramètres.",
       ] },
       { t: "Administration", p: [
-        "Le directeur et l'agent lisent le périmètre ; le directeur ouvre aussi les documents.",
+        "L'administration (directeur, agent) ne passe plus par le back-office : chaque affaire lui ouvre le portail public, à un lien privé qui ne montre que son dossier.",
       ] },
       { t: "Président", p: [
         "La présidence lit les affaires de ses sections, ouvre les documents finalisés et participe à la messagerie du dossier.",

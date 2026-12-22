@@ -42,6 +42,7 @@ const SOUS_PAGES = [
   { id: "etablissement", label: "Établissement", groupe: "Outil" },
   { id: "assistant", label: "Assistant IA", groupe: "Outil" },
   { id: "depots", label: "Dépôts en ligne", groupe: "Outil" },
+  { id: "roles-grist", label: "Rôles Grist", groupe: "Outil" },
   { id: "stats", label: "Rapport d'activité", groupe: "Outil" },
   { id: "donnees", label: "Données", groupe: "Outil" },
   { id: "import", label: "Import", groupe: "Outil" },
@@ -71,6 +72,7 @@ const PAGES = {
   etablissement: pageEtablissement,
   assistant: pageAssistant,
   depots: pageDepots,
+  "roles-grist": pageRolesGrist,
   stats: pageStats,
   donnees: pageDonnees,
   import: pageImport,
@@ -2110,4 +2112,240 @@ function pageAutonome(ctx) {
     h("p", { style: "margin:0.4rem 0 0" }, zoneDiagnostic),
     h("h3", { class: "aide-intertitre" }, "Les données"),
     h("div", { style: "display:flex;gap:0.4rem;flex-wrap:wrap" }, btnExemples, btnZero));
+}
+// ---- Outil : rôles Grist (habilitations du document par règles d'accès) ----
+
+// Les habilitations du document ne se règlent pas seulement dans l'écran
+// de partage de Grist : elles vivent dans les règles d'accès (ACL) du
+// document, que cette page écrit directement. Les secrétaires (courriels
+// de la table Secretaires, rattachés aux sections) deviennent éditeurs du
+// document ; les présidences de section (Président et Vice-président de
+// chaque section) passent en lecture seule, sauf l'envoi de messages de la
+// discussion du dossier. Le propriétaire du document n'a besoin de rien :
+// il est propriétaire par ailleurs. Les règles portées par la page sont
+// reconnaissables à leur mémo (préfixe ci-dessous) : elle met les siennes
+// à jour et ne touche jamais aux autres (liste blanche du portail public
+// notamment).
+const MEMO_ROLES_GRIST = "Rôles Grist (outil)";
+const TABLE_ACL_REGLES = "_grist_ACLRules";
+const TABLE_ACL_RESSOURCES = "_grist_ACLResources";
+const cheminACL = (table) => "/tables/" + table + "/records";
+
+// Courriel d'une ligne (Secrétaires ou Membres), normalisé en minuscules.
+function melLigne(r) {
+  return String((r.fields && r.fields.Email) || "").trim().toLowerCase();
+}
+
+// Le bureau par section : ses secrétaires (Sections.Secretaires), son
+// président et son vice-président. Les secrétaires rattachés à aucune
+// section restent éditeurs du document (groupe « Toutes sections »).
+function bureauParSection(store) {
+  const vus = new Set();
+  const groupes = store.sections().map((s) => {
+    const f = s.fields;
+    const secretaires = (f.Secretaires || [])
+      .map((id) => store.parId("Secretaires", id)).filter(Boolean);
+    secretaires.forEach((x) => vus.add(x.id));
+    const presidents = [f.President, f.Vice_president]
+      .filter(Boolean).map((id) => store.parId("Membres", id)).filter(Boolean);
+    return { section: s, secretaires, presidents };
+  });
+  return { groupes, hors: store.table("Secretaires").filter((x) => !vus.has(x.id)) };
+}
+
+// Renvoie null si la liste est vide : une règle sans formule vaudrait
+// pour tout le monde, on ne la crée donc jamais.
+function formuleEmails(emails) {
+  const uniques = [...new Set(emails.filter(Boolean))].sort();
+  if (!uniques.length) return null;
+  return "user.Email in [" + uniques.map((e) => "u'" + e.replace(/'/g, "\'") + "'").join(", ") + "]";
+}
+
+// Les règles voulues : une par effet, chacune sur une ressource du doc.
+function reglesVoulues(store) {
+  const { groupes, hors } = bureauParSection(store);
+  const melSecretaires = [];
+  for (const g of groupes) for (const s of g.secretaires) melSecretaires.push(melLigne(s));
+  for (const s of hors) melSecretaires.push(melLigne(s));
+  const melPresidents = [];
+  for (const g of groupes) for (const m of g.presidents) melPresidents.push(melLigne(m));
+  const voulues = [];
+  const fSecretaires = formuleEmails(melSecretaires);
+  if (fSecretaires) voulues.push({
+    tableId: "*", colIds: "*",
+    permissionsText: "+R+C+U+D", aclFormula: fSecretaires,
+    memo: MEMO_ROLES_GRIST + " : secrétaires éditeurs",
+  });
+  const fPresidents = formuleEmails(melPresidents);
+  if (fPresidents) {
+    voulues.push({
+      tableId: "*", colIds: "*",
+      permissionsText: "+R", aclFormula: fPresidents,
+      memo: MEMO_ROLES_GRIST + " : présidences en lecture seule",
+    });
+    voulues.push({
+      tableId: "Messages", colIds: "*",
+      permissionsText: "+C", aclFormula: fPresidents,
+      memo: MEMO_ROLES_GRIST + " : envoi de messages (présidences)",
+    });
+  }
+  return voulues;
+}
+
+// Application idempotente : les ressources manquantes sont créées, les
+// règles de la page mises à jour (ou créées), celles devenues sans objet
+// supprimées. Tout passe par l'API d'actions du document, une seule
+// écriture par groupe. Les positions des règles portées sont poussées
+// au-dessus des règles existantes : elles priment.
+async function appliqueRolesGrist(ctx) {
+  const api = ctx.api;
+  const champ = (r, c) => (r.fields || {})[c] ?? null;
+  const lit = async (t) => ((await api.get(cheminACL(t))) || {}).records || [];
+  let ressources = await lit(TABLE_ACL_RESSOURCES);
+  const regles = await lit(TABLE_ACL_REGLES);
+  // Grist garde le joker "*" en chaine vide : on normalise avant de
+  // comparer, sinon la ressource par defaut du document parait manquante.
+  const normTable = (t) => (t === "" || t === null || t === undefined ? "*" : t);
+  const normCols = (c) => (c === "" || c === null || c === undefined ? "*" : c);
+  const idRessource = (t, c) => {
+    const r = ressources.find((x) => normTable(champ(x, "tableId")) === t && normCols(champ(x, "colIds")) === c);
+    return r ? r.id : null;
+  };
+  const voulues = reglesVoulues(ctx.store);
+  // 1. Les ressources des règles voulues (table "*", table Messages).
+  const manquantes = [];
+  for (const v of voulues) if (!idRessource(v.tableId, v.colIds)) manquantes.push(v);
+  if (manquantes.length) {
+    const rep = await api.post("/apply",
+      manquantes.map((v) => ["AddRecord", TABLE_ACL_RESSOURCES, null, { tableId: v.tableId, colIds: v.colIds }]));
+    (rep && rep.retValues || []).forEach((id, i) => {
+      const v = manquantes[i];
+      ressources.push({ id, fields: { tableId: v.tableId, colIds: v.colIds } });
+    });
+  }
+  // 2. Les règles : les nôtres se reconnaissent à leur mémo.
+  const notres = regles.filter((r) => String(champ(r, "memo") || "").startsWith(MEMO_ROLES_GRIST));
+  let pos = regles.reduce((m, r) => Math.max(m, Number(champ(r, "rulePos")) || 0), 0);
+  const actions = [];
+  const gardes = new Set();
+  for (const v of voulues) {
+    const resId = idRessource(v.tableId, v.colIds);
+    const existante = notres.find((r) => champ(r, "memo") === v.memo && !gardes.has(r.id));
+    pos += 1;
+    if (existante) {
+      gardes.add(existante.id);
+      actions.push(["UpdateRecord", TABLE_ACL_REGLES, existante.id, {
+        resource: resId, permissionsText: v.permissionsText,
+        aclFormula: v.aclFormula, memo: v.memo, principals: "[1]", rulePos: pos,
+      }]);
+    } else {
+      actions.push(["AddRecord", TABLE_ACL_REGLES, null, {
+        resource: resId, permissionsText: v.permissionsText,
+        aclFormula: v.aclFormula, memo: v.memo, principals: "[1]", rulePos: pos,
+      }]);
+    }
+  }
+  const caduques = notres.filter((r) => !gardes.has(r.id)).map((r) => r.id);
+  if (caduques.length) actions.push(["BulkRemoveRecord", TABLE_ACL_REGLES, caduques]);
+  if (actions.length) await api.post("/apply", actions);
+  return { regles: voulues.length, supprimees: caduques.length };
+}
+
+// L'état réel des règles d'accès du document, telles que Grist les garde.
+async function etatACL(ctx) {
+  const champ = (r, c) => (r.fields || {})[c] ?? null;
+  const normTable = (t) => (t === "" || t === null || t === undefined ? "*" : t);
+  const normCols = (c) => (c === "" || c === null || c === undefined ? "*" : c);
+  const lit = async (t) => ((await ctx.api.get(cheminACL(t))) || {}).records || [];
+  const ressources = await lit(TABLE_ACL_RESSOURCES);
+  const regles = await lit(TABLE_ACL_REGLES);
+  const libelle = (id) => {
+    const r = ressources.find((x) => x.id === id);
+    return r ? (normTable(champ(r, "tableId")) + " (" + normCols(champ(r, "colIds")) + ")") : "?" + id;
+  };
+  return regles
+    .slice().sort((a, b) => (Number(champ(a, "rulePos")) || 0) - (Number(champ(b, "rulePos")) || 0))
+    .map((r) => ({
+      ressource: libelle(champ(r, "resource")),
+      permissions: String(champ(r, "permissionsText") || ""),
+      formule: String(champ(r, "aclFormula") || ""),
+      memo: String(champ(r, "memo") || ""),
+      notre: String(champ(r, "memo") || "").startsWith(MEMO_ROLES_GRIST),
+    }));
+}
+
+function pageRolesGrist(ctx) {
+  const { store } = ctx;
+  const docPresent = !!(ctx.api && typeof ctx.api.get === "function");
+  const { groupes, hors } = bureauParSection(store);
+  const nom = (r, civ) => ((civ ? (r.fields[civ] + " ") : "") + (r.fields.Prenom || "") + " " + (r.fields.NOM || "")).trim();
+  const lignePersonne = (r, civ, effet) => {
+    const mel = melLigne(r);
+    return {
+      principal: nom(r, civ) + " — " + effet,
+      secondaire: mel || "sans courriel : aucune habilitation possible",
+    };
+  };
+  const lignes = [];
+  for (const g of groupes) {
+    lignes.push({ principal: g.section.fields.Structure || "Section", secondaire: "section" });
+    for (const s of g.secretaires) lignes.push(lignePersonne(s, null, "éditeur du document"));
+    for (const m of g.presidents) lignes.push(lignePersonne(m, "Civilite", "lecture seule, envoi de messages"));
+    if (!g.secretaires.length && !g.presidents.length)
+      lignes.push({ principal: "aucun secrétaire ni président déclaré", secondaire: "" });
+  }
+  if (hors.length) {
+    lignes.push({ principal: "Toutes sections", secondaire: "secrétaires non rattachés à une section" });
+    for (const s of hors) lignes.push(lignePersonne(s, null, "éditeur du document"));
+  }
+  const zoneEtat = h("p", { class: "muted petit", role: "status" },
+    docPresent
+      ? "Les règles d'accès actuelles du document sont lues ci-dessous."
+      : "Mode démonstration : sans document Grist, la page montre seulement qui serait habilité.");
+  const zoneRegles = h("div", {});
+  async function rafraichitEtat() {
+    if (!docPresent) return;
+    try {
+      const regles = await etatACL(ctx);
+      zoneRegles.replaceChildren(listeReglage(regles.map((r) => ({
+        principal: r.ressource + " — " + r.permissions + (r.notre ? " (géré par cette page)" : ""),
+        secondaire: (r.memo ? r.memo + " · " : "") + (r.formule || "sans condition"),
+      }))));
+      zoneEtat.textContent = regles.length + " règle" + (regles.length > 1 ? "s" : "") +
+        " d'accès dans le document, dont " + regles.filter((r) => r.notre).length + " gérée" +
+        (regles.filter((r) => r.notre).length > 1 ? "s" : "") + " par cette page.";
+    } catch (e) {
+      zoneEtat.textContent = "Lecture des règles d'accès impossible : " + String((e && e.message) || e);
+      zoneRegles.replaceChildren();
+    }
+  }
+  const btnApplique = h("button", {
+    class: "btn btn-petit",
+    onclick: async () => {
+      btnApplique.disabled = true;
+      btnApplique.textContent = "Application en cours…";
+      try {
+        const res = await appliqueRolesGrist(ctx);
+        zoneEtat.textContent = "Règles appliquées : " + res.regles + " règle" + (res.regles > 1 ? "s" : "") +
+          " d'habilitation à jour" + (res.supprimees ? ", " + res.supprimees + " supprimée" + (res.supprimees > 1 ? "s" : "") : "") + ".";
+        annonce("Rôles Grist appliqués au document.");
+        await rafraichitEtat();
+      } catch (e) {
+        zoneEtat.textContent = "Échec de l'application : " + String((e && e.message) || e) +
+          " (les règles d'accès se modifient avec un accès propriétaire au document)";
+      }
+      btnApplique.disabled = false;
+      btnApplique.replaceChildren(icone("check"), "Appliquer les rôles au document");
+    },
+  }, icone("check"), "Appliquer les rôles au document");
+  rafraichitEtat();
+  return panneau("Rôles Grist",
+    "Le back-office ne sert plus au secrétariat seul : les comptes Grist y entrent selon leur rôle. Les secrétaires deviennent éditeurs du document, les présidences de section passent en lecture seule (l'envoi de messages de la discussion reste ouvert), le propriétaire du document n'a besoin de rien. Les règles vivent dans les règles d'accès du document : un clic les met au pair des personnes déclarées, sans toucher aux autres règles.",
+    h("div", { style: "max-width:42rem" },
+      listeReglage(lignes),
+      h("div", { style: "display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;margin-top:0.8rem" },
+        docPresent ? btnApplique : null),
+      zoneEtat,
+      h("h3", { class: "reglage-titre" }, "Règles d'accès du document"),
+      zoneRegles));
 }

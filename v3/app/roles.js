@@ -1,13 +1,13 @@
-// Framework des rôles v3 (16 décembre 2026, revu le 17 décembre 2026) :
+// Framework des rôles v3 (16 décembre 2026, revu le 22 décembre 2026) :
 //  - le SECRÉTAIRE mène la procédure et voit tout ;
-//  - l’ADMINISTRATION se règle PAR SECTION (écoles internes comprises) :
-//    le DIRECTEUR voit l’avancement et les documents, l’AGENT ne voit que
-//    l’état (ni documents attendus, ni documents générés, ni pièces) ;
 //  - le PRÉSIDENT voit toutes les affaires de sa section, sa composition
 //    et les documents finalisés (statut Signé) ;
 //  - la DISCUSSION du dossier (panneau latéral, messagerie interne) est
 //    réservée au secrétariat et à la présidence de section, en lecture et
-//    en écriture : l’administration (directeur, agent) n’y a pas accès ;
+//    en écriture ;
+//  - l'ADMINISTRATION (directeur, agent) ne passe plus par le back-office :
+//    chaque affaire lui donne accès par le portail public, à un lien privé
+//    qui ne montre que son dossier ;
 //  - l’ASSISTANT IA vit dans l’onglet PARAMÈTRES, réservé aux
 //    propriétaires du document — configuration et usage, clé API comprise.
 //    En attendant le branchement aux comptes Grist (qui lira user.Access),
@@ -25,8 +25,6 @@
 
 export const ROLES = {
   secretaire: { libelle: "Secrétaire", ecriture: true, documents: true, perimetre: "tout", messages: true, parametres: true },
-  directeur: { libelle: "Administration — directeur", ecriture: false, documents: true, perimetre: "sections", messages: false },
-  agent: { libelle: "Administration — agent", ecriture: false, documents: false, perimetre: "sections", messages: false },
   president: { libelle: "Président", ecriture: false, documents: "finalises", perimetre: "sections", messages: true },
 };
 
@@ -122,7 +120,7 @@ export function sectionsChoisies() {
 export function setSectionsChoisies(ids) { localStorage.setItem(CLE_SECTIONS, JSON.stringify(ids)); }
 
 // Sections visibles selon le rôle : tout pour le secrétaire, périmètre
-// choisi pour l’administration et le président (toutes par défaut).
+// choisi pour le président (toutes par défaut).
 export function sectionsVisibles(store) {
   const toutes = store.sections();
   if (roleActif().perimetre === "tout") return toutes;

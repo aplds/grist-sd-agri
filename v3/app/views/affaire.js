@@ -1,6 +1,6 @@
 // Fiche affaire v3 : chronologie des actes, prochaine action, documents
-// attendus, décisions et pièces — selon le rôle (l'agent ne voit que
-// l'état ; le président ne voit que les documents finalisés).
+// attendus, décisions et pièces — selon le rôle (le président ne voit
+// que les documents finalisés).
 
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
