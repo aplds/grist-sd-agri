@@ -208,13 +208,15 @@ export class ApiGrist {
   }
 
   // Copie intégrale d'une pièce : téléchargement du blob, puis
-  // re-téléversement comme pièce neuve. Grist lie chaque attachement à
-  // la cellule qui l'accueille (tableId/rowId dans _grist_Attachments) :
-  // une référence ["L", id] copiée d'une cellule privée vers une cellule
-  // publique reste liée à l'origine, et le lecteur anonyme reçoit 404
-  // (« file not available on site » dans l'interface). Toute ligne
-  // publiée doit donc recevoir une copie re-téléversée : le nouvel
-  // identifiant appartient à sa cellule cible.
+  // re-téléversement comme pièce neuve. Un attachement Grist vit tant
+  // qu'au moins une cellule le référence : quand la dernière référence
+  // disparaît (pièce supprimée, fichier remplacé, retrait des orphelins),
+  // il est effacé et toute copie de référence ["L", id] devient
+  // pendante — téléchargement 404 pour tout le monde, propriétaire
+  // compris (« file not available on site » dans l'interface). Une ligne
+  // publiée reçoit donc sa propre copie re-téléversée : elle survit à la
+  // disparition de la pièce source, et le lecteur anonyme la télécharge
+  // via sa cellule Pub_Documents (jeton + tableId/colId/rowId).
   async copieFichier(idSource) {
     const rep = await fetch(this.urlFichier(idSource));
     if (!rep.ok) {

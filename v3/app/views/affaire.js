@@ -1620,15 +1620,16 @@ async function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qu
   // et la resynchronisation silencieuse — pas de divergence entre gestes.
   const audience = AUDIENCES_PUB.includes(qualite) ? qualite : "Mis en cause";
   const { evts, docs } = etatPublicSuivi(store, affaire, personne, { cle, jeton, mail, audience });
-  // Piège Grist 1.7 : chaque attachement est lié à SA cellule
-  // (tableId/rowId dans _grist_Attachments). La référence ["L", id]
-  // copiée depuis une cellule privée resterait liée à la cellule
-  // d'origine — téléchargement 404 pour le lecteur public, « file not
-  // available on site » dans l'interface. Chaque ligne Pub_Documents
-  // reçoit donc une copie fraîchement téléversée, liée à sa propre
-  // cellule. Limite assumée : un fichier source remplacé sans autre
-  // changement de ligne n'est rattrapé que par la vérification de
-  // validité de la resynchronisation (verifieFichiersPublies) ou par la
+  // Piège Grist 1.7 : un attachement vit tant qu'une cellule le
+  // référence ; la dernière référence disparue (pièce supprimée,
+  // fichier remplacé, retrait des orphelins), il est effacé et toute
+  // copie de référence ["L", id] devient pendante — téléchargement 404
+  // pour tout le monde, propriétaire compris (« file not available on
+  // site » dans l'interface). Chaque ligne Pub_Documents reçoit donc une
+  // copie fraîchement téléversée, indépendante de la pièce source.
+  // Limite assumée : un fichier source remplacé sans autre changement
+  // de ligne n'est rattrapé que par la vérification de validité de la
+  // resynchronisation (verifieFichiersPublies) ou par la
   // resynchronisation manuelle.
   for (const doc of docs) {
     if (Array.isArray(doc.Fichier) && typeof doc.Fichier[1] === "number") {
@@ -1947,9 +1948,10 @@ function communiqueDepot(affaire, d, ctx) {
     fait: async () => {
       const audiences = casesAudience.filter((c) => c.checked).map((c) => c.value);
       if (!audiences.length) throw new Error("Choisissez au moins une audience.");
-      // Copie fraîche du fichier du dépôt : l'attachement d'origine
-      // reste lié à la cellule Depots, la nouvelle pièce doit posséder
-      // la sienne (sinon 404 pour les lecteurs publics une fois publiée,
+      // Copie fraîche du fichier du dépôt : la pièce communiquée
+      // doit posséder son propre attachement, indépendant de la ligne
+      // Depots (sinon la suppression du dépôt entraînerait celle du
+      // fichier, et 404 pour les lecteurs publics une fois publiée,
       // « file not available on site » dans l'interface).
       const refSource = d.fields.Fichier;
       const idSource = Array.isArray(refSource) && typeof refSource[1] === "number" ? refSource[1] : null;
