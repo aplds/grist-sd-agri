@@ -2293,7 +2293,8 @@ function formeRecours(affaire, recours, ctx) {
     champLibelle("Issue", selIssue),
     champLibelle("Observations", inpObs));
   modal(recours ? "Modifier le recours" : "Enregistrer un recours", corps, [{
-    libelle: recours ? "Enregistrer" : "Enregistrer le recours",
+    // Audit ergonomie : meme libelle en creation et en edition.
+    libelle: "Enregistrer le recours",
     fait: async () => {
       if (!selDecision.value) throw new Error("Choisir la décision contestée.");
       const champs = {
