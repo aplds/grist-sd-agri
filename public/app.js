@@ -140,7 +140,7 @@ function jour(n) {
 // démonstration (Jean PLOUFFE, IAV Valmont). Aucune donnée réelle.
 const FIXTURE = {
   habilitations: [
-    { Cle_habilitation: "S2-P1", Email_compte: "jean.plouffe@iav-valmont.fr", Qualite: "Mis en cause", Actif: true, Numero_affaire: "IAV-2026-002", Prenom: "Jean", NOM: "PLOUFFE", Etape: "Notifiée" },
+    { Cle_habilitation: "S2-P1", Email_compte: "jean.plouffe@iav-valmont.fr", Qualite: "Mis en cause", Actif: true, Numero_affaire: "IAV-2026-002", Prenom: "Jean", NOM: "PLOUFFE", Etape: "Notifiée", Nom_affaire: "Dirigeant c/ PLOUFFE", Section: "Section disciplinaire des usagers", Email_section: "usagers.discipline@iav-valmont.fr" },
   ],
   evenements: [
     { Cle_habilitation: "S2-P1", Type: "etape", Ordre: 1, Titre: "Pré-saisine", Date: null, Etape: "Pré-saisine", Detail: "" },
@@ -232,6 +232,14 @@ function parametre(cle) {
   return r ? String(r.Valeur || "") : "";
 }
 
+// Courriel de contact dynamique : celui de la section compétente de
+// l'affaire affichée (colonne Email_section des lignes publiées), à
+// défaut le paramètre global « courriel » du secrétariat.
+function courrielContact(g) {
+  if (g && g.hab && g.hab.Email_section) return String(g.hab.Email_section);
+  return parametre("courriel");
+}
+
 function habilitationsActives() {
   return (donnees.habilitations || []).filter((r) => r.Actif === true);
 }
@@ -305,11 +313,12 @@ function modal(titre, corps, classe) {
 function modaleAide() {
   const texte = parametre("aide") ||
     "Cet espace présente l'avancement de la procédure disciplinaire vous concernant. Il est en lecture seule.";
+  const mail = courrielContact(donnees ? groupe(etat.cle) : null);
   modal("Aide", h("div", {},
     h("p", { text: texte }),
     h("p", { class: "muted petit" },
       "Contact : " + (parametre("contact") || "le secrétariat de la section disciplinaire") +
-      (parametre("courriel") ? " — " + parametre("courriel") : ""))));
+      (mail ? " — " + mail : ""))));
 }
 
 /* ---------- rendu : bandeau, onglets, pied ---------- */
@@ -658,11 +667,14 @@ async function deposePiece(g, fichier, precision) {
   if (!repL.ok) throw new Error("enregistrement refusé (HTTP " + repL.status + ")");
 }
 
-// La carte de dépôt : visible seulement pour les qualités qui déposent
+// Sous-menu d'envoi d'une pièce : ouvert par le bouton « Envoyer une
+// pièce » de l'en-tête, visible seulement pour les qualités qui déposent
 // et quand le secrétariat a activé le dépôt en ligne (clé depot_partage
-// dans les réglages). En démonstration, le dépôt est simulé : aucun
-// envoi réel, le toast l'explique.
-function carteDepot(g) {
+// dans les réglages). La mécanique est celle de deposePiece (share Grist
+// sur la table Depots, création seule, quarantaine au secrétariat). En
+// démonstration, l'envoi est simulé : aucun appel réel, le toast
+// l'explique.
+function sousMenuDepot(g) {
   const qualite = (g.hab && g.hab.Qualite) || "";
   if (QUALITES_DEPOT.indexOf(qualite) === -1) return null;
   if (!DEMO && !parametre("depot_partage")) return null;
@@ -672,18 +684,18 @@ function carteDepot(g) {
     placeholder: "Facultatif : une phrase pour le secrétariat (contexte, référence…)…",
   });
   const btn = h("button", { class: "btn", type: "button", id: "btn-depot" },
-    icone("telecharger"), "Déposer la pièce");
-  const texteEtat = "La pièce part au secrétariat de la section : elle n'est ni publiée ni communiquée au dossier tant que le secrétariat ne l'a pas examinée. Vous pouvez déposer plusieurs pièces, l'une après l'autre.";
+    icone("telecharger"), "Envoyer la pièce");
+  const texteEtat = "La pièce part au secrétariat de la section : elle n'est ni publiée ni communiquée au dossier tant que le secrétariat ne l'a pas examinée. Vous pouvez envoyer plusieurs pièces, l'une après l'autre.";
   const etat = h("p", { class: "muted petit", role: "status" }, texteEtat);
   btn.addEventListener("click", async () => {
     const f = inpFichier.files && inpFichier.files[0];
-    if (!f) { toast("Choisissez d'abord un fichier à déposer."); return; }
+    if (!f) { toast("Choisissez d'abord un fichier à envoyer."); return; }
     btn.disabled = true;
-    etat.textContent = "Dépôt en cours…";
+    etat.textContent = "Envoi en cours…";
     try {
       if (DEMO) {
         await new Promise((r) => setTimeout(r, 600));
-        toast("Dépôt de démonstration : " + f.name + " (aucun envoi réel en mode démo).");
+        toast("Envoi de démonstration : " + f.name + " (aucun envoi réel en mode démo).");
       } else {
         await deposePiece(g, f, inpPrecision.value.trim());
         toast("Pièce transmise au secrétariat : " + f.name);
@@ -692,21 +704,19 @@ function carteDepot(g) {
       inpPrecision.value = "";
       etat.textContent = texteEtat;
     } catch (e) {
-      etat.textContent = "Le dépôt n'a pas abouti (" + String(e) + "). Vérifiez la taille du fichier, puis réessayez ou contactez le secrétariat.";
-      toast("Dépôt impossible. Contactez le secrétariat.");
+      etat.textContent = "L'envoi n'a pas abouti (" + String(e) + "). Vérifiez la taille du fichier, puis réessayez ou contactez le secrétariat.";
+      toast("Envoi impossible. Contactez le secrétariat.");
     }
     btn.disabled = false;
   });
-  return h("section", { class: "carte carte-depot", id: "carte-depot" },
-    h("h2", { text: "Déposer une pièce" }),
-    h("p", { class: "muted petit" },
-      "Vous pouvez transmettre une pièce utile au dossier (écrit de défense, justificatif…). Le secrétariat en prend connaissance avant toute communication aux membres de la section."),
-    h("div", { class: "depot-formulaire" },
-      h("label", { class: "depot-champ", for: "depot-fichier" }, "Fichier à déposer"),
-      inpFichier,
-      h("label", { class: "depot-champ", for: "depot-precision" }, "Précision pour le secrétariat (facultatif)"),
-      inpPrecision,
-      h("div", { class: "depot-actions" }, btn)),
+  return h("div", { class: "sous-menu depot-formulaire", id: "sous-menu-envoi", hidden: true },
+    h("p", { class: "depot-champ" },
+      "Transmettre une pièce utile au dossier (écrit de défense, justificatif…). Le secrétariat en prend connaissance avant toute communication aux membres de la section."),
+    h("label", { class: "depot-champ", for: "depot-fichier" }, "Fichier à envoyer"),
+    inpFichier,
+    h("label", { class: "depot-champ", for: "depot-precision" }, "Précision pour le secrétariat (facultatif)"),
+    inpPrecision,
+    h("div", { class: "depot-actions" }, btn),
     etat);
 }
 
@@ -752,34 +762,73 @@ function rendContenu() {
       h("label", { class: "petit muted", for: null, text: "Dossier :" }), sel));
   }
   const g = groupe(etat.cle);
-  // Page unique : la chronologie de l'affaire à gauche, le dossier à
-  // droite. Pas d'onglets : tout tient sur un écran.
+  // En-tête de l'affaire (numéro, nom, section, envoi d'une pièce), puis
+  // trois colonnes de gauche à droite : Chronologie, Séances, Dossier.
+  // Sur mobile, les colonnes s'empilent (styles.css).
+  cont.append(enTeteAffaire(g));
   cont.append(h("div", { class: "page-unique" },
-    h("div", { class: "col-chronologie" },
-      carteAffaire(g),
-      blocChronologie(g),
-      blocSeances(g)),
-    h("div", { class: "col-dossier" },
-      blocDossier(g))));
-  const depot = carteDepot(g);
-  if (depot) cont.append(depot);
+    h("div", { class: "col-chronologie" }, blocChronologie(g)),
+    h("div", { class: "col-seances" }, blocSeances(g)),
+    h("div", { class: "col-dossier" }, blocDossier(g))));
 }
 
-function carteAffaire(g) {
-  const nom = [g.hab.Prenom, g.hab.NOM].filter(Boolean).join(" ");
-  return h("section", { class: "carte carte-affaire", id: "carte-affaire" },
-    h("div", { class: "ligne-titre" },
-      h("span", { class: "numero", text: "Dossier " + (g.hab.Numero_affaire || "") }),
-      nom ? h("span", { class: "muted", text: nom }) : null),
-    g.hab.Etape
-      ? h("p", { class: "etape-courante" },
-          "Étape actuelle : ", h("strong", { text: g.hab.Etape }))
-      : null);
+// En-tête de l'affaire : numéro d'affaire, nom de l'affaire (qualité de
+// la personne ayant engagé les poursuites c/ nom de la personne
+// poursuivie) et section compétente. Le bouton « Envoyer une pièce »
+// ouvre le sous-menu d'envoi (dépôt par share, quarantaine au
+// secrétariat) : visible seulement pour les qualités qui déposent et
+// quand le dépôt en ligne est activé.
+function enTeteAffaire(g) {
+  const panneau = sousMenuDepot(g);
+  let btn = null;
+  if (panneau) {
+    btn = h("button", {
+      class: "btn", type: "button", id: "btn-envoi-piece",
+      "aria-expanded": "false", "aria-controls": "sous-menu-envoi",
+    }, icone("telecharger"), "Envoyer une pièce");
+    const ferme = () => {
+      panneau.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("keydown", echap, true);
+      document.removeEventListener("pointerdown", dehors, true);
+    };
+    const echap = (ev) => {
+      if (!panneau.isConnected) { ferme(); return; }
+      if (ev.key === "Escape") { ev.preventDefault(); ferme(); }
+    };
+    const dehors = (ev) => {
+      if (!panneau.isConnected) { ferme(); return; }
+      if (!panneau.contains(ev.target) && !btn.contains(ev.target)) ferme();
+    };
+    btn.addEventListener("click", () => {
+      if (panneau.hidden) {
+        panneau.hidden = false;
+        btn.setAttribute("aria-expanded", "true");
+        document.addEventListener("keydown", echap, true);
+        document.addEventListener("pointerdown", dehors, true);
+        const champ = panneau.querySelector("input[type=file]");
+        if (champ) champ.focus();
+      } else {
+        ferme();
+        btn.focus();
+      }
+    });
+  }
+  return h("section", { class: "carte en-tete-affaire", id: "en-tete-affaire" },
+    h("div", { class: "entete-texte" },
+      h("p", { class: "numero", text: "Affaire " + (g.hab.Numero_affaire || "") }),
+      g.hab.Nom_affaire ? h("p", { class: "nom-affaire", text: g.hab.Nom_affaire }) : null,
+      g.hab.Section ? h("p", { class: "muted section-affaire", text: g.hab.Section }) : null,
+      g.hab.Etape
+        ? h("p", { class: "etape-courante" },
+            "Étape actuelle : ", h("strong", { text: g.hab.Etape }))
+        : null),
+    panneau ? h("div", { class: "entete-actions" }, btn, panneau) : null);
 }
 
 // (L'ancienne synthèse à onglets a laissé place à la page unique :
-// chronologie à gauche, dossier à droite. L'étape courante reste
-// affichée par la carte d'affaire.)
+// en-tête de l'affaire puis trois colonnes, Chronologie, Séances,
+// Dossier. L'étape courante reste affichée par l'en-tête.)
 
 function blocChronologie(g) {
   const liste = actes(g);
