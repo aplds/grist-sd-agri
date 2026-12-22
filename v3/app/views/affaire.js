@@ -5,7 +5,7 @@
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
-import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, estSusceptibleDeRecours } from "../../schema.js";
+import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, ROLES_PARTICIPATION, estSusceptibleDeRecours } from "../../schema.js";
 import { formeParticipation, supprimeParticipation } from "./seance.js";
 import { rendDocument, telecharge, nomComplet } from "../generation.js";
 import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
@@ -1649,8 +1649,9 @@ function carteCommission(affaire, ctx) {
   carte.append(h("h3", { class: "titre-bloc" }, "Commission"));
   const seances = seancesExamen(affaire, store);
   if (!seances.length) {
+    carte.append(blocCompositionPrevue(affaire, ctx));
     carte.append(h("p", { class: "vide" },
-      "Aucune séance d'examen : la commission n'est pas encore composée. Programmer la séance crée le lien et ouvre la composition."));
+      "Aucune séance d'examen : programmer la séance reprend la composition prévue et ouvre la composition effective."));
     if (role.ecriture) {
       carte.append(h("button", {
         class: "btn btn-secondaire btn-petit", id: "btn-seance-examen",
@@ -1674,6 +1675,96 @@ function carteCommission(affaire, ctx) {
       }, icone("plus"), "Programmer une autre séance")));
   }
   return carte;
+}
+
+// Composition prévue (table Compositions) : la commission de jugement
+// se compose dès l'enregistrement de l'affaire, depuis une commission
+// pré-enregistrée ou ad hoc. Elle reste modifiable tant qu'aucune séance
+// n'est programmée ; la séance la matérialise en participations.
+function blocCompositionPrevue(affaire, ctx) {
+  const { store } = ctx;
+  const role = roleActif();
+  const lignes = store.table("Compositions").filter((c) => c.fields.Affaire === affaire.id && c.fields.Membre);
+  const bloc = h("div", { id: "composition-prevue" });
+  bloc.append(h("div", { style: "display:flex;align-items:baseline;gap:0.6rem;margin:0.4rem 0;flex-wrap:wrap" },
+    h("h4", { class: "titre-bloc", style: "margin:0" }, "Composition prévue"),
+    lignes.length ? h("span", { class: "badge badge-neutre" },
+      lignes.length + " membre" + (lignes.length > 1 ? "s" : "")) : null,
+    lignes.length && lignes[0].fields.Source
+      ? h("span", { class: "muted petit" }, "source : " + lignes[0].fields.Source) : null));
+  if (!lignes.length) {
+    bloc.append(h("p", { class: "muted petit", style: "margin:0.2rem 0" },
+      "Aucune composition prévue : elle se règle à l'enregistrement de l'affaire, ou ci-dessous."));
+  } else {
+    bloc.append(h("table", { class: "tableau" },
+      h("thead", {}, h("tr", {},
+        h("th", {}, "Membre"), h("th", {}, "Rôle"),
+        role.ecriture ? h("th", { class: "sr-only", scope: "col" }, "Actions") : null)),
+      h("tbody", {}, ...lignes.map((c) => h("tr", {},
+        h("td", {}, nomMembreCommission(store, c.fields.Membre)),
+        h("td", {}, c.fields.Role || "—"),
+        role.ecriture
+          ? h("td", { style: "display:flex;gap:6px;justify-content:flex-end" },
+              h("button", {
+                class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+                title: "Retirer de la composition prévue",
+                "aria-label": "Retirer " + nomMembreCommission(store, c.fields.Membre) + " de la composition prévue",
+                onclick: async () => {
+                  if (!await ctx.api.supprime("Compositions", c.id)) {
+                    await ctx.api.update("Compositions", c.id, { Membre: null });
+                  }
+                  await ctx.recharge();
+                },
+              }, icone("corbeille")))
+          : h("td", {}))))));
+  }
+  if (role.ecriture) {
+    bloc.append(h("button", {
+      class: "btn btn-secondaire btn-petit", style: "margin-top:0.4rem", id: "btn-ajouter-composition",
+      onclick: () => formeCompositionPrevue(affaire, ctx),
+    }, icone("plus"), "Ajouter un membre à la composition prévue"));
+  }
+  return bloc;
+}
+
+// Ajout d'une ligne à la composition prévue : la modale reste ouverte
+// pour enchaîner les membres, comme la composition d'une séance.
+function formeCompositionPrevue(affaire, ctx) {
+  const { store } = ctx;
+  const membresSection = store.membres(affaire.fields.Section);
+  const deja = store.table("Compositions")
+    .filter((c) => c.fields.Affaire === affaire.id)
+    .map((c) => c.fields.Membre).filter(Boolean);
+  const selM = h("select", { "aria-label": "Membre" },
+    h("option", { value: "" }, "— choisir —"),
+    ...membresSection.filter((m) => !deja.includes(m.id))
+      .map((m) => h("option", { value: String(m.id) }, nomMembreCommission(store, m.id))));
+  const selR = h("select", { "aria-label": "Rôle" },
+    ...ROLES_PARTICIPATION.map((r) => h("option", { value: r }, r)));
+  selR.value = "Membre";
+  modal("Composition prévue — " + (affaire.fields.Numero || "affaire"),
+    h("div", { style: "display:grid;gap:0.6rem" },
+      champLibelle("Membre", selM),
+      champLibelle("Rôle", selR),
+      h("p", { class: "muted petit", style: "margin:0" },
+        "La composition prévue précède la séance : programmer la séance la reprend telle quelle.")),
+    [{
+      libelle: "Ajouter",
+      ferme: false,
+      fait: async () => {
+        if (!selM.value) throw new Error("Choisir un membre.");
+        await ctx.api.create("Compositions", {
+          Affaire: affaire.id, Membre: Number(selM.value), Role: selR.value, Source: "Ad hoc",
+        });
+        deja.push(Number(selM.value));
+        selM.value = "";
+        for (const o of [...selM.querySelectorAll("option")]) {
+          if (o.value && deja.includes(Number(o.value))) o.remove();
+        }
+        await ctx.recharge();
+        annonce("Membre ajouté à la composition prévue.");
+      },
+    }]);
 }
 
 function blocCommissionAffaire(affaire, seance, ctx) {
@@ -1934,6 +2025,14 @@ function modalSeanceExamen(affaire, ctx) {
         Affaire: affaire.id, Type: "Séance", Date: inpDate.value,
         Seance: idSeance, Objet: "Examen de l'affaire",
       });
+      // La composition prévue à l'enregistrement devient la composition
+      // effective : chaque ligne Compositions devient une participation.
+      for (const c of store.table("Compositions").filter((x) => x.fields.Affaire === affaire.id && x.fields.Membre)) {
+        await ctx.api.create("Participations", {
+          Seance: idSeance, Affaire: affaire.id,
+          Membre: c.fields.Membre, Role: c.fields.Role || "Membre",
+        });
+      }
       await ctx.recharge();
       annonce("Séance du " + inpDate.value + " programmée : l'affaire y est examinée.");
       const seance = ctx.store.seance(idSeance);
