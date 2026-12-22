@@ -135,7 +135,9 @@ export class Store {
   corbeille() {
     return this.table("Pieces")
       .filter((p) => p.fields.En_corbeille === true && !p.fields.Vide_le)
-      .sort((a, b) => String(a.fields.Date_corbeille || "").localeCompare(String(b.fields.Date_corbeille || "")) || a.id - b.id);
+      // Carte 154 : la suppression la plus récente en haut — ce qu'on
+      // vient de mettre de côté apparaît en premier.
+      .sort((a, b) => String(b.fields.Date_corbeille || "").localeCompare(String(a.fields.Date_corbeille || "")) || b.id - a.id);
   }
   // Identifiants de fichiers d'une pièce (colonne Attachments : ["L", id...]).
   idsFichier(piece) {
