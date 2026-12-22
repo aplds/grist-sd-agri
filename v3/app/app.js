@@ -93,7 +93,14 @@ async function main() {
       if (email) { rattacheIdentite(store, email); rend(); }
     }).catch(() => {});
     setInterval(async () => {
-      try { await store.charge(); rend(); } catch (e) { /* le prochain cycle réessaiera */ }
+      try { await store.charge(); rend(); } catch (e) {
+        // Le rechargement a échoué mais les données affichées sont
+        // conservées (store.charge ne vide rien) : on le dit au pied
+        // plutôt que d'avaler l'erreur en silence, le prochain cycle
+        // réessaiera avec un jeton rafraîchi.
+        const pied = document.getElementById("pied-charge");
+        if (pied) pied.textContent = "rechargement impossible — données affichées conservées, nouvelle tentative au prochain cycle";
+      }
     }, POLL_MS);
   }
 }
