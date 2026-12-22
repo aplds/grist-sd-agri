@@ -1005,6 +1005,41 @@ export const TABLES = [
     ],
   },
 
+  // 24 bis. Commissions : commissions et formations de jugement
+  // pré-enregistrées (Commission A, Commission B côté usagers ;
+  // Formation PR, Formation MC côté enseignants-chercheurs, selon le
+  // collège du mis en cause), composées à l'avance et proposées dès
+  // l'enregistrement d'une affaire. Une affaire peut aussi se composer
+  // ad hoc : les lignes Compositions retiennent la composition prévue,
+  // qu'elle vienne d'une commission nommée ou d'une composition libre.
+  {
+    id: "Commissions",
+    columns: [
+      ref("Section", "Section", "Sections", "Structure"),
+      col("Nom", "Nom", { type: "Text" }),
+      col("Public", "Public", { type: "Choice", widgetOptions: choice(["Usagers", "Enseignants-chercheurs"]) }),
+      col("College_cible", "Collège ciblé (formations EC)", { type: "Choice", widgetOptions: choice(["professeurs", "maitres", "enseignants", "personnels"]) }),
+      col("Actif", "Actif", { type: "Bool" }),
+    ],
+  },
+  {
+    id: "Commission_Membres",
+    columns: [
+      ref("Commission", "Commission", "Commissions", "Nom"),
+      ref("Membre", "Membre", "Membres", "NOM"),
+      col("Role", "Rôle", { type: "Choice", widgetOptions: choice(ROLES_PARTICIPATION) }),
+    ],
+  },
+  {
+    id: "Compositions",
+    columns: [
+      ref("Affaire", "Affaire", "Affaires", "Numero"),
+      ref("Membre", "Membre", "Membres", "NOM"),
+      col("Role", "Rôle", { type: "Choice", widgetOptions: choice(ROLES_PARTICIPATION) }),
+      col("Source", "Source (commission ou ad hoc)", { type: "Text" }),
+    ],
+  },
+
   // 25-28. Tables Pub_ : la zone de publication. Aucune formule, aucune
   // référence : des valeurs scalaires copiées par le widget au moment de la
   // validation, jamais reliées aux tables privées. Les ACL sont la vraie

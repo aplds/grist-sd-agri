@@ -6,7 +6,8 @@
 
 import { h, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { icone } from "../icons.js";
-import { AUTEURS_POURSUITES, PROCEDURES } from "../../schema.js";
+import { AUTEURS_POURSUITES, PROCEDURES, ROLES_PARTICIPATION } from "../../schema.js";
+import { collegeDuCorps } from "../procedure.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 
 export function renderNouvelleAffaire(cont, ctx) {
@@ -40,6 +41,69 @@ export function renderNouvelleAffaire(cont, ctx) {
     ...AUTEURS_POURSUITES.map((a) => h("option", { value: a }, a)));
   const selProcedure = h("select", { id: "na-procedure" },
     ...PROCEDURES.map((p) => h("option", { value: p }, p)));
+  // Commission de jugement (facultatif) : une commission pré-enregistrée
+  // de la section, ou une composition libre (ad hoc). Côté enseignants-
+  // chercheurs, les formations suivent le collège du poursuivi.
+  const selCommission = h("select", { id: "na-commission" });
+  const zoneAdhoc = h("div", { id: "na-adhoc", hidden: true, style: "display:grid;gap:0.4rem;margin-top:0.4rem" });
+  const lignesAdhoc = [];
+  const contAdhoc = h("div", { style: "display:grid;gap:0.4rem" });
+  const sectionCourante = () => sections.find((s) => s.id === Number(selSection.value)) || sections[0];
+  const commissionsDisponibles = () => {
+    const section = sectionCourante();
+    const usagers = (section.fields.Type || "Usagers") !== "Enseignants-chercheurs";
+    let college = null;
+    if (!usagers) {
+      college = selPoursuivi.value !== "__nouvelle"
+        ? collegeDuCorps((store.personne(Number(selPoursuivi.value)) || { fields: {} }).fields.Corps)
+        : collegeDuCorps(inpCorps.value);
+    }
+    return store.table("Commissions").filter((c) =>
+      c.fields.Nom && c.fields.Section === section.id && c.fields.Actif !== false &&
+      (!college || !c.fields.College_cible || c.fields.College_cible === college));
+  };
+  const majCommissions = () => {
+    selCommission.replaceChildren(
+      h("option", { value: "" }, "— Plus tard —"),
+      h("option", { value: "__adhoc" }, "Composer ad hoc…"),
+      ...commissionsDisponibles().map((c) => h("option", { value: String(c.id) }, c.fields.Nom)));
+    zoneAdhoc.hidden = selCommission.value !== "__adhoc";
+  };
+  selCommission.addEventListener("change", () => {
+    zoneAdhoc.hidden = selCommission.value !== "__adhoc";
+  });
+  const ajouteLigneAdhoc = () => {
+    const membresSection = store.membres(sectionCourante().id);
+    const selM = h("select", { "aria-label": "Membre de la commission" },
+      h("option", { value: "" }, "— choisir —"),
+      ...membresSection.map((m) => h("option", { value: String(m.id) },
+        (m.fields.Civilite || "") + " " + (m.fields.Prenom || "") + " " + (m.fields.NOM || ""))));
+    const selR = h("select", { "aria-label": "Rôle" },
+      ...ROLES_PARTICIPATION.map((r) => h("option", { value: r }, r)));
+    selR.value = "Membre";
+    const entree = { selM, selR };
+    lignesAdhoc.push(entree);
+    const div = h("div", { style: "display:grid;grid-template-columns:2fr 1fr auto;gap:0.4rem;align-items:center" },
+      selM, selR,
+      h("button", {
+        type: "button", class: "btn btn-secondaire btn-petit btn-icone",
+        title: "Retirer cette ligne", "aria-label": "Retirer cette ligne",
+        onclick: () => {
+          div.remove();
+          const i = lignesAdhoc.indexOf(entree);
+          if (i >= 0) lignesAdhoc.splice(i, 1);
+        },
+      }, icone("corbeille")));
+    contAdhoc.append(div);
+  };
+  zoneAdhoc.append(
+    h("p", { class: "muted petit", style: "margin:0" },
+      "Composition libre : la commission se compose ici, membre par membre."),
+    contAdhoc,
+    h("button", {
+      type: "button", class: "btn btn-secondaire btn-petit", style: "margin-top:0.3rem",
+      onclick: ajouteLigneAdhoc,
+    }, icone("plus"), "Ajouter un membre"));
   const motifs = store.table("Catalogues").filter((c) => c.fields.Categorie === "Motif");
   const selMotif = h("select", { id: "na-motif" },
     h("option", { value: "" }, "À déterminer"),
@@ -61,15 +125,26 @@ export function renderNouvelleAffaire(cont, ctx) {
     }
   });
 
+  const inpCorps = h("input", { type: "text", id: "na-corps", autocomplete: "off", placeholder: "ex. Professeur des universités" });
+  const champCorps = champLibelle("Corps (enseignants-chercheurs)", inpCorps);
+  champCorps.hidden = true;
   const zonePersonne = h("div", { id: "na-personne", hidden: true },
     champLibelle("Civilité", selCivilite),
     champLibelle("Prénom", inpPrenom),
     champLibelle("Nom", inpNOM),
     champLibelle("Date de naissance", inpNaissance),
-    champLibelle("INE (usagers)", inpINE));
+    champLibelle("INE (usagers)", inpINE),
+    champCorps);
   selPoursuivi.addEventListener("change", () => {
     zonePersonne.hidden = selPoursuivi.value !== "__nouvelle";
+    majCommissions();
   });
+  selSection.addEventListener("change", () => {
+    champCorps.hidden = (sectionCourante().fields.Type || "Usagers") !== "Enseignants-chercheurs";
+    majCommissions();
+  });
+  champCorps.hidden = (sectionCourante().fields.Type || "Usagers") !== "Enseignants-chercheurs";
+  majCommissions();
 
   const btnEnregistrer = h("button", { class: "btn", id: "btn-enregistrer-affaire" },
     icone("plus"), "Enregistrer l'affaire");
@@ -92,6 +167,7 @@ export function renderNouvelleAffaire(cont, ctx) {
           Prenom: inpPrenom.value.trim(),
           NOM: inpNOM.value.trim().toUpperCase(),
           INE: usagers ? inpINE.value.trim() : "",
+          Corps: usagers ? "" : inpCorps.value.trim(),
           Date_naissance: inpNaissance.value || null,
         });
       }
@@ -123,6 +199,27 @@ export function renderNouvelleAffaire(cont, ctx) {
         Objet: "Saisine du président de section",
         Documents_attendus: "Lettre de saisine",
       });
+      // Commission de jugement : composition prévue dès l'enregistrement,
+      // depuis une commission pré-enregistrée ou une composition ad hoc.
+      if (selCommission.value === "__adhoc") {
+        for (const l of lignesAdhoc) {
+          if (!l.selM.value) continue;
+          await ctx.api.create("Compositions", {
+            Affaire: id, Membre: Number(l.selM.value), Role: l.selR.value, Source: "Ad hoc",
+          });
+        }
+      } else if (selCommission.value) {
+        const commission = store.parId("Commissions", Number(selCommission.value));
+        if (commission) {
+          for (const m of store.table("Commission_Membres").filter((x) => x.fields.Commission === commission.id)) {
+            if (!m.fields.Membre) continue;
+            await ctx.api.create("Compositions", {
+              Affaire: id, Membre: m.fields.Membre, Role: m.fields.Role || "Membre",
+              Source: commission.fields.Nom || "Commission",
+            });
+          }
+        }
+      }
       // La victime désignée à la saisine est rattachée d'office (qualité
       // Victime). Donnée aberrante : la victime serait la personne poursuivie
       // — on ignore alors le rattachement, le mis en cause figure déjà.
@@ -173,6 +270,8 @@ export function renderNouvelleAffaire(cont, ctx) {
         "Si elle est connue à la saisine, la victime figure d'office dans la carte « Suivi en ligne » de l'affaire."),
       champLibelle("Auteur des poursuites", selAuteur),
       champLibelle("Procédure", selProcedure),
+      champLibelle("Commission de jugement (facultatif)", selCommission),
+      zoneAdhoc,
       champLibelle("Catégorie de faits", selMotif),
       champLibelle("Résumé des faits", inpResume),
       champLibelle("Fichier de saisine (facultatif)", inpFichier),

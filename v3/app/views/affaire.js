@@ -5,7 +5,7 @@
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
-import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, estSusceptibleDeRecours } from "../../schema.js";
+import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, ROLES_PARTICIPATION, estSusceptibleDeRecours } from "../../schema.js";
 import { formeParticipation, supprimeParticipation } from "./seance.js";
 import { rendDocument, telecharge, nomComplet } from "../generation.js";
 import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
@@ -152,6 +152,9 @@ export function renderAffaire(cont, ctx) {
   } else {
     cont.append(principal);
   }
+  // Resynchronisation silencieuse des suivis actifs : la copie publique
+  // suit la vie du dossier (actes, documents, pièces) sans geste à réclamer.
+  if (role.ecriture) resynchroniseSuivisActifs(affaire, ctx).catch(() => {});
 }
 
 
@@ -253,10 +256,37 @@ function entete(affaire, ctx) {
 // agit dès l'ouverture, sans chercher les boutons en bas de page.
 function actionsEntete(affaire, ctx) {
   if (!roleActif().ecriture) return null;
-  return h("div", { class: "entete-actions" },
+  const boutons = [
     h("button", { class: "btn", id: "btn-nouvel-acte", onclick: () => formeActe(affaire, ctx) }, icone("doc"), "Enregistrer un acte"),
     h("button", { class: "btn btn-secondaire", id: "btn-nouveau-document", onclick: () => ctx.navigue("#/document/" + affaire.id) }, icone("doc"), "Générer un document"),
-    h("button", { class: "btn btn-secondaire", id: "btn-nouvelle-piece", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce"));
+    h("button", { class: "btn btn-secondaire", id: "btn-nouvelle-piece", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce"),
+  ];
+  // Carte 122 : l'affaire simplifiée (R. 811-40) peut retomber dans la
+  // voie ordinaire à la main (refus, rejet ou silence sur l'homologation).
+  if (suitProcedureR811_40(affaire.fields)) boutons.push(
+    h("button", {
+      class: "btn btn-secondaire", id: "btn-bascule-ordinaire",
+      title: "R. 811-40 : refus, rejet ou silence sur l'homologation",
+      onclick: () => confirmeBasculeOrdinaire(affaire, ctx),
+    }, icone("retour"), "Basculer vers la voie ordinaire"));
+  return h("div", { class: "entete-actions" }, ...boutons);
+}
+
+// Bascule manuelle R. 811-40 : l'affaire quitte la procédure simplifiée
+// et reprend son cours dans la voie ordinaire, dans le même dossier.
+function confirmeBasculeOrdinaire(affaire, ctx) {
+  modal("Basculer vers la voie ordinaire", h("div", {},
+    h("p", { style: "margin-top:0" },
+      "L'affaire quitte la procédure simplifiée (R. 811-40) et reprend son cours dans la voie ordinaire, dans le même dossier. Les actes déjà enregistrés sont conservés."),
+    h("p", { class: "muted petit" },
+      "Cas visé : refus, rejet ou silence sur l'homologation de la proposition de sanction.")), [{
+    libelle: "Basculer l'affaire",
+    fait: async () => {
+      await ctx.api.update("Affaires", affaire.id, { Procedure: "Ordinaire", Voie_procedure: "Usagers — Ordinaire" });
+      await ctx.recharge();
+      annonce("Affaire basculée dans la voie ordinaire.");
+    },
+  }]);
 }
 
 // ---- Panneau latéral de la fiche : Assistant IA et Discussion en onglets verticaux ----
@@ -1386,6 +1416,33 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
   if (hab) actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, champsHab]);
   else actions.push(["AddRecord", "Pub_Habilitations", null, champsHab]);
 
+  // Lignes voulues : la même source (etatPublicSuivi) sert la publication
+  // et la resynchronisation silencieuse — pas de divergence entre gestes.
+  const { evts, docs } = etatPublicSuivi(store, affaire, personne, { cle, jeton, mail });
+  if (evts.length) actions.push(["BulkAddRecord", "Pub_Evenements", evts.map(() => null), enColonnes(evts)]);
+  if (docs.length) actions.push(["BulkAddRecord", "Pub_Documents", docs.map(() => null), enColonnes(docs)]);
+
+  // Courriel du secrétariat : la vue publique l'affiche comme contact.
+  const section = store.parId("Sections", affaire.fields.Section);
+  const courriel = section ? section.fields.Email || "" : "";
+  if (courriel) {
+    const ligne = store.table("Pub_Parametres").find((r) => r.fields.Cle === "courriel");
+    if (ligne) actions.push(["UpdateRecord", "Pub_Parametres", ligne.id, { Valeur: courriel }]);
+    else actions.push(["AddRecord", "Pub_Parametres", null, { Cle: "courriel", Valeur: courriel }]);
+  }
+  return actions;
+}
+
+// Lignes publiques voulues pour une habilitation : les événements (étapes
+// de la voie, actes, séances) et les documents communicables — les
+// documents destinés à la personne ET les pièces actives du dossier (le
+// PV de fraude, les pièces du dirigeant...), en métadonnées seulement
+// (aucune pièce jointe publique). Publication et resynchronisation lisent
+// la même source : le mis en cause voit toujours ce que la copie dit.
+const CLES_LIGNE_EVT = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Date", "Titre", "Detail", "Etape", "Type", "Ordre"];
+const CLES_LIGNE_DOC = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Nom", "Objet", "Categorie", "Statut", "Date"];
+
+function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail }) {
   // Événements : les étapes de la voie (le chemin), les actes (le parcouru),
   // les séances de l'affaire (l'audience, tenue ou à venir).
   const voie = affaire.fields.Voie_procedure;
@@ -1415,11 +1472,9 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
       Detail: [s.fields.Heure, s.fields.Lieu].filter(Boolean).join(" — "),
       Etape: eta ? eta.fields.Libelle : "", Type: "seance", Ordre: eta ? eta.fields.Ordre : 500 });
   }
-  if (evts.length) actions.push(["BulkAddRecord", "Pub_Evenements", evts.map(() => null), enColonnes(evts)]);
-
-  // Documents communicables : ceux de l'affaire destinés à la personne
-  // (aucune pièce jointe publique en V1 : la vue n'affiche que des métadonnées).
-  const lignesDocs = store.documents(affaire.id)
+  // Documents communicables : ceux de l'affaire destinés à la personne,
+  // puis les pièces actives du dossier (métadonnées seulement).
+  const docs = store.documents(affaire.id)
     .filter((d) => d.fields.Destinataire_pers === personne.id)
     .map((d) => {
       const trame = store.parId("Trames", d.fields.Trame) || { fields: {} };
@@ -1430,17 +1485,60 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
         Categorie: format.fields.Nom || "", Statut: d.fields.Statut || "", Date: d.fields.Date || null,
       };
     });
-  if (lignesDocs.length) actions.push(["BulkAddRecord", "Pub_Documents", lignesDocs.map(() => null), enColonnes(lignesDocs)]);
-
-  // Courriel du secrétariat : la vue publique l'affiche comme contact.
-  const section = store.parId("Sections", affaire.fields.Section);
-  const courriel = section ? section.fields.Email || "" : "";
-  if (courriel) {
-    const ligne = store.table("Pub_Parametres").find((r) => r.fields.Cle === "courriel");
-    if (ligne) actions.push(["UpdateRecord", "Pub_Parametres", ligne.id, { Valeur: courriel }]);
-    else actions.push(["AddRecord", "Pub_Parametres", null, { Cle: "courriel", Valeur: courriel }]);
+  for (const p of store.pieces(affaire.id)) {
+    docs.push({
+      Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Actif: true,
+      Nom: p.fields.Designation || "Pièce",
+      Objet: "Pièce du dossier" + (p.fields.Dossier ? " — " + p.fields.Dossier : ""),
+      Categorie: p.fields.Nature || "Pièce",
+      Statut: "Pièce du dossier",
+      Date: p.fields.Date_piece || null,
+    });
   }
-  return actions;
+  return { evts, docs };
+}
+
+// Resynchronisation silencieuse : à l'ouverture de la fiche, chaque suivi
+// actif de l'affaire se compare à sa copie publique (événements, documents,
+// pièces, étape) et se république à l'identique si un écart existe — sans
+// modale ni annonce. Le geste manuel (« Resynchroniser ») reste possible.
+async function resynchroniseSuivisActifs(affaire, ctx) {
+  const { store } = ctx;
+  const sig = (l) => JSON.stringify(l);
+  for (const acces of store.table("Suivi_Acces")
+      .filter((a) => a.fields.Affaire === affaire.id && a.fields.Actif && a.fields.Jeton)) {
+    const cle = acces.fields.Cle_habilitation;
+    const jeton = acces.fields.Jeton;
+    const personne = store.parId("Personnes", acces.fields.Personne) || { fields: {} };
+    const voulu = etatPublicSuivi(store, affaire, personne,
+      { cle, jeton, mail: acces.fields.Email_compte || "" });
+    // La comparaison se fait sur les lignes réelles de l'API, pas sur le
+    // cache du store : applique ne recharge pas le store, et le cache
+    // resterait périmé d'une ouverture à l'autre (la resync se serait
+    // rejouée à chaque ouverture de fiche).
+    const pareil = async (table, lignes, cles) => {
+      const attendu = lignes.map(sig).sort().join("|");
+      const existant = (await ctx.api.list(table))
+        .filter((r) => r.fields.Cle_habilitation === cle)
+        .map((r) => sig(Object.fromEntries(cles.map((c) => [c, r.fields[c] === undefined ? null : r.fields[c]]))))
+        .sort().join("|");
+      return attendu === existant;
+    };
+    const hab = (await ctx.api.list("Pub_Habilitations")).find((r) => r.fields.Cle_habilitation === cle);
+    const etapeOk = hab && hab.fields.Actif === true &&
+      String(hab.fields.Etape || "") === String(affaire.fields.Etat || "");
+    if (await pareil("Pub_Evenements", voulu.evts, CLES_LIGNE_EVT) &&
+        await pareil("Pub_Documents", voulu.docs, CLES_LIGNE_DOC) && etapeOk) continue;
+    await ctx.api.applique(actionsPubliques(store, affaire, personne,
+      { cle, jeton, mail: acces.fields.Email_compte || "", qualite: acces.fields.Qualite || "", actif: true }));
+    try {
+      await ctx.api.create("Suivi_Journal", {
+        Date: new Date().toISOString(), Action: "resynchronisation",
+        Cle_habilitation: cle, Succes: true,
+        Detail: "Mise à jour automatique à l'ouverture de la fiche.",
+      });
+    } catch { /* la journalisation ne doit jamais casser le geste */ }
+  }
 }
 
 /* ---- Recours : les recours formés contre les décisions définitives ---- */
@@ -1485,9 +1583,14 @@ function carteRecours(affaire, ctx) {
 // classement, interlocutoire) est définitive d'emblée.
 function badgeStatutDecision(d, store) {
   if (!estSusceptibleDeRecours(d.fields)) return h("span", { class: "badge badge-vert" }, "Définitive");
-  const enCours = store.table("Recours").some((r) =>
-    r.fields.Decision === d.id && !String(r.fields.Issue || "").trim());
+  // Carte 117 : le formulaire écrit « En cours » (et une ligne ancienne
+  // peut laisser l'issue vide) — les deux maintiennent la décision non
+  // définitive. Dès qu'un recours est jugé (issue autre qu'« En cours »),
+  // la décision devient définitive, sans attendre la fin du délai d'appel.
+  const recours = store.table("Recours").filter((r) => r.fields.Decision === d.id);
+  const enCours = recours.some((r) => String(r.fields.Issue || "En cours").trim() === "En cours");
   if (enCours) return h("span", { class: "badge badge-orange" }, "Non définitive");
+  if (recours.length) return h("span", { class: "badge badge-vert" }, "Définitive");
   const fin = String(d.fields.Fin_delai_appel || "").slice(0, 10);
   return fin && fin <= aujourdhui()
     ? h("span", { class: "badge badge-vert" }, "Définitive")
@@ -1617,8 +1720,9 @@ function carteCommission(affaire, ctx) {
   carte.append(h("h3", { class: "titre-bloc" }, "Commission"));
   const seances = seancesExamen(affaire, store);
   if (!seances.length) {
+    carte.append(blocCompositionPrevue(affaire, ctx));
     carte.append(h("p", { class: "vide" },
-      "Aucune séance d'examen : la commission n'est pas encore composée. Programmer la séance crée le lien et ouvre la composition."));
+      "Aucune séance d'examen : programmer la séance reprend la composition prévue et ouvre la composition effective."));
     if (role.ecriture) {
       carte.append(h("button", {
         class: "btn btn-secondaire btn-petit", id: "btn-seance-examen",
@@ -1642,6 +1746,96 @@ function carteCommission(affaire, ctx) {
       }, icone("plus"), "Programmer une autre séance")));
   }
   return carte;
+}
+
+// Composition prévue (table Compositions) : la commission de jugement
+// se compose dès l'enregistrement de l'affaire, depuis une commission
+// pré-enregistrée ou ad hoc. Elle reste modifiable tant qu'aucune séance
+// n'est programmée ; la séance la matérialise en participations.
+function blocCompositionPrevue(affaire, ctx) {
+  const { store } = ctx;
+  const role = roleActif();
+  const lignes = store.table("Compositions").filter((c) => c.fields.Affaire === affaire.id && c.fields.Membre);
+  const bloc = h("div", { id: "composition-prevue" });
+  bloc.append(h("div", { style: "display:flex;align-items:baseline;gap:0.6rem;margin:0.4rem 0;flex-wrap:wrap" },
+    h("h4", { class: "titre-bloc", style: "margin:0" }, "Composition prévue"),
+    lignes.length ? h("span", { class: "badge badge-neutre" },
+      lignes.length + " membre" + (lignes.length > 1 ? "s" : "")) : null,
+    lignes.length && lignes[0].fields.Source
+      ? h("span", { class: "muted petit" }, "source : " + lignes[0].fields.Source) : null));
+  if (!lignes.length) {
+    bloc.append(h("p", { class: "muted petit", style: "margin:0.2rem 0" },
+      "Aucune composition prévue : elle se règle à l'enregistrement de l'affaire, ou ci-dessous."));
+  } else {
+    bloc.append(h("table", { class: "tableau" },
+      h("thead", {}, h("tr", {},
+        h("th", {}, "Membre"), h("th", {}, "Rôle"),
+        role.ecriture ? h("th", { class: "sr-only", scope: "col" }, "Actions") : null)),
+      h("tbody", {}, ...lignes.map((c) => h("tr", {},
+        h("td", {}, nomMembreCommission(store, c.fields.Membre)),
+        h("td", {}, c.fields.Role || "—"),
+        role.ecriture
+          ? h("td", { style: "display:flex;gap:6px;justify-content:flex-end" },
+              h("button", {
+                class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+                title: "Retirer de la composition prévue",
+                "aria-label": "Retirer " + nomMembreCommission(store, c.fields.Membre) + " de la composition prévue",
+                onclick: async () => {
+                  if (!await ctx.api.supprime("Compositions", c.id)) {
+                    await ctx.api.update("Compositions", c.id, { Membre: null });
+                  }
+                  await ctx.recharge();
+                },
+              }, icone("corbeille")))
+          : h("td", {}))))));
+  }
+  if (role.ecriture) {
+    bloc.append(h("button", {
+      class: "btn btn-secondaire btn-petit", style: "margin-top:0.4rem", id: "btn-ajouter-composition",
+      onclick: () => formeCompositionPrevue(affaire, ctx),
+    }, icone("plus"), "Ajouter un membre à la composition prévue"));
+  }
+  return bloc;
+}
+
+// Ajout d'une ligne à la composition prévue : la modale reste ouverte
+// pour enchaîner les membres, comme la composition d'une séance.
+function formeCompositionPrevue(affaire, ctx) {
+  const { store } = ctx;
+  const membresSection = store.membres(affaire.fields.Section);
+  const deja = store.table("Compositions")
+    .filter((c) => c.fields.Affaire === affaire.id)
+    .map((c) => c.fields.Membre).filter(Boolean);
+  const selM = h("select", { "aria-label": "Membre" },
+    h("option", { value: "" }, "— choisir —"),
+    ...membresSection.filter((m) => !deja.includes(m.id))
+      .map((m) => h("option", { value: String(m.id) }, nomMembreCommission(store, m.id))));
+  const selR = h("select", { "aria-label": "Rôle" },
+    ...ROLES_PARTICIPATION.map((r) => h("option", { value: r }, r)));
+  selR.value = "Membre";
+  modal("Composition prévue — " + (affaire.fields.Numero || "affaire"),
+    h("div", { style: "display:grid;gap:0.6rem" },
+      champLibelle("Membre", selM),
+      champLibelle("Rôle", selR),
+      h("p", { class: "muted petit", style: "margin:0" },
+        "La composition prévue précède la séance : programmer la séance la reprend telle quelle.")),
+    [{
+      libelle: "Ajouter",
+      ferme: false,
+      fait: async () => {
+        if (!selM.value) throw new Error("Choisir un membre.");
+        await ctx.api.create("Compositions", {
+          Affaire: affaire.id, Membre: Number(selM.value), Role: selR.value, Source: "Ad hoc",
+        });
+        deja.push(Number(selM.value));
+        selM.value = "";
+        for (const o of [...selM.querySelectorAll("option")]) {
+          if (o.value && deja.includes(Number(o.value))) o.remove();
+        }
+        await ctx.recharge();
+        annonce("Membre ajouté à la composition prévue.");
+      },
+    }]);
 }
 
 function blocCommissionAffaire(affaire, seance, ctx) {
@@ -1902,6 +2096,14 @@ function modalSeanceExamen(affaire, ctx) {
         Affaire: affaire.id, Type: "Séance", Date: inpDate.value,
         Seance: idSeance, Objet: "Examen de l'affaire",
       });
+      // La composition prévue à l'enregistrement devient la composition
+      // effective : chaque ligne Compositions devient une participation.
+      for (const c of store.table("Compositions").filter((x) => x.fields.Affaire === affaire.id && x.fields.Membre)) {
+        await ctx.api.create("Participations", {
+          Seance: idSeance, Affaire: affaire.id,
+          Membre: c.fields.Membre, Role: c.fields.Role || "Membre",
+        });
+      }
       await ctx.recharge();
       annonce("Séance du " + inpDate.value + " programmée : l'affaire y est examinée.");
       const seance = ctx.store.seance(idSeance);

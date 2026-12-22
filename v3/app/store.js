@@ -7,6 +7,7 @@ import { isoLocale } from "./ui.js";
 const TABLES = [
   "Etablissement", "Sections", "Secretaires", "Attributions", "Membres", "Personnes",
   "Affaires", "Actes", "Pieces", "Seances", "Participations",
+  "Commissions", "Commission_Membres", "Compositions",
   "Decisions", "Recours", "Documents", "Catalogues", "Etapes", "Documents_actes",
   "Trames", "Formats", "Destinataires", "Messages", "GristHidden_IA",
   "Jonctions", "Affaire_Personnes", "Suivi_Acces", "Suivi_Journal", "Parametres",
