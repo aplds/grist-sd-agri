@@ -6,6 +6,7 @@
 :root {
   --brand: #000091;
   --brand-dark: #1212ff;
+  --brand-hover: #1212ff;
   --brand-soft: #e3e3fd;
   --ink: #161616;
   --ink-2: #3a3a3a;
@@ -16,10 +17,11 @@
   --bg-alt: #f6f6f6;
   --bg-contrast: #eeeeee;
   --radius: 4px;
-  --radius-carte: 14px;
+  --radius-carte: 12px;
   --radius-bouton: 8px;
   --focus: #0a76f6;
   --success: #18753c;
+  --success-fort: #14603a;
   --success-bg: #b8fec9;
   --warning: #b34000;
   --warning-bg: #ffe9e6;
@@ -27,6 +29,7 @@
   --error-bg: #ffdedd;
   --info: #0063cb;
   --info-bg: #e8edff;
+  --surlignage: #fff1a8;
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -36,6 +39,23 @@
   --t-md: .9375rem;
   --t-lg: 1rem;
   --t-xl: 1.125rem;
+  --t-2xl: 1.5rem;
+
+  /* Echelle d'espacement DS v2 : base 4 px, aucune autre valeur pour les
+     gap des composants (regle verifiee par v3/test/audit-design.js). */
+  --es-1: 4px;  --es-2: 8px;  --es-3: 12px;
+  --es-4: 16px; --es-6: 24px; --es-8: 32px;
+
+  /* Hauteurs de controles : trois tailles, une seule par barre d'outils. */
+  --h-mini: 24px; --h-compact: 32px; --h-standard: 40px;
+
+  /* Rayons : selon le role de la surface (interne, controle, surface). */
+  --rayon-xs: 4px; --rayon-s: 8px; --rayon-m: 12px;
+
+  /* Elevation : ordre garanti ; le panneau de recherche passe au-dessus
+     des modales (correctif de la mission qc2). */
+  --z-sticky: 10; --z-flottant: 30; --z-modale: 100;
+  --z-combobox: 200; --z-toast: 300;
 
   color-scheme: light;
 }
@@ -51,6 +71,7 @@
   --bg-alt: #14161d;
   --bg-contrast: #272b35;
   --success: #7fd8a3;
+  --success-fort: #99e0b4;
   --success-bg: #1e3b2b;
   --warning: #f5b183;
   --warning-bg: #3b2716;
@@ -58,10 +79,12 @@
   --error-bg: #3d1f1c;
   --info: #9dbcff;
   --info-bg: #1f2b49;
+  --surlignage: #665617;
   --focus: #7fb0ff;
   --ombre-carte: 0 2px 10px rgba(0, 0, 0, 0.3);
   --ombre-carte-forte: 0 10px 30px rgba(0, 0, 0, 0.45);
   --brand: #8f92ff;
+  --brand-hover: #a3a6ff;
   --brand-soft: #262a44;
   color-scheme: dark;
 }
@@ -96,4 +119,11 @@
   --ombre-vive: 0 2px 8px rgba(0, 0, 0, 0.18);
   --ombre-carte: 0 2px 10px rgba(22, 22, 22, 0.05);
   --ombre-carte-forte: 0 10px 30px rgba(22, 22, 22, 0.08);
+}
+
+/* Mode sombre : le texte inverse des boutons pleins suit le theme.
+   L'alias --texte-inv est defini plus haut dans un :root, la surcharge
+   doit donc venir apres lui pour l'emporter. */
+[data-theme="sombre"] {
+  --texte-inv: #14161d;
 }

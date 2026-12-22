@@ -1,6 +1,6 @@
 // Fiche affaire v3 : chronologie des actes, prochaine action, documents
-// attendus, décisions et pièces — selon le rôle (l'agent ne voit que
-// l'état ; le président ne voit que les documents finalisés).
+// attendus, décisions et pièces — selon le rôle (le président ne voit
+// que les documents finalisés).
 
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
@@ -9,7 +9,7 @@ import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFF
 import { formeParticipation, supprimeParticipation } from "./seance.js";
 import { rendDocument, telecharge, nomComplet } from "../generation.js";
 import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
-import { litConfig, configUtilisable, appelIA, messagesIA } from "../ia.js";
+import { litConfig, configUtilisable, appelIA, messagesIA, rendMarkdown } from "../ia.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 import { construitZip } from "../zip.js";
 import { controlesRegularite, controlesEnDefaut, LIBELLE_STATUT_CONTROLE, CLASSE_STATUT_CONTROLE, butoirInstruction } from "../controles.js";
@@ -235,8 +235,8 @@ function entete(affaire, ctx) {
   const f = affaire.fields;
   const role = roleActif();
   return h("section", { class: "carte carte-entete etat-" + familleEtat(f.Etat) },
-    h("div", { style: "display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center" },
-      h("h1", { style: "margin-right:auto" }, f.Numero || "Affaire"),
+    h("div", { class: "entete-ligne" },
+      h("h1", {}, f.Numero || "Affaire"),
       badgeEtat(f.Etat),
       f.Voie_procedure ? h("span", { class: "badge badge-neutre" }, f.Voie_procedure) : null,
       badgeEcheance(f.Prochaine_echeance),
@@ -474,6 +474,7 @@ function liensFichier(p, ctx) {
     return h("span", { style: "margin-right:8px;white-space:nowrap" },
       nom ? h("span", { class: "nom-fichier" }, nom) : null,
       (taille !== null && taille !== undefined) ? h("span", { class: "taille-fichier" }, "(" + fmtTaille(taille) + ")") : null,
+      boutonApercuFichier(ctx, id, nom || "le fichier de la pièce"),
       h("a", {
         class: "btn btn-petit btn-secondaire btn-icone",
         href: ctx.api.urlFichier(id), target: "_blank", rel: "noopener",
@@ -484,6 +485,70 @@ function liensFichier(p, ctx) {
   });
 }
 
+
+// Nature d'un fichier par ses premiers octets (signature binaire) : PDF
+// ou image, seuls formats prévisualisables sans lecteur dédié. Le même
+// test que la vue publique (public/app.js).
+function natureOctets(o) {
+  if (o && o.length > 4 && o[0] === 0x25 && o[1] === 0x50 && o[2] === 0x44 && o[3] === 0x46) return "application/pdf";
+  if (o && o.length > 8 && o[0] === 0x89 && o[1] === 0x50 && o[2] === 0x4e && o[3] === 0x47) return "image/png";
+  if (o && o.length > 3 && o[0] === 0xff && o[1] === 0xd8 && o[2] === 0xff) return "image/jpeg";
+  return null;
+}
+
+// Aperçu d'un fichier du document (modale, motif de la vue publique) :
+// le fichier est téléchargé avec le jeton courant puis transformé en
+// objet URL locale — les PDF s'affichent dans une iframe blob, les
+// images en <img>, les autres formats renvoient au téléchargement.
+function ouvreApercuFichier(ctx, idPiece, nom) {
+  const cadre = h("div", { class: "apercu-cadre" },
+    h("p", { class: "muted apercu-attente" }, "Chargement de l'aperçu…"));
+  modal("Aperçu — " + (nom || "pièce"), h("div", {},
+    cadre,
+    h("div", { class: "apercu-actions" },
+      h("a", {
+        class: "btn btn-secondaire btn-petit", style: "text-decoration:none",
+        href: ctx.api.urlFichier(idPiece), target: "_blank", rel: "noopener",
+      }, icone("telecharger"), "Télécharger"))), [], { large: true });
+  (async () => {
+    try {
+      const rep = await fetch(ctx.api.urlFichier(idPiece));
+      if (!rep.ok) throw new Error("HTTP " + rep.status);
+      const octets = new Uint8Array(await rep.arrayBuffer());
+      const nature = natureOctets(octets);
+      if (!nature) {
+        cadre.replaceChildren(h("p", { class: "apercu-notice" },
+          "Ce format ne peut pas être prévisualisé ici : téléchargez le fichier pour l'ouvrir."));
+        return;
+      }
+      const obj = URL.createObjectURL(new Blob([octets], { type: nature }));
+      if (nature === "application/pdf") {
+        cadre.replaceChildren(h("iframe", {
+          class: "apercu-pdf",
+          title: "Aperçu de " + (nom || "la pièce"),
+          src: obj,
+        }));
+      } else {
+        cadre.replaceChildren(h("img", {
+          alt: "Aperçu de " + (nom || "la pièce"),
+          src: obj,
+        }));
+      }
+    } catch (e) {
+      cadre.replaceChildren(h("p", { class: "apercu-notice" },
+        "L'aperçu n'a pas pu être chargé (" + String(e) + "). Téléchargez le fichier ou réessayez."));
+    }
+  })();
+}
+
+function boutonApercuFichier(ctx, idPiece, nom) {
+  return h("button", {
+    class: "btn btn-petit btn-secondaire btn-icone",
+    title: "Aperçu de " + (nom || "la pièce"),
+    "aria-label": "Aperçu de " + (nom || "la pièce"),
+    onclick: () => ouvreApercuFichier(ctx, idPiece, nom),
+  }, icone("oeil"));
+}
 
 // Arborescence des pièces : chaque pièce porte un chemin de dossier libre
 // (« Dirigeant/Rapports ») ; les niveaux s'imbriquent et les pièces sans
@@ -916,6 +981,7 @@ function boutonVersionSignee(d, ctx, role) {
     } catch (e) { alerte(document.body, String(e)); }
   });
   return h("span", { style: "white-space:nowrap" },
+    ids.length ? boutonApercuFichier(ctx, ids[0], "la version signée du document") : null,
     ids.length ? h("a", {
       class: "btn btn-petit btn-secondaire btn-icone",
       href: ctx.api.urlFichier(ids[0]), target: "_blank", rel: "noopener",
@@ -935,8 +1001,50 @@ function boutonVersionSignee(d, ctx, role) {
 // Assistant IA contextuel (onglet du panneau latéral) : fil de
 // conversation en session, le contexte est celui de l'affaire ouverte.
 // La configuration (clé comprise) reste dans les réglages.
+//
+// Le fil VIT HORS DU DOM : app.js recharge les données toutes les POLL_MS
+// et rend() recrée alors toute la vue (panneau compris), ce qui vidait
+// la conversation à chaque cycle. L'état de chaque affaire vit donc dans
+// filsIA (en mémoire de session) et se rejoue à chaque affichage ; la
+// réponse en cours d'élaboration y est aussi inscrite dès la question,
+// puis comblée à l'arrivée — le rechargement périodique ne fait plus
+// perdre ni le fil, ni la question en cours.
+const filsIA = new Map(); // id d'affaire -> { messages: [{ q, r, erreur }] }
+
+// Bulles d'un tour : la question reste en texte brut, la réponse passe par
+// rendMarkdown (échappement complet du HTML puis gras, italique, code,
+// puces, titres).
+function bulleTour(m) {
+  const bulles = [h("div", { class: "ia-bulle ia-question" }, m.q)];
+  if (m.erreur) {
+    bulles.push(h("div", { class: "ia-bulle ia-erreur" }, m.erreur));
+  } else if (m.r) {
+    const b = h("div", { class: "ia-bulle" });
+    b.append(rendMarkdown(m.r));
+    bulles.push(b);
+  } else {
+    bulles.push(h("div", { class: "ia-bulle muted" }, "L'assistant prépare sa réponse…"));
+  }
+  return bulles;
+}
+
 function contenuAssistant(affaire, ctx, cfg) {
-  const fil = h("div", { class: "ia-fil", role: "log", "aria-label": "Conversation avec l'assistant" });
+  const etat = filsIA.get(affaire.id) || { messages: [] };
+  filsIA.set(affaire.id, etat);
+  const idFil = "ia-fil-" + affaire.id;
+  const fil = h("div", {
+    class: "ia-fil", role: "log", id: idFil,
+    "aria-label": "Conversation avec l'assistant",
+  });
+  // Rejoue tout l'historique dans le fil affiché (au montage et à chaque
+  // arrivée de réponse : le fil du DOM courant est retrouvé par id, que
+  // rend() l'ait recréé ou non).
+  const rejoue = () => {
+    const courant = document.getElementById(idFil) || fil;
+    courant.replaceChildren(...etat.messages.flatMap((m) => bulleTour(m)));
+    courant.scrollTop = courant.scrollHeight;
+  };
+  rejoue();
   const zone = h("textarea", {
     rows: 2, placeholder: "Poser une question sur cette affaire…",
     "aria-label": "Question à l'assistant IA",
@@ -946,19 +1054,17 @@ function contenuAssistant(affaire, ctx, cfg) {
     if (!question) { zone.focus(); return; }
     btn.disabled = true;
     zone.value = "";
-    fil.append(h("div", { class: "ia-bulle ia-question" }, question));
-    const attente = h("div", { class: "ia-bulle muted" }, "L'assistant prépare sa réponse…");
-    fil.append(attente);
-    fil.scrollTop = fil.scrollHeight;
+    etat.messages.push({ q: question });
+    if (etat.messages.length > 50) etat.messages.splice(0, etat.messages.length - 50);
+    rejoue();
+    const tour = etat.messages[etat.messages.length - 1];
     try {
-      const texte = await appelIA(cfg, messagesIA(cfg, affaire, ctx, question));
-      attente.replaceChildren(texte);
-      attente.classList.remove("muted");
+      tour.r = await appelIA(cfg, messagesIA(cfg, affaire, ctx, question));
     } catch (e) {
-      attente.replaceChildren(String(e.message || e));
+      tour.erreur = String(e.message || e);
     } finally {
       btn.disabled = false;
-      fil.scrollTop = fil.scrollHeight;
+      rejoue();
     }
   } }, icone("ia"), "Demander");
   return h("div", { class: "panneau-page", role: "tabpanel", id: "panneau-assistant", "aria-labelledby": "onglet-assistant" },
@@ -1492,11 +1598,20 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
     return actions;
   }
 
+  // En-tête de la vue publique : le nom de l'affaire (qualité de l'auteur
+  // des poursuites c/ nom de la personne poursuivie), la section compétente
+  // et son courriel (mail de contact dynamique de l'espace de suivi).
+  const section = store.parId("Sections", affaire.fields.Section);
+  const poursuivi = store.parId("Personnes", affaire.fields.Poursuivi);
+  const nomPoursuivi = poursuivi ? poursuivi.fields.NOM || "" : "";
   const champsHab = {
     Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Qualite: qualite, Actif: true,
     Numero_affaire: affaire.fields.Numero || "",
     Prenom: (personne && personne.fields.Prenom) || "", NOM: (personne && personne.fields.NOM) || "",
     Etape: affaire.fields.Etat || "",
+    Nom_affaire: [affaire.fields.Auteur_poursuites || "", nomPoursuivi].filter(Boolean).join(" c/ "),
+    Section: section ? section.fields.Structure || "" : "",
+    Email_section: section ? section.fields.Email || "" : "",
   };
   if (hab) actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, champsHab]);
   else actions.push(["AddRecord", "Pub_Habilitations", null, champsHab]);
@@ -1508,8 +1623,8 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
   if (evts.length) actions.push(["BulkAddRecord", "Pub_Evenements", evts.map(() => null), enColonnes(evts)]);
   if (docs.length) actions.push(["BulkAddRecord", "Pub_Documents", docs.map(() => null), enColonnes(docs)]);
 
-  // Courriel du secrétariat : la vue publique l'affiche comme contact.
-  const section = store.parId("Sections", affaire.fields.Section);
+  // Courriel du secrétariat : repli global de la vue publique (le courriel
+  // spécifique à la section suit chaque ligne d'habilitation).
   const courriel = section ? section.fields.Email || "" : "";
   if (courriel) {
     const ligne = store.table("Pub_Parametres").find((r) => r.fields.Cle === "courriel");
@@ -1986,7 +2101,7 @@ function blocCompositionPrevue(affaire, ctx) {
   const role = roleActif();
   const lignes = store.table("Compositions").filter((c) => c.fields.Affaire === affaire.id && c.fields.Membre);
   const bloc = h("div", { id: "composition-prevue" });
-  bloc.append(h("div", { style: "display:flex;align-items:baseline;gap:0.6rem;margin:0.4rem 0;flex-wrap:wrap" },
+  bloc.append(h("div", { style: "display:flex;align-items:baseline;gap:var(--es-2);margin:0.4rem 0;flex-wrap:wrap" },
     h("h4", { class: "titre-bloc", style: "margin:0" }, "Composition prévue"),
     lignes.length ? h("span", { class: "badge badge-neutre" },
       lignes.length + " membre" + (lignes.length > 1 ? "s" : "")) : null,
@@ -2043,7 +2158,7 @@ function formeCompositionPrevue(affaire, ctx) {
     ...ROLES_PARTICIPATION.map((r) => h("option", { value: r }, r)));
   selR.value = "Membre";
   modal("Composition prévue — " + (affaire.fields.Numero || "affaire"),
-    h("div", { style: "display:grid;gap:0.6rem" },
+    h("div", { style: "display:grid;gap:var(--es-2)" },
       champLibelle("Membre", selM),
       champLibelle("Rôle", selR),
       h("p", { class: "muted petit", style: "margin:0" },
@@ -2071,7 +2186,7 @@ function blocCommissionAffaire(affaire, seance, ctx) {
   const { store } = ctx;
   const role = roleActif();
   const parts = store.participations(seance.id, affaire.id).filter((p) => p.fields.Membre);
-  const tete = h("div", { style: "display:flex;align-items:baseline;gap:0.6rem;margin:0.9rem 0 0.4rem" },
+  const tete = h("div", { style: "display:flex;align-items:baseline;gap:var(--es-2);margin:0.9rem 0 0.4rem" },
     h("a", { href: "#/seance/" + seance.id },
       "Séance du " + fmtDate(seance.fields.Date) + (seance.fields.Type ? " — " + seance.fields.Type : "")),
     h("span", { class: "badge badge-neutre" },

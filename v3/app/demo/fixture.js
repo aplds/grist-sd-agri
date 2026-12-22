@@ -39,7 +39,7 @@ export function demo() {
       Dirigeant: "Mme la directrice générale", Qualite_dirigeant: "Directrice générale",
       Entete_documents: "Bloc marque Marianne + logo établissement",
     } }],
-    Secretaires: [{ id: 1, fields: { Prenom: "Sylvie", NOM: "BERTRAND", Fonction: "Secrétaire de section" } }],
+    Secretaires: [{ id: 1, fields: { Civilite: "Mme", Prenom: "Sylvie", NOM: "BERTRAND", Fonction: "Secrétaire de section" } }],
     GristHidden_IA: [{ id: 1, fields: { Url: "https://albert.api.etalab.gouv.fr/v1", Modele: "openweight-small", Cle: "demo", Instructions: "", Actif: true } }],
     Sections: [
       { id: 1, fields: { Structure: "Section disciplinaire des usagers", Type: "Usagers", Portee: "Établissement", Acronyme: "SDU", Active: true, Secretaires: ["L", 1], President: 1, Vice_president: 2, Email: "section.disciplinaire@valmont.fr", Adresse_secreteriat: "1 place de l'Institut" } },

@@ -32,13 +32,29 @@ function escXml(s) {
     .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
-// Alignement et taille lus d'un style en ligne ("text-align: center;
-// font-size: 14pt") : la feuille des trames écrit ses réglages ainsi.
+// Alignement, taille et marges verticales lus d'un style en ligne
+// ("text-align: center; font-size: 14pt; margin: 18px 0 12px") : la feuille
+// des trames écrit ses réglages ainsi. Les marges deviennent des centimètres
+// ODF (fo:margin-top / fo:margin-bottom) : l'espacement entre paragraphes de
+// types différents — titre, corps, signature — survit à l'export.
+function pxEnCm(px) {
+  const v = Number(px);
+  if (!isFinite(v) || v <= 0) return "";
+  return (Math.round(v * 2.54 / 96 * 1000) / 1000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + "cm";
+}
 function styleInline(el) {
   const s = String((el && el.getAttribute && el.getAttribute("style")) || "");
   const align = (s.match(/text-align\s*:\s*(center|right|justify)/) || [])[1] || "";
   const taille = (s.match(/font-size\s*:\s*([\d.]+)pt/) || [])[1] || "";
-  return { align, taille };
+  let margeHaut = (s.match(/margin-top\s*:\s*([\d.]+)px/) || [])[1] || "";
+  let margeBas = (s.match(/margin-bottom\s*:\s*([\d.]+)px/) || [])[1] || "";
+  const court = s.match(/margin\s*:\s*([^;\"']+)/);
+  if (court) {
+    const parts = court[1].trim().split(/\s+/);
+    if (!margeHaut) margeHaut = parts[0].replace("px", "");
+    if (!margeBas) margeBas = (parts.length > 2 ? parts[2] : parts[0]).replace("px", "");
+  }
+  return { align, taille, margeHaut: pxEnCm(margeHaut), margeBas: pxEnCm(margeBas) };
 }
 
 // ------------------------------------------------------------------
@@ -71,11 +87,15 @@ function registreStyles() {
         return nom;
       });
     },
-    paragraphe(align) {
-      if (!align) return "";
-      return enregistre("P|" + align, (i) => {
+    paragraphe(align, margeHaut, margeBas) {
+      if (!align && !margeHaut && !margeBas) return "";
+      return enregistre(["P", align, margeHaut, margeBas].join("|"), (i) => {
         const nom = "P" + i;
-        defs.push('<style:style style:name="' + nom + '" style:family="paragraph"><style:paragraph-properties fo:text-align="' + align + '"/></style:style>');
+        const props = [];
+        if (align) props.push('fo:text-align="' + align + '"');
+        if (margeHaut) props.push('fo:margin-top="' + margeHaut + '"');
+        if (margeBas) props.push('fo:margin-bottom="' + margeBas + '"');
+        defs.push('<style:style style:name="' + nom + '" style:family="paragraph"><style:paragraph-properties ' + props.join(" ") + '/></style:style>');
         return nom;
       });
     },
@@ -174,13 +194,13 @@ function rendSegments(segments, styles, align) {
 }
 
 function paragrapheDe(el, styles, ctx, runInitial) {
-  const { align, taille } = styleInline(el);
+  const { align, taille, margeHaut, margeBas } = styleInline(el);
   const run = { ...(runInitial || {}) };
   if (taille) run.taille = taille;
   const segments = [];
   parseInline(el, run, segments, ctx);
   if (!segments.length) return "";
-  const nomP = styles.paragraphe(align);
+  const nomP = styles.paragraphe(align, margeHaut, margeBas);
   const attribut = nomP ? ' text:style-name="' + nomP + '"' : "";
   return "<text:p" + attribut + ' xml:space="preserve">' + rendSegments(segments, styles, align) + "</text:p>";
 }

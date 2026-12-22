@@ -277,7 +277,7 @@ export function renderNouvelleAffaire(cont, ctx) {
       champLibelle("Fichier de saisine (facultatif)", inpFichier),
       zoneEtat,
       erreur,
-      h("div", { style: "display:flex;gap:0.6rem;margin-top:0.6rem" },
+      h("div", { style: "display:flex;gap:var(--es-2);margin-top:0.6rem" },
         btnEnregistrer,
         h("a", { class: "btn btn-secondaire", href: "#/accueil" }, "Annuler")))));
 }

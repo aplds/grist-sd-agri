@@ -113,10 +113,13 @@ body {
 
 .vide { color: var(--muted); font-style: italic; margin: 4px 0; }
 
-/* ---- carte affaire ---- */
-.carte-affaire .ligne-titre { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.carte-affaire .numero { font-size: 20px; font-weight: 700; color: var(--brand); }
-.carte-affaire .etape-courante { margin-top: 10px; font-size: var(--t-base); }
+/* ---- en-tête de l'affaire ---- */
+.en-tete-affaire { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.en-tete-affaire .numero { margin: 0; font-size: 20px; font-weight: 700; color: var(--brand); }
+.en-tete-affaire .nom-affaire { margin: 2px 0 0; font-size: 16px; font-weight: 600; color: var(--ink); }
+.en-tete-affaire .section-affaire { margin: 2px 0 0; }
+.en-tete-affaire .etape-courante { margin: 10px 0 0; font-size: var(--t-base); }
+.entete-actions { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
 
 /* ---- stepper ---- */
 .stepper { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 0; margin: 14px 0 0; padding: 0; }
@@ -289,15 +292,22 @@ body {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-/* ---- page unique : chronologie à gauche, dossier à droite ---- */
-.page-unique { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+/* ---- page unique : Chronologie, Séances, Dossier (empilées sur mobile) ---- */
+.page-unique { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 6fr); gap: 20px; align-items: start; }
 .page-unique > div { display: grid; gap: 20px; min-width: 0; }
 .actions-doc { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
 @media (max-width: 880px) { .page-unique { grid-template-columns: 1fr; } }
 
-/* ---- dépôt de pièces (personnes concernées) ---- */
-.carte-depot { margin-top: 20px; }
-.depot-formulaire { display: grid; gap: 6px; margin-top: 8px; max-width: 560px; }
+/* ---- envoi d'une pièce (sous-menu de l'en-tête, personnes concernées) ---- */
+.sous-menu {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 30;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--rayon);
+  box-shadow: var(--shadow); padding: 14px; width: min(420px, 92vw);
+  margin: 8px 0 0;
+}
+.sous-menu[hidden] { display: none; }
+.sous-menu .depot-champ p, .sous-menu > p.depot-champ { margin: 0 0 4px; font-weight: 400; }
+.depot-formulaire { display: grid; gap: 6px; max-width: 560px; }
 .depot-champ { font-size: var(--t-sm); font-weight: 600; color: var(--ink); }
 .depot-formulaire input[type="file"] {
   font: inherit; font-size: var(--t-sm); color: var(--ink);
@@ -317,4 +327,4 @@ body {
   padding: 8px 10px; background: var(--bg); resize: vertical;
 }
 .depot-actions { margin-top: 6px; }
-.carte-depot p[role="status"] { margin: 10px 0 0; }
+.sous-menu p[role="status"] { margin: 10px 0 0; }

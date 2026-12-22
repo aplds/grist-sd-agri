@@ -4,36 +4,39 @@
 .doc-editeur {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  gap: 20px;
+  gap: 24px;
   align-items: start;
 }
 
 .doc-reglages { position: sticky; top: 12px; }
 .doc-reglages .carte { display: grid; gap: 12px; }
-.doc-libres { display: grid; gap: 10px; }
+.doc-libres { display: grid; gap: 12px; }
 
 .doc-barre {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--rayon-s);
   background: var(--bg-alt);
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   position: sticky;
   top: 8px;
-  z-index: 5;
+  z-index: var(--z-sticky);
 }
 
 .doc-feuille {
   background: var(--bg-alt);
   border-radius: 8px;
-  padding: 22px 10px 46px;
+  padding: 24px 12px 48px;
 }
 
 /* La page : du papier. Largeur A4, typographie du document final,
-   ombre légère pour le relief, anneau discret au focus. */
+   ombre légère pour le relief, anneau discret au focus.
+   Marqueur papier : jusqu'à « fin du papier », les couleurs littérales
+   sont admises (le papier reste hors design system, vérifié par
+   v3/test/audit-design.js). */
 .doc-page {
   width: 21cm;
   max-width: 100%;
@@ -89,8 +92,9 @@
   max-width: 53mm;
   width: auto;
 }
+/* fin du papier */
 
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   .doc-editeur { grid-template-columns: 1fr; }
   .doc-reglages { position: static; }
 }
@@ -118,76 +122,76 @@
 .doc-palette-recherche {
   width: 100%;
   box-sizing: border-box;
-  padding: 8px 10px;
-  border: 1px solid #d5d5d5;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--rayon-s);
   font: inherit;
 }
 .doc-palette-liste {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   max-height: 280px;
   overflow: auto;
   margin-top: 8px;
 }
 .doc-palette-item {
   display: grid;
-  gap: 2px;
-  padding: 7px 10px;
-  border: 1px solid #e2e2e2;
-  border-radius: 8px;
-  background: #fff;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-s);
+  background: var(--bg);
   text-align: left;
   cursor: pointer;
   font: inherit;
 }
-.doc-palette-item:hover { border-color: #1a7a4a; background: #f2f8f4; }
+.doc-palette-item:hover { border-color: var(--success); background: var(--success-bg); }
 .doc-palette-label { font-weight: 600; }
-.doc-palette-valeur { color: #666; font-size: 0.8rem; }
+.doc-palette-valeur { color: var(--ink-muted); font-size: var(--t-xs); }
 
 /* ---- Assistant de rédaction (3C-4) : pastille au coin de la feuille ---- */
 .doc-clippy-bouton {
   position: fixed;
-  bottom: 20px;
-  right: 20px;
+  bottom: 24px;
+  right: 24px;
   width: 46px;
   height: 46px;
   border-radius: 50%;
   border: none;
-  background: #1a7a4a;
-  color: #fff;
+  background: var(--success);
+  color: var(--texte-inv);
   font-size: 20px;
   cursor: pointer;
-  z-index: 30;
+  z-index: var(--z-flottant);
   display: grid;
   place-items: center;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
-.doc-clippy-bouton:hover { background: #14603a; }
+.doc-clippy-bouton:hover { background: var(--success-fort); }
 .doc-clippy-carte {
   position: fixed;
   bottom: 76px;
-  right: 20px;
+  right: 24px;
   width: min(340px, calc(100vw - 40px));
   display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid #d5d5d5;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
-  z-index: 30;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--rayon-m);
+  background: var(--bg);
+  box-shadow: var(--ombre-carte-forte);
+  z-index: var(--z-flottant);
 }
 .doc-clippy-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.doc-clippy-actions { display: grid; gap: 6px; }
-.doc-clippy-demander { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+.doc-clippy-actions { display: grid; gap: 8px; }
+.doc-clippy-demander { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
 .doc-clippy-demander input {
-  padding: 7px 10px;
-  border: 1px solid #d5d5d5;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--rayon-s);
   font: inherit;
 }
-.doc-clippy-reponse { font-size: 0.9rem; max-height: 240px; overflow: auto; }
+.doc-clippy-reponse { font-size: var(--t-sm); max-height: 240px; overflow: auto; }
 .doc-clippy-reponse p { margin: 0; white-space: pre-wrap; }
 @media print {
   .doc-clippy-bouton, .doc-clippy-carte { display: none !important; }

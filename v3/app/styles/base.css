@@ -17,7 +17,7 @@ body {
 }
 
 h1, h2, h3, h4 { margin: 0 0 .5em; line-height: 1.25; font-weight: 700; }
-h1 { font-size: 1.5rem; }
+h1 { font-size: var(--t-2xl); }
 h2 { font-size: var(--t-xl); }
 h3 { font-size: var(--t-lg); }
 p { margin: 0 0 .75em; }

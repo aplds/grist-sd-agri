@@ -32,15 +32,35 @@ export class Store {
     this.chargeLe = null;
   }
 
-  async charge() {
-    this.donnees = {};
+  // Le jeton d'accès Grist vit moins longtemps que la page : boot()
+  // ne l'obtient qu'une fois au chargement, et quand il expire les
+  // rechargements périodiques échouent en rafale. Le comportement voulu :
+  // rafraîchir le jeton (re-boot) et retenter une fois ; si l'échec
+  // persiste alors que des données sont déjà affichées, remonter
+  // l'exception SANS toucher à this.donnees — l'interface garde ses
+  // données et la page « Initialisation » ne réapparaît pas (le prochain
+  // cycle réessaiera). Au tout premier chargement, on dégrade comme
+  // avant (tables vides) : un document réellement vide ou partiel
+  // reste affichable.
+  async charge(tentative = 0) {
     const res = await Promise.allSettled(TABLES.map((t) => this.api.list(t)));
+    const echecs = res.filter((r) => r.status === "rejected");
+    if (echecs.length && tentative === 0 && typeof this.api.boot === "function") {
+      try { await this.api.boot(); }
+      catch { /* jeton inaccessible : la tentative finale tranche */ }
+      return this.charge(1);
+    }
+    if (echecs.length && this.initialise) {
+      throw new Error("rechargement impossible (" + echecs.length + " table" + (echecs.length > 1 ? "s" : "") +
+        " illisible" + (echecs.length > 1 ? "s" : "") + ") : " + String(echecs[0].reason) +
+        " — les données affichées sont conservées");
+    }
+    const donnees = {};
     res.forEach((r, i) => {
-      if (r.status === "fulfilled") this.donnees[TABLES[i]] = r.value;
-      else this.donnees[TABLES[i]] = [];
+      donnees[TABLES[i]] = r.status === "fulfilled" ? r.value : [];
     });
-    for (const table of Object.keys(this.donnees)) {
-      for (const rec of this.donnees[table]) {
+    for (const table of Object.keys(donnees)) {
+      for (const rec of donnees[table]) {
         for (const [k, v] of Object.entries(rec.fields)) {
           // Les messages portent un horodatage complet : leur Date échappe
           // à la normalisation en date simple (traitée juste après).
@@ -53,11 +73,12 @@ export class Store {
     }
     // Les messages portent un horodatage complet : date et heure, à
     // l'heure locale du lecteur (Grist stocke des instants absolus).
-    for (const rec of this.donnees.Messages || []) {
+    for (const rec of donnees.Messages || []) {
       const v = rec.fields.Date;
       if (typeof v === "number" && v > 0) rec.fields.Date = isoLocale(new Date(v * 1000));
     }
-    this.initialise = this.donnees.Affaires.length > 0 || this.donnees.Sections.length > 0;
+    this.donnees = donnees;
+    this.initialise = donnees.Affaires.length > 0 || donnees.Sections.length > 0;
     this.chargeLe = new Date();
     // Métadonnées des pièces jointes (nom, taille) du document.
     this.metaF = this.api.metaFichiers ? await this.api.metaFichiers() : {};
