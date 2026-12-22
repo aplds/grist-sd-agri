@@ -205,6 +205,12 @@ export function demo() {
     Recours: [],
     Suivi_Acces: [],
     Suivi_Journal: [],
+    Depots: [
+      { id: 1, fields: { Nom: "Note-de-defense.pdf", Jeton: "demo-jeton", Numero: "IAV-2026-001", Qualite: "Mis en cause", Date: jour(-1), Statut: "À examiner", Fichier: ["L", 9004] } },
+    ],
+    Parametres: [
+      { id: 1, fields: { Cle: "depot_partage", Valeur: "demo-partage" } },
+    ],
     Pub_Habilitations: [],
     Pub_Evenements: [],
     Pub_Documents: [],

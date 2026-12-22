@@ -3,8 +3,14 @@
 // évoluer sans risque pour lui. En mode widget, seule la lecture des
 // quatre tables de publication est demandée (requiredAccess "full" : lire
 // plusieurs tables exige ce niveau en Grist 1.7.22 ; l ACL reste la frontière
-// table"). Aucune écriture. Le jeton d'accès est exclusivement readOnly :
-// il ne sert qu'aux téléchargements et aux aperçus des fichiers publiés.
+// table"). Aucune écriture par le plugin API : le jeton d'accès est
+// exclusivement readOnly (téléchargements et aperçus). Une seule écriture
+// existe, le dépôt de pièces par les personnes concernées (mis en cause,
+// victime, administration) : elle passe par un share Grist publié sur la
+// table Depots, qui ne donne que la création de lignes, jamais la moindre
+// lecture. Le jeton du lien personnel accompagne le dépôt (paramètre de
+// lien jeton_) : le secrétariat voit chaque pièce en quarantaine et
+// décide seul de sa communication au dossier.
 // Les ACL du document restent la vraie frontière : cette page n'affiche
 // jamais les colonnes techniques (Cle_habilitation, Email_compte, Jeton,
 // Actif) ni rien qui sorte des lignes autorisées. La qualité de la personne
@@ -163,6 +169,7 @@ const FIXTURE = {
     { Cle: "courriel", Valeur: "section.disciplinaire@iav-valmont.fr" },
     { Cle: "mention_synthese", Valeur: "Cette synthèse ne remplace pas les courriers officiels : seules les notifications écrites font foi." },
     { Cle: "aide", Valeur: "Cet espace présente l'avancement de la procédure disciplinaire vous concernant. Il est en lecture seule : pour toute question, contactez le secrétariat." },
+    { Cle: "depot_partage", Valeur: "demo" },
   ],
 };
 
@@ -582,6 +589,127 @@ async function telechargeZip(g) {
   }
 }
 
+/* ---------- dépôt de pièces par les personnes concernées ---------- */
+
+// Seules les qualités concernées par la procédure déposent : le mis en
+// cause, la victime, l'administration. Les membres de la section
+// consultent le dossier, ils ne déposent pas.
+const QUALITES_DEPOT = ["Mis en cause", "Victime", "Administration"];
+
+// Le jeton du lien personnel authentifie le dépôt : la page le tient du
+// paramètre d'URL (page ouverte en direct) ou de la colonne Jeton des
+// lignes publiées (l'ACL ne laisse lire que les lignes du même jeton,
+// donc le jeton d'une ligne est celui du lecteur).
+function jetonDepot(g) {
+  const u = new URLSearchParams(location.search).get("jeton_");
+  if (u) return String(u);
+  const d = (g.docs || []).find((r) => r.Jeton);
+  return d ? String(d.Jeton) : "";
+}
+
+// Dépose une pièce : le fichier part au share publié sur la table
+// Depots (création seule), puis la ligne est créée dans la même session
+// (le contrôle d'attachement de Grist exige que l'envoi du fichier et la
+// création de la ligne partagent le même cookie de session). Le jeton
+// du lien personnel va dans l'URL (jeton_) comme dans le lien de suivi :
+// le dépôt est rattaché au dossier et à la qualité du déposant, et le
+// secrétariat l'examine en quarantaine avant toute communication.
+async function deposePiece(g, fichier, precision) {
+  const cle = parametre("depot_partage");
+  const jeton = jetonDepot(g);
+  if (!cle) throw new Error("le dépôt en ligne n'est pas activé");
+  if (!jeton) throw new Error("déposant non identifié");
+  const grist = globalThis.grist;
+  const tok = await grist.getAccessToken({ readOnly: true });
+  let hote = "";
+  try { hote = new URL(document.referrer).hostname; } catch { /* page ouverte hors iframe */ }
+  const base = tok.baseUrl.replace("0.0.0.0", hote || location.hostname);
+  // Les endpoints du share vivent a la racine du serveur (/api/s/...),
+  // pas sous le chemin du document (baseUrl pointe sous /o/docs/api/...).
+  const origine = new URL(base).origin;
+  const formulaire = new FormData();
+  formulaire.append("upload", fichier);
+  const repF = await fetch(origine + "/api/s/" + encodeURIComponent(cle) + "/attachments", {
+    method: "POST",
+    credentials: "include",
+    headers: { "X-Requested-With": "XMLHttpRequest" },
+    body: formulaire,
+  });
+  if (!repF.ok) throw new Error("envoi du fichier refusé (HTTP " + repF.status + ")");
+  const renv = await repF.json();
+  const attId = Array.isArray(renv) ? renv[0] : null;
+  if (!attId) throw new Error("fichier non enregistré");
+  const champs = {
+    Fichier: ["L", attId],
+    Nom: fichier.name || "piece",
+    Jeton: jeton,
+    Numero: g.hab.Numero_affaire || "",
+    Qualite: g.hab.Qualite || "",
+    Date: AUJOURDHUI,
+    Statut: "À examiner",
+  };
+  if (precision) champs.Commentaire = precision;
+  const repL = await fetch(origine + "/api/s/" + encodeURIComponent(cle) + "/tables/Depots/records?jeton_=" + encodeURIComponent(jeton), {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+    body: JSON.stringify({ records: [{ fields: champs }] }),
+  });
+  if (!repL.ok) throw new Error("enregistrement refusé (HTTP " + repL.status + ")");
+}
+
+// La carte de dépôt : visible seulement pour les qualités qui déposent
+// et quand le secrétariat a activé le dépôt en ligne (clé depot_partage
+// dans les réglages). En démonstration, le dépôt est simulé : aucun
+// envoi réel, le toast l'explique.
+function carteDepot(g) {
+  const qualite = (g.hab && g.hab.Qualite) || "";
+  if (QUALITES_DEPOT.indexOf(qualite) === -1) return null;
+  if (!DEMO && !parametre("depot_partage")) return null;
+  const inpFichier = h("input", { type: "file", id: "depot-fichier" });
+  const inpPrecision = h("textarea", {
+    rows: "2", id: "depot-precision",
+    placeholder: "Facultatif : une phrase pour le secrétariat (contexte, référence…)…",
+  });
+  const btn = h("button", { class: "btn", type: "button", id: "btn-depot" },
+    icone("telecharger"), "Déposer la pièce");
+  const texteEtat = "La pièce part au secrétariat de la section : elle n'est ni publiée ni communiquée au dossier tant que le secrétariat ne l'a pas examinée. Vous pouvez déposer plusieurs pièces, l'une après l'autre.";
+  const etat = h("p", { class: "muted petit", role: "status" }, texteEtat);
+  btn.addEventListener("click", async () => {
+    const f = inpFichier.files && inpFichier.files[0];
+    if (!f) { toast("Choisissez d'abord un fichier à déposer."); return; }
+    btn.disabled = true;
+    etat.textContent = "Dépôt en cours…";
+    try {
+      if (DEMO) {
+        await new Promise((r) => setTimeout(r, 600));
+        toast("Dépôt de démonstration : " + f.name + " (aucun envoi réel en mode démo).");
+      } else {
+        await deposePiece(g, f, inpPrecision.value.trim());
+        toast("Pièce transmise au secrétariat : " + f.name);
+      }
+      inpFichier.value = "";
+      inpPrecision.value = "";
+      etat.textContent = texteEtat;
+    } catch (e) {
+      etat.textContent = "Le dépôt n'a pas abouti (" + String(e) + "). Vérifiez la taille du fichier, puis réessayez ou contactez le secrétariat.";
+      toast("Dépôt impossible. Contactez le secrétariat.");
+    }
+    btn.disabled = false;
+  });
+  return h("section", { class: "carte carte-depot", id: "carte-depot" },
+    h("h2", { text: "Déposer une pièce" }),
+    h("p", { class: "muted petit" },
+      "Vous pouvez transmettre une pièce utile au dossier (écrit de défense, justificatif…). Le secrétariat en prend connaissance avant toute communication aux membres de la section."),
+    h("div", { class: "depot-formulaire" },
+      h("label", { class: "depot-champ", for: "depot-fichier" }, "Fichier à déposer"),
+      inpFichier,
+      h("label", { class: "depot-champ", for: "depot-precision" }, "Précision pour le secrétariat (facultatif)"),
+      inpPrecision,
+      h("div", { class: "depot-actions" }, btn)),
+    etat);
+}
+
 function rendPied() {
   const p = document.getElementById("pied");
   p.replaceChildren(
@@ -633,6 +761,8 @@ function rendContenu() {
       blocSeances(g)),
     h("div", { class: "col-dossier" },
       blocDossier(g))));
+  const depot = carteDepot(g);
+  if (depot) cont.append(depot);
 }
 
 function carteAffaire(g) {

@@ -11,6 +11,7 @@ const TABLES = [
   "Decisions", "Recours", "Documents", "Catalogues", "Etapes", "Documents_actes",
   "Trames", "Formats", "Destinataires", "Messages", "GristHidden_IA",
   "Jonctions", "Affaire_Personnes", "Suivi_Acces", "Suivi_Journal", "Parametres",
+  "Depots",
   "Pub_Habilitations", "Pub_Evenements", "Pub_Documents", "Pub_Parametres",
 ];
 
