@@ -1938,6 +1938,19 @@ async function verifieFichiersPublies(ctx, cle, docsVoulus) {
 /* ---- Dépôts en ligne : la quarantaine du secrétariat ---- */
 
 // Les pièces déposées depuis l'espace public arrivent dans la table
+// Jetons des suivis actifs de l'affaire. Le share du dépôt en ligne
+// accepte toute création : les règles ACL du document sont inertes pour
+// les accès par share (constaté d'implémentation, carte 141), la
+// quarantaine back-office est donc le vrai filtre. Ce test signale les
+// dépôts faits hors d'un lien de suivi valide (jeton forgé, suivi
+// révoqué depuis) : ils restent communicables, mais en connaissance
+// de cause.
+function jetonsSuivisActifs(affaire, ctx) {
+  return new Set(ctx.store.table("Suivi_Acces")
+    .filter((s) => s.fields.Affaire === affaire.id && s.fields.Actif && s.fields.Jeton)
+    .map((s) => String(s.fields.Jeton)));
+}
+
 // Depots : le share publié ne donne que la création de lignes, jamais
 // la lecture, et cette carte est la seule porte. Le secrétariat examine
 // chaque dépôt puis décide : communiquer la pièce au dossier (copie en
@@ -1969,6 +1982,7 @@ function carteDepots(affaire, ctx) {
 function rangeeDepot(affaire, d, ctx) {
   const { store } = ctx;
   const f = d.fields;
+  const jetonConnu = jetonsSuivisActifs(affaire, ctx).has(String(f.Jeton || ""));
   const ids = store.idsFichier(d);
   const enAttente = String(f.Statut || "") === STATUTS_DEPOT[0] || !f.Statut;
   const badge = String(f.Statut || "") === "Communiquée"
@@ -1986,7 +2000,11 @@ function rangeeDepot(affaire, d, ctx) {
           }, "ouvrir le fichier" + (store.tailleFichier(ids[0]) ? " (" + store.tailleFichier(ids[0]) + ")" : ""))
         : null,
       f.Commentaire ? h("p", { class: "muted petit", style: "margin:2px 0 0" }, f.Commentaire) : null),
-    h("td", {}, f.Qualite || "—"),
+    h("td", {}, f.Qualite || "—",
+      jetonConnu ? null : h("span", {
+        class: "badge badge-orange", style: "margin-left:0.5rem",
+        title: "Le jeton de ce dépôt ne correspond à aucun suivi actif de l'affaire : dépôt fait hors d'un lien de suivi valide (ou suivi révoqué depuis). Vérifiez avant de communiquer.",
+      }, "jeton non reconnu")),
     h("td", {}, fmtDate(f.Date)),
     h("td", {}, badge),
   ];
@@ -2022,9 +2040,13 @@ function communiqueDepot(affaire, d, ctx) {
     ...AUDIENCES_PUB.map((a, i) => h("label", { style: "display:flex;gap:0.35rem;align-items:center" },
       casesAudience[i], h("span", { class: "petit" }, a))));
   const inpDesignation = h("input", { type: "text", value: d.fields.Nom || "" });
+  const jetonConnu = jetonsSuivisActifs(affaire, ctx).has(String(d.fields.Jeton || ""));
   modal("Communiquer le dépôt — " + (d.fields.Nom || ""), h("form", {},
     champLibelle("Désignation au bordereau", inpDesignation),
     champLibelle("Audience (visible dans l'espace de suivi)", zoneAudience),
+    jetonConnu ? null : h("p", { class: "petit" },
+      h("span", { class: "badge badge-orange" }, "jeton non reconnu"),
+      " Le jeton de ce dépôt ne correspond à aucun suivi actif de l'affaire : ce dépôt n'a pas été fait depuis un lien de suivi valide. Vérifiez la pièce avant de la communiquer."),
     h("p", { class: "muted petit" },
       "La pièce rejoint le dossier (dossier « Dépôts en ligne ») et paraît dans l'espace de suivi des audiences cochées, après resynchronisation.")), [{
     libelle: "Communiquer",
