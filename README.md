@@ -175,8 +175,9 @@ widget principal : elle peut évoluer sans risque pour lui.
    widget sur **Complet (Full access)**. Ce niveau est nécessaire car la vue
    lit quatre tables de publication alors que « Lecture de table » ne donne,
    en Grist 1.7.22, accès qu'à la seule table liée au widget. Le code reste
-   strictement lecteur : ni écriture, ni jeton, ni sélection de rôle ; la vraie
-   frontière est l'ACL du document.
+   strictement lecteur : aucune écriture, et le jeton d'accès est exigé en
+   lecture seule (il ne sert qu'aux téléchargements et à l'aperçu des
+   fichiers publiés) ; la vraie frontière est l'ACL du document.
 3. Activer le partage public du document en lecture (« toute personne ayant
    le lien ») : les personnes concernées n'ont pas de compte Grist.
 4. Depuis la fiche d'une affaire (carte « Suivi en ligne »), le secrétariat
@@ -202,9 +203,17 @@ La sécurité repose sur des ACL en liste blanche, jamais sur la page
 elle-même : tout est interdit par défaut aux non-propriétaires et
 non-éditeurs, puis ouvert explicitement, table par table, par la formule
 `user.LinkKey.jeton == rec.Jeton and rec.Actif` ; les colonnes techniques
-(jeton, qualité, courriel de contact) sont interdites et les tables `Pub_`
-ne portent aucune formule ni référence vers les tables privées. Une
-démonstration fictive est disponible avec `?demo=1`.
+sont interdites (courriel de contact partout, jeton sauf sur `Pub_Documents`
+où il doit rester lisible : l'URL de téléchargement d'un fichier publié
+porte le jeton du lien personnel, que le lecteur tient déjà) et les tables
+`Pub_` ne portent aucune formule ni référence vers les tables privées. La qualité
+reste lisible par le lien personnel : c'est le rôle de la personne dans
+l'affaire (« Mis en cause », « Victime »...), affiché dans le bandeau de son
+espace. La page affiche ce rôle, livre un aperçu intégré des PDF publiés
+(moteur de rendu du navigateur), le téléchargement unitaire de chaque
+fichier et l'archive « Télécharger le dossier ». Une démonstration fictive
+est disponible avec `?demo=1` : elle génère de vrais PDF fictifs,
+téléchargeables et prévisualisables comme en production.
 
 ## Utilisation
 

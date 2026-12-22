@@ -1058,10 +1058,17 @@ export const TABLES = [
   // logique whitelist : tout est interdit par défaut aux non-Owner/Editor,
   // puis chaque ligne des tables de données n'est lisible que par le lien
   // personnel qui porte son jeton (user.LinkKey.jeton == rec.Jeton, lignes
-  // actives seulement). Les colonnes techniques (Jeton, Qualite,
-  // Email_compte) sont interdites aux lecteurs ; Cle_habilitation et Actif
-  // restent lisibles au widget (regroupement et filtre, jamais affichés).
-  // Aucune pièce jointe publique en V1.
+  // actives seulement). Email_compte est interdit aux lecteurs ; le Jeton
+  // reste interdit sur Pub_Habilitations et Pub_Evenements mais lisible sur
+  // Pub_Documents : Grist vérifie l'accès aux attachements par la cellule
+  // publiée, et l'URL de téléchargement doit porter le jeton du lien
+  // personnel (jeton_) — que le lecteur tient déjà dans son lien, rien
+  // n'est donc dévoilé. Cle_habilitation et Actif restent lisibles au
+  // widget (regroupement et filtre, jamais affichés). Qualite est lisible
+  // par le lien personnel : c'est le rôle de la personne dans l'affaire
+  // (« Mis en cause », « Victime »...), affiché dans l'espace de suivi.
+  // Les fichiers publiés (Fichier, type Attachments) sont téléchargeables
+  // et prévisualisables par le lien, via le jeton readOnly du widget.
   {
     id: "Pub_Habilitations",
     columns: [
