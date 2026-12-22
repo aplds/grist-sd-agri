@@ -87,6 +87,10 @@
 .contenu {
   flex: 1;
   padding: 20px;
+  /* Audit ergonomie : les tableaux larges (corbeille, parametres)
+     debordent sous ~800 px ; le scroll horizontal se fait dans la
+     zone de contenu, jamais sur la page entiere. */
+  overflow-x: auto;
 }
 
 .pied {

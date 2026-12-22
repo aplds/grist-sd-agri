@@ -891,3 +891,40 @@ input[type="checkbox"]:disabled:checked {
    bouton a la hauteur de sa rangee, le wrap redevient symetrique. ---- */
 .actions-membres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 12px; }
 .actions-membres .btn { white-space: normal; }
+/* ---- Éditeur de trames : combos filtrants, bascule Modèle/Aperçu, mise en page (carte 151) ---- */
+.combo { position: relative; }
+.combo-bouton {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--es-1);
+  width: 100%; padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border-strong); border-radius: var(--rayon-xs);
+  background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; text-align: left;
+}
+.combo-bouton:hover { border-color: var(--brand); }
+.combo-valeur { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combo-fleche { color: var(--ink-muted); }
+.combo-voile { position: fixed; inset: 0; z-index: var(--z-combobox); }
+.combo-panneau {
+  position: absolute; top: calc(100% + var(--es-1)); left: 0; right: 0;
+  z-index: var(--z-combobox); display: grid; gap: var(--es-1); padding: var(--es-1);
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--rayon-s);
+  box-shadow: var(--ombre-forte);
+}
+.combo-recherche { width: 100%; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: var(--rayon-xs); font: inherit; }
+.combo-liste { display: grid; gap: var(--es-1); max-height: 216px; overflow-y: auto; }
+.combo-option { padding: 0.35rem 0.5rem; border: 0; border-radius: var(--rayon-xs); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.combo-option.actif { background: var(--brand-soft); }
+.combo-option:hover { background: var(--bg-alt); }
+
+/* Bascule Modèle / Aperçu de l'éditeur de trames */
+.trame-modes { display: flex; gap: var(--es-1); margin-bottom: var(--es-2); }
+.trame-mode { padding: 0.35rem 0.8rem; border: 1px solid var(--border); border-radius: var(--rayon-s); background: var(--bg); color: var(--ink-2); font: inherit; cursor: pointer; }
+.trame-mode.actif { border-color: var(--brand); color: var(--ink); background: var(--brand-soft); }
+.trame-mode:disabled { opacity: 0.5; cursor: default; }
+
+/* Vue Mise en page : réglages à gauche, feuille d'aperçu à droite */
+.mise-en-page-grille { display: grid; grid-template-columns: 340px 1fr; gap: var(--es-4); align-items: start; }
+.mise-en-page-reglages { display: grid; gap: var(--es-2); }
+.mise-en-page-choix { display: flex; gap: var(--es-1); align-items: center; }
+.mise-en-page-marges { display: grid; grid-template-columns: 1fr 1fr; gap: var(--es-2); }
+.mise-en-page-apercu-cadre { min-width: 0; }
+@media (max-width: 1100px) { .mise-en-page-grille { grid-template-columns: 1fr; } }

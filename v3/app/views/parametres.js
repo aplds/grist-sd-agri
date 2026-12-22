@@ -6,9 +6,9 @@
 // lira user.Access et comparera à « owners »), sauf les pages Destinataires
 // et Mon profil, qui reviendront à tous les secrétaires.
 
-import { h, modal, alerte, annonce, champLibelle, fmtDate } from "../ui.js";
+import { h, modal, alerte, annonce, champLibelle, fmtDate, aujourdhui } from "../ui.js";
 import { icone } from "../icons.js";
-import { moiId, setMoi, moiSecretaire, setMoiSecretaire, identiteGrist } from "../roles.js";
+import { moiId, setMoi, moiSecretaire, setMoiSecretaire, identiteGrist, roleActif } from "../roles.js";
 import {
   CLE_DUREE_PERSONNEL, CLE_DUREE_USAGER, DUREES_DEFAUT,
   categorieMembre, dureeMandat, finMandatCalculee, finMandatMembre,
@@ -17,8 +17,10 @@ import { litConfig, ecritConfig, configUtilisable, appelIA, messagesIA, testConn
 import { mailtoDe, boutonEcrire, boutonMailLigne, presidentEffectif } from "../contacts.js";
 import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME, ROLES_PARTICIPATION, AUDIENCES_PUB, TABLES } from "../../schema.js";
 import { construitClasseur } from "../xlsx.js";
-import { BALISES_TRAME } from "../generation.js";
+import { BALISES_TRAME, contexte, rendBalises, rendVariables, rendDocument, corpsDe } from "../generation.js";
+import { BLOC_MARIANNE } from "../marianne.js";
 import { barreOutils } from "./document.js";
+import { etatSuivi, depublieSuiviExpire, resynchroniseSuivisActifs } from "./affaire.js";
 import { procedure, compositionAttendue, collegeDe, libelleFormation, libelleOrgane, LIBELLES_COLLEGES_V3, REGIME_EC } from "../procedure.js";
 import { numeroerActes, registreActes, COLONNES_REGISTRE } from "../registre.js";
 import { boutonExportListe } from "../exports.js";
@@ -39,9 +41,11 @@ const SOUS_PAGES = [
   { id: "destinataires", label: "Destinataires", groupe: "Section" },
   { id: "decisions", label: "Suivi des décisions", groupe: "Bibliothèque" },
   { id: "trames", label: "Trames", groupe: "Bibliothèque" },
+  { id: "mise-en-page", label: "Mise en page", groupe: "Bibliothèque" },
   { id: "etablissement", label: "Établissement", groupe: "Outil" },
   { id: "assistant", label: "Assistant IA", groupe: "Outil" },
   { id: "depots", label: "Dépôts en ligne", groupe: "Outil" },
+  { id: "partages", label: "Partages", groupe: "Outil" },
   { id: "roles-grist", label: "Rôles Grist", groupe: "Outil" },
   { id: "stats", label: "Rapport d'activité", groupe: "Outil" },
   { id: "donnees", label: "Données", groupe: "Outil" },
@@ -69,9 +73,11 @@ const PAGES = {
   destinataires: pageDestinataires,
   decisions: pageDecisions,
   trames: pageTrames,
+  "mise-en-page": pageMiseEnPage,
   etablissement: pageEtablissement,
   assistant: pageAssistant,
   depots: pageDepots,
+  partages: pagePartages,
   "roles-grist": pageRolesGrist,
   stats: pageStats,
   donnees: pageDonnees,
@@ -882,6 +888,56 @@ function pageTrames(ctx, idTrame) {
     zoneListe);
 }
 
+// Combo filtrant (carte 151) : une liste déroulante qui se cherche. Les
+// listes longues, formats en tête, imposaient de tout parcourir à la main ;
+// le champ de recherche ramène le bon choix à un coup d'œil.
+function comboFiltrant(libelle, options, courante, valeurAffichee, surChoix) {
+  let choix = courante;
+  const bouton = h("button", { type: "button", class: "combo-bouton", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": libelle },
+    h("span", { class: "combo-valeur" }, valeurAffichee || "—"),
+    h("span", { class: "combo-fleche", "aria-hidden": "true" }, "▾"));
+  const inp = h("input", { type: "search", class: "combo-recherche", placeholder: "Chercher (" + options.length + " options)…", "aria-label": "Chercher dans " + libelle.toLowerCase() });
+  const liste = h("div", { class: "combo-liste", role: "listbox", "aria-label": libelle });
+  const voile = h("div", { class: "combo-voile" });
+  const panneau = h("div", { class: "combo-panneau" }, inp, liste);
+  let ouvert = false;
+  const ferme = () => {
+    ouvert = false;
+    bouton.setAttribute("aria-expanded", "false");
+    voile.remove();
+    panneau.remove();
+  };
+  const maj = () => {
+    const q = String(inp.value || "").trim().toLowerCase();
+    const visibles = options.filter((o) => !q || String(o.libelle).toLowerCase().includes(q));
+    liste.replaceChildren(...visibles.map((o) => h("button", {
+      type: "button", class: "combo-option" + (o.valeur === choix ? " actif" : ""), role: "option",
+      "aria-selected": o.valeur === choix ? "true" : "false",
+      onclick: () => {
+        const precedent = choix;
+        choix = o.valeur;
+        ferme();
+        bouton.querySelector(".combo-valeur").textContent = o.libelle;
+        if (surChoix) surChoix(o.valeur, o.libelle, precedent);
+      },
+    }, o.libelle)));
+    if (!visibles.length) liste.append(h("p", { class: "muted petit", style: "margin:0.2rem" }, "Aucune option ne correspond."));
+  };
+  voile.addEventListener("click", ferme);
+  inp.addEventListener("keydown", (ev) => { if (ev.key === "Escape") ferme(); });
+  inp.addEventListener("input", maj);
+  bouton.addEventListener("click", () => {
+    if (ouvert) { ferme(); return; }
+    ouvert = true;
+    bouton.setAttribute("aria-expanded", "true");
+    bouton.after(voile, panneau);
+    inp.value = "";
+    maj();
+    inp.focus();
+  });
+  return h("div", { class: "combo" }, bouton);
+}
+
 // L'éditeur de trames (3C-5) : la même feuille A4 que l'éditeur de
 // documents, mais les balises y restent visibles, puisque c'est un modèle.
 // Réservé aux propriétaires du document : la page vit dans les réglages.
@@ -894,15 +950,30 @@ function editeurTrame(ctx, idTrame) {
   const f = trame.fields;
   const inpNom = h("input", { type: "text", value: String(f.Nom || ""), style: STYLE_CHAMP_IA, "aria-label": "Nom de la trame" });
   const inpObjet = h("input", { type: "text", value: String(f.Objet || ""), style: STYLE_CHAMP_IA, "aria-label": "Objet de la trame" });
-  const selFormat = h("select", { "aria-label": "Format de la trame", style: STYLE_CHAMP_IA },
-    ...store.table("Formats").map((x) => h("option", { value: String(x.id), selected: x.id === f.Format }, x.fields.Nom || "Format")));
-  const selChoix = (label, valeurs, courante) => h("select", { "aria-label": label, style: STYLE_CHAMP_IA },
+  // Les listes longues deviennent des combos filtrants (carte 151) :
+  // format, auteur, destinataire, voie de procédure se cherchent au clavier.
+  const optionVide = { valeur: "", libelle: "—" };
+  let formatChoisi = f.Format || null;
+  let auteurChoisi = f.Auteur || "";
+  let destinataireChoisi = f.Destinataire || "";
+  let voieChoisi = f.Voie || "";
+  const formatCourant = store.table("Formats").find((x) => x.id === f.Format);
+  const comboFormat = comboFiltrant("Format de la trame",
+    store.table("Formats").map((x) => ({ valeur: x.id, libelle: x.fields.Nom || "Format" })),
+    formatChoisi, formatCourant ? (formatCourant.fields.Nom || "Format") : "—",
+    (v) => { formatChoisi = Number(v) || null; });
+  const comboAuteur = comboFiltrant("Auteur du document",
+    [optionVide, ...AUTEURS_TRAME.map((a) => ({ valeur: a, libelle: a }))],
+    auteurChoisi, f.Auteur || "—", (v) => { auteurChoisi = v; });
+  const comboDestinataire = comboFiltrant("Destinataire du document",
+    [optionVide, ...DESTINATAIRES_TRAME.map((d) => ({ valeur: d, libelle: d }))],
+    destinataireChoisi, f.Destinataire || "—", (v) => { destinataireChoisi = v; });
+  const selPublic = h("select", { "aria-label": "Public visé", style: STYLE_CHAMP_IA },
     h("option", { value: "" }, "—"),
-    ...valeurs.map((v) => h("option", { value: v, selected: v === courante }, v)));
-  const selAuteur = selChoix("Auteur du document", AUTEURS_TRAME, f.Auteur);
-  const selDestinataire = selChoix("Destinataire du document", DESTINATAIRES_TRAME, f.Destinataire);
-  const selPublic = selChoix("Public visé", PUBLICS, f.Public);
-  const selVoie = selChoix("Voie de procédure", VOIES_TRAME, f.Voie);
+    ...PUBLICS.map((v) => h("option", { value: v, selected: v === f.Public }, v)));
+  const comboVoie = comboFiltrant("Voie de procédure",
+    [optionVide, ...VOIES_TRAME.map((v) => ({ valeur: v, libelle: v }))],
+    voieChoisi, f.Voie || "—", (v) => { voieChoisi = v; });
   const chkActive = h("input", { type: "checkbox" });
   chkActive.checked = f.Active !== false;
   const chkDecision = h("input", { type: "checkbox" });
@@ -926,6 +997,25 @@ function editeurTrame(ctx, idTrame) {
   page.contentEditable = "true";
   page.innerHTML = String(f.Template_contenu || "");
 
+  // Valeurs de démonstration (carte 151) : au survol d'une balise, la
+  // palette montre ce qu'elle vaut sur l'affaire de démonstration, pour
+  // raccorder le modèle à la réalité sans quitter l'éditeur.
+  const affaireDemo = (store.affaires && store.affaires()[0]) || (store.table("Affaires") || [])[0] || null;
+  let valeursDemo = {};
+  if (affaireDemo) {
+    try {
+      const c = contexte(store, affaireDemo.id, trame.id);
+      for (const b of BALISES_TRAME) {
+        try {
+          let v = rendBalises(rendVariables(b.balise, c.variables), c.scope);
+          v = String(v).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, "").trim();
+          if (v === b.balise) v = "";
+          valeursDemo[b.balise] = v;
+        } catch (e) { valeursDemo[b.balise] = ""; }
+      }
+    } catch (e) { valeursDemo = {}; }
+  }
+
   // Les balises du modèle, à déposer au curseur comme les données de
   // l'éditeur de documents.
   const inpPalette = h("input", {
@@ -936,6 +1026,10 @@ function editeurTrame(ctx, idTrame) {
   });
   const zonePalette = h("div", { class: "doc-palette-liste" });
   const insereAuCurseur = (texte) => {
+    if (modeAffichage !== "modele") {
+      annonce("Revenez au modèle pour insérer une balise.");
+      return;
+    }
     const selDom = window.getSelection();
     if (!selDom || !selDom.rangeCount || !page.contains(selDom.anchorNode)) {
       const r = document.createRange();
@@ -953,7 +1047,9 @@ function editeurTrame(ctx, idTrame) {
     zonePalette.replaceChildren(...items.map((b) => h("button", {
       class: "doc-palette-item",
       type: "button",
-      title: "Insérer : " + b.balise,
+      title: "Insérer : " + b.balise + (valeursDemo[b.balise]
+        ? ". Valeur de démonstration : " + valeursDemo[b.balise]
+        : ". Valeur remplie à la génération du document."),
       onmousedown: (ev) => { ev.preventDefault(); insereAuCurseur(b.balise); },
     },
       h("span", { class: "doc-palette-label" }, b.label),
@@ -968,15 +1064,15 @@ function editeurTrame(ctx, idTrame) {
     await ctx.api.update("Trames", trame.id, {
       Nom: inpNom.value.trim() || "Trame",
       Objet: inpObjet.value.trim(),
-      Format: Number(selFormat.value) || null,
-      Auteur: selAuteur.value,
-      Destinataire: selDestinataire.value,
+      Format: formatChoisi,
+      Auteur: auteurChoisi,
+      Destinataire: destinataireChoisi,
       Public: selPublic.value,
-      Voie: selVoie.value,
+      Voie: voieChoisi,
       Active: chkActive.checked,
       Decision_definitive: chkDecision.checked,
       Audience_defaut: ["L", ...casesAudienceTrame.filter((c) => c.checked).map((c) => c.value)],
-      Template_contenu: page.innerHTML,
+      Template_contenu: modeAffichage === "modele" ? page.innerHTML : htmlModele,
     });
     await ctx.recharge();
     annonce("Trame enregistrée.");
@@ -990,17 +1086,61 @@ function editeurTrame(ctx, idTrame) {
     onclick: () => supprimeTrame(ctx, trame, () => { location.hash = "#/parametres/trames"; }),
   }, icone("corbeille"), "Supprimer la trame");
 
+
+  // Bascule Modèle / Aperçu (carte 151) : le modèle garde ses balises
+  // visibles ; l'aperçu habille la trame avec les données de l'affaire de
+  // démonstration et la feuille de style du format, en-tête et pied compris.
+  let modeAffichage = "modele";
+  let htmlModele = String(f.Template_contenu || "");
+  const ongletModele = h("button", { type: "button", class: "trame-mode actif", role: "tab", "aria-selected": "true" }, "Modèle");
+  const ongletApercu = h("button", { type: "button", class: "trame-mode", role: "tab", "aria-selected": "false" }, "Aperçu");
+  ongletApercu.disabled = !affaireDemo;
+  const noteApercu = h("p", { class: "muted petit", style: "display:none;margin:0 0 0.4rem" },
+    "Aperçu : la trame remplie avec les données de l'affaire de démonstration. Revenez au modèle pour continuer l'édition.");
+  const barre = barreOutils(page, "Mise en forme de la trame");
+  const basculeMode = (mode) => {
+    if (mode === modeAffichage || !affaireDemo) return;
+    if (mode === "apercu") {
+      htmlModele = page.innerHTML;
+      let corpsApercu = htmlModele;
+      try {
+        const c = contexte(store, affaireDemo.id, trame.id);
+        corpsApercu = rendBalises(rendVariables(htmlModele, c.variables), c.scope);
+      } catch (e) { /* sans contexte, l'aperçu retombe sur le modèle brut */ }
+      const rendu = rendDocument(store, affaireDemo.id, trame.id, {}, corpsApercu);
+      page.innerHTML = rendu ? corpsDe(rendu.html) : htmlModele;
+      page.contentEditable = "false";
+      page.classList.add("trame-apercu");
+      barre.style.display = "none";
+      noteApercu.style.display = "";
+    } else {
+      page.innerHTML = htmlModele;
+      page.contentEditable = "true";
+      page.classList.remove("trame-apercu");
+      barre.style.display = "";
+      noteApercu.style.display = "none";
+    }
+    modeAffichage = mode;
+    ongletModele.classList.toggle("actif", mode === "modele");
+    ongletModele.setAttribute("aria-selected", mode === "modele" ? "true" : "false");
+    ongletApercu.classList.toggle("actif", mode === "apercu");
+    ongletApercu.setAttribute("aria-selected", mode === "apercu" ? "true" : "false");
+  };
+  ongletModele.addEventListener("click", () => basculeMode("modele"));
+  ongletApercu.addEventListener("click", () => basculeMode("apercu"));
+  const ongletsModes = h("div", { class: "trame-modes", role: "tablist", "aria-label": "Mode d'affichage de la trame" }, ongletModele, ongletApercu);
+
   return h("div", { class: "doc-editeur trame-editeur" },
     h("aside", { class: "doc-reglages" },
       h("div", { class: "carte" },
         h("h2", { class: "titre-bloc" }, "Réglages de la trame"),
         champLibelle("Nom", inpNom),
         champLibelle("Objet", inpObjet),
-        champLibelle("Format", selFormat),
-        champLibelle("Auteur", selAuteur),
-        champLibelle("Destinataire", selDestinataire),
+        champLibelle("Format", comboFormat),
+        champLibelle("Auteur", comboAuteur),
+        champLibelle("Destinataire", comboDestinataire),
         champLibelle("Public", selPublic),
-        champLibelle("Voie de procédure", selVoie),
+        champLibelle("Voie de procédure", comboVoie),
         h("label", { style: "display:flex;gap:0.4rem;align-items:center" }, chkActive, "Trame active"),
         h("label", { style: "display:flex;gap:0.4rem;align-items:center" }, chkDecision, "Décision définitive"),
         champLibelle("Audience par défaut (publication)",
@@ -1020,8 +1160,163 @@ function editeurTrame(ctx, idTrame) {
         "les balises y restent visibles, puisque c'est un modèle."),
       h("a", { class: "btn btn-secondaire btn-petit", href: "#/parametres/trames" }, icone("retour"), "Toutes les trames")),
     h("div", { class: "doc-zone" },
-      barreOutils(page, "Mise en forme de la trame"),
+      ongletsModes,
+      barre,
+      noteApercu,
       h("div", { class: "doc-feuille" }, page)));
+}
+
+// ---- Outil : mise en page des trames (carte 151) ----
+// L'atelier de mise en page : modes d'en-tête (dont le bloc-marque),
+// tutelle et dénomination de l'établissement, pied de page ancré en bas ou
+// à la suite, numérotation, marges en centimètres. Chaque réglage se voit
+// aussitôt sur la feuille d'aperçu. Le mode d'en-tête, la dénomination et
+// le logo s'enregistrent sur la fiche Établissement (colonne
+// Entete_documents) ; les formats portent déjà la feuille de style et la
+// numérotation. Le pied et les marges restent des réglages d'aperçu
+// locaux, en attendant que les formats gagnent leurs colonnes.
+const CLE_MISE_EN_PAGE = "ceres-mise-en-page";
+function reglagesMiseEnPage() {
+  let v = {};
+  try { v = JSON.parse(localStorage.getItem(CLE_MISE_EN_PAGE) || "{}"); } catch (e) { v = {}; }
+  const num = (x, defaut) => { const n = Number(x); return n > 0 && n < 6 ? n : defaut; };
+  return {
+    pied: v.pied === "suite" ? "suite" : "bas",
+    numeroter: v.numeroter !== false,
+    marges: {
+      h: num(v.marges && v.marges.h, 1.6),
+      d: num(v.marges && v.marges.d, 1.7),
+      b: num(v.marges && v.marges.b, 1.6),
+      g: num(v.marges && v.marges.g, 1.7),
+    },
+  };
+}
+
+function pageMiseEnPage(ctx) {
+  const { store } = ctx;
+  const etab = store.etablissement();
+  const r = reglagesMiseEnPage();
+  const enteteCourant = String((etab && etab.fields.Entete_documents) || ENTETES_DOCUMENT[0]);
+  const inpMarges = {};
+
+  const radiosEntete = ENTETES_DOCUMENT.map((m) => {
+    const radio = h("input", { type: "radio", name: "mise-en-page-entete", value: m });
+    radio.checked = m === enteteCourant;
+    return h("label", { class: "mise-en-page-choix" }, radio, " " + m);
+  });
+  const inpDenomination = h("input", { type: "text", value: String((etab && etab.fields.Denomination) || ""), style: STYLE_CHAMP_IA, "aria-label": "Dénomination de l'établissement" });
+  const inpLogo = h("input", { type: "text", value: String((etab && etab.fields.Logo) || ""), style: STYLE_CHAMP_IA, "aria-label": "Logo de l'établissement (chemin ou URL)" });
+  const inpTutelle = h("input", { type: "text", value: String((etab && etab.fields.Tutelle) || "Ministère chargé de l'agriculture"), disabled: true, style: STYLE_CHAMP_IA });
+  const radiosPied = [
+    { valeur: "bas", libelle: "Ancré en bas de page" },
+    { valeur: "suite", libelle: "À la suite du corps du document" },
+  ].map((x) => {
+    const radio = h("input", { type: "radio", name: "mise-en-page-pied", value: x.valeur });
+    radio.checked = r.pied === x.valeur;
+    return h("label", { class: "mise-en-page-choix" }, radio, " " + x.libelle);
+  });
+  const chkNumeroter = h("input", { type: "checkbox" });
+  chkNumeroter.checked = !!r.numeroter;
+  const marge = (cle, libelle) => {
+    const inp = h("input", { type: "number", min: "0.5", max: "5", step: "0.1", value: String(r.marges[cle]), style: STYLE_CHAMP_IA, "aria-label": libelle });
+    inpMarges[cle] = inp;
+    return champLibelle(libelle, inp);
+  };
+  const marges = [
+    marge("h", "Marge haute (cm)"),
+    marge("d", "Marge droite (cm)"),
+    marge("b", "Marge basse (cm)"),
+    marge("g", "Marge gauche (cm)"),
+  ];
+
+  // L'aperçu : la feuille réagit au réglage, comme une page de garde.
+  const apercu = h("div", { class: "doc-page mise-en-page-apercu", "aria-label": "Aperçu de la mise en page" });
+  function majApercu() {
+    const coche = (nom) => document.querySelector("input[name=" + nom + "]:checked");
+    const mode = (coche("mise-en-page-entete") || {}).value || ENTETES_DOCUMENT[0];
+    const piedMode = (coche("mise-en-page-pied") || {}).value || "bas";
+    const denomination = inpDenomination.value.trim();
+    const logo = inpLogo.value.trim();
+    const entete = h("div", { class: "doc-entete" });
+    if (mode === ENTETES_DOCUMENT[0]) {
+      if (logo) entete.append(h("img", { src: logo, alt: "" }));
+      if (denomination) entete.append(h("div", {}, h("strong", {}, denomination)));
+    } else if (mode.includes("Logo seul")) {
+      if (logo) entete.append(h("img", { src: logo, alt: "" }));
+    } else if (mode.includes("Texte seul")) {
+      if (denomination) entete.append(h("div", {}, h("strong", {}, denomination)));
+    } else if (mode.includes("Marianne")) {
+      entete.classList.add("doc-entete-marianne");
+      entete.append(h("img", { class: "bloc-marque", src: BLOC_MARIANNE, alt: "République Française" }));
+      if (logo) entete.append(h("img", { class: "logo-etab", src: logo, alt: "" }));
+    }
+    const ville = String((etab && etab.fields.Ville) || "");
+    const pied = h("div", { class: "mise-en-page-pied" + (piedMode === "bas" ? " pied-bas" : "") },
+      (denomination || "Établissement") + (ville ? ", " + ville : "") + " \u00b7 " + inpTutelle.value +
+      (chkNumeroter.checked ? " \u00b7 page 1/2" : ""));
+    const corps = h("div", { class: "mise-en-page-corps" },
+      h("p", {}, "Le corps du document vient ici : la trame choisie, remplie à la génération avec les données de l'affaire."),
+      h("p", {}, "L'en-tête et le pied de page suivent les réglages de gauche ; la feuille de style du format habille le tout."));
+    apercu.replaceChildren();
+    if (entete.childNodes.length) apercu.append(entete);
+    apercu.append(corps, pied);
+    apercu.style.padding = String(Number(inpMarges.h.value) || 1.6) + "cm " +
+      String(Number(inpMarges.d.value) || 1.7) + "cm " +
+      String(Number(inpMarges.b.value) || 1.6) + "cm " +
+      String(Number(inpMarges.g.value) || 1.7) + "cm";
+  }
+  radiosEntete.forEach((x) => x.querySelector("input").addEventListener("change", majApercu));
+  radiosPied.forEach((x) => x.querySelector("input").addEventListener("change", majApercu));
+  chkNumeroter.addEventListener("change", majApercu);
+  Object.values(inpMarges).forEach((inp) => inp.addEventListener("input", majApercu));
+  inpDenomination.addEventListener("input", majApercu);
+  inpLogo.addEventListener("input", majApercu);
+
+  const btn = h("button", { class: "btn", style: "margin-top:0.6rem", onclick: async () => {
+    try {
+      const valeurs = { Denomination: inpDenomination.value.trim(), Logo: inpLogo.value.trim() };
+      const modeCoche = document.querySelector("input[name=mise-en-page-entete]:checked");
+      if (modeCoche) valeurs.Entete_documents = modeCoche.value;
+      if (!etab) await ctx.api.create("Etablissement", valeurs);
+      else await ctx.api.update("Etablissement", etab.id, valeurs);
+      const reg = {
+        pied: (document.querySelector("input[name=mise-en-page-pied]:checked") || {}).value || "bas",
+        numeroter: chkNumeroter.checked,
+        marges: {
+          h: Number(inpMarges.h.value) || 1.6,
+          d: Number(inpMarges.d.value) || 1.7,
+          b: Number(inpMarges.b.value) || 1.6,
+          g: Number(inpMarges.g.value) || 1.7,
+        },
+      };
+      localStorage.setItem(CLE_MISE_EN_PAGE, JSON.stringify(reg));
+      await ctx.recharge();
+      annonce("Mise en page enregistrée.");
+    } catch (e) {
+      alerte(document.body, String(e.message || e));
+    }
+  } }, icone("check"), "Enregistrer");
+
+  majApercu();
+  return panneau("Mise en page",
+    "L'en-tête, le pied de page et les marges des documents ; chaque réglage se voit aussitôt sur l'aperçu.",
+    h("div", { class: "mise-en-page-grille" },
+      h("div", { class: "mise-en-page-reglages" },
+        h("h2", { class: "titre-bloc" }, "En-tête"),
+        ...radiosEntete,
+        champLibelle("Dénomination de l'établissement", inpDenomination),
+        champLibelle("Tutelle (réglée sur la fiche Établissement)", inpTutelle),
+        champLibelle("Logo (chemin ou URL)", inpLogo),
+        h("h2", { class: "titre-bloc", style: "margin-top:1rem" }, "Pied de page"),
+        ...radiosPied,
+        h("label", { class: "mise-en-page-choix" }, chkNumeroter, " Numéroter les pages"),
+        h("h2", { class: "titre-bloc", style: "margin-top:1rem" }, "Marges"),
+        h("div", { class: "mise-en-page-marges" }, ...marges),
+        h("p", { class: "muted petit", style: "margin:0" },
+          "Le mode d'en-tête, la dénomination et le logo s'enregistrent sur la fiche Établissement ; " +
+          "le pied et les marges restent des réglages d'aperçu locaux, les formats gagneront leurs colonnes plus tard."),
+        btn),
+      h("div", { class: "doc-feuille mise-en-page-apercu-cadre" }, apercu)));
 }
 
 // ---- Outil : établissement ----
@@ -1381,6 +1676,222 @@ function pageDepots(ctx) {
       h("div", { style: "display:flex;gap:0.5rem;flex-wrap:wrap" }, bouton, boutonOff),
       zoneEtat,
       zoneOrphelins));
+}
+
+
+// ---- Outil : Partages (carte 142) ----
+
+// Vue « Partages » : TOUS les liens de suivi du document, toutes affaires
+// confondues. L'état est calculé (actif / révoqué / expiré selon la date
+// d'expiration facultative), jamais le fruit d'une révocation automatique :
+// l'expiration n'agit pas seule, elle prépare le geste du secrétariat.
+// Même verrou que le reste des réglages : le président consulte, le
+// secrétariat seul agit (boutons désactivés hors rôle d'écriture).
+function pagePartages(ctx) {
+  const { store } = ctx;
+  const peutEcrire = roleActif().ecriture;
+  const acces = store.table("Suivi_Acces").slice().sort((a, b) => b.id - a.id);
+  // Carte 142 : les liens expirés sont dépubliés au passage du
+  // secrétariat — l'instance Grist n'évalue pas les dates dans ses
+  // règles d'accès, la coupure est matérialisée par l'application.
+  if (peutEcrire) {
+    for (const a of acces) {
+      if (etatSuivi(a) === "expire") depublieSuiviExpire(a, ctx).catch(() => {});
+    }
+  }
+  const tableau = acces.length
+    ? h("table", { class: "tableau" },
+        h("thead", {}, h("tr", {},
+          h("th", {}, "Affaire"), h("th", {}, "Personne / qualité"),
+          h("th", {}, "Activé le"), h("th", {}, "Retiré le"),
+          h("th", {}, "Expiration"), h("th", {}, "État"),
+          h("th", { class: "sr-only", scope: "col" }, "Actions"))),
+        h("tbody", {}, ...acces.map((a) => rangeePartage(a, ctx, peutEcrire))))
+    : h("p", { class: "vide" }, "Aucun lien de partage pour l'instant.");
+  return panneau("Partages",
+    "Tous les liens de suivi en ligne du document, toutes affaires confondues. L'état est calculé : « expiré » quand la date d'expiration facultative est passée, « révoqué » quand l'accès a été retiré. Révoquer retire l'espace public ; prolonger recule ou efface la date d'expiration.",
+    tableau,
+    blocRetention(ctx));
+}
+
+function nomPartage(store, a) {
+  const pers = store.parId("Personnes", a.fields.Personne);
+  const nom = pers
+    ? ((pers.fields.Civilite || "") + " " + (pers.fields.Prenom || "") + " " + (pers.fields.NOM || "")).trim()
+    : "";
+  return nom || a.fields.Qualite || "accès";
+}
+
+function badgeEtatPartage(a) {
+  const e = etatSuivi(a);
+  if (e === "actif") return h("span", { class: "badge badge-vert" }, "actif");
+  if (e === "expire") return h("span", { class: "badge badge-orange" }, "expiré");
+  return h("span", { class: "badge badge-neutre" }, "révoqué");
+}
+
+function rangeePartage(a, ctx, peutEcrire) {
+  const { store } = ctx;
+  const affaire = store.parId("Affaires", a.fields.Affaire);
+  const verrou = !peutEcrire ? " — action réservée au secrétariat (rôle en lecture)" : null;
+  const actions = [];
+  if (etatSuivi(a) !== "revoque") {
+    actions.push(
+      h("button", {
+        class: "btn btn-petit", disabled: !peutEcrire || null,
+        title: "Reculer ou effacer la date d'expiration du lien" + (verrou || ""),
+        onclick: () => { if (peutEcrire) prolongePartage(ctx, a); },
+      }, icone("crayon"), "Prolonger"),
+      h("button", {
+        class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+        disabled: !peutEcrire || null,
+        title: "Révoquer le partage" + (verrou || ""),
+        "aria-label": "Révoquer le partage de " + nomPartage(store, a) + " (" + ((affaire && affaire.fields.Numero) || "sans affaire") + ")",
+        onclick: () => { if (peutEcrire) revoquePartage(ctx, a); },
+      }, icone("corbeille")));
+  }
+  return h("tr", {},
+    h("td", {}, affaire
+      ? h("a", { href: "#/affaire/" + affaire.id }, affaire.fields.Numero || "—")
+      : "—"),
+    h("td", {}, nomPartage(store, a),
+      a.fields.Qualite ? h("p", { class: "muted petit", style: "margin:2px 0 0" }, a.fields.Qualite) : null),
+    h("td", {}, fmtDate(a.fields.Date_activation)),
+    h("td", {}, fmtDate(a.fields.Date_retrait)),
+    h("td", {}, a.fields.DateExpiration ? fmtDate(a.fields.DateExpiration) : "—"),
+    h("td", {}, badgeEtatPartage(a)),
+    h("td", { style: "white-space:nowrap" }, ...actions));
+}
+
+// Révocation depuis la vue Partages : le même geste que la fiche affaire —
+// l'habilitation privée est désactivée (la trace reste), les lignes
+// publiques de la clé disparaissent, l'en-tête est neutralisé.
+function revoquePartage(ctx, a) {
+  const { store } = ctx;
+  const numero = ((store.parId("Affaires", a.fields.Affaire) || { fields: {} }).fields.Numero) || "—";
+  modal("Révoquer le partage",
+    h("p", { style: "margin-top:0" },
+      "L'accès de " + nomPartage(store, a) + " (affaire " + numero +
+      ") va être révoqué : l'habilitation est désactivée, les lignes publiques disparaissent et le lien devient inerte. Cette action est irréversible."),
+    [{
+      libelle: "Révoquer le partage",
+      fait: async () => {
+        const actions = [];
+        for (const t of ["Pub_Evenements", "Pub_Documents"]) {
+          const ids = store.table(t)
+            .filter((r) => r.fields.Cle_habilitation === a.fields.Cle_habilitation)
+            .map((r) => r.id);
+          if (ids.length) actions.push(["BulkRemoveRecord", t, ids]);
+        }
+        const hab = store.table("Pub_Habilitations")
+          .find((r) => r.fields.Cle_habilitation === a.fields.Cle_habilitation);
+        if (hab) actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, { Actif: false, Etape: "" }]);
+        if (actions.length) await ctx.api.applique(actions);
+        await ctx.api.update("Suivi_Acces", a.id, { Actif: false, Date_retrait: aujourdhui() });
+        await ctx.recharge();
+        annonce("Partage révoqué : l'espace public est retiré.");
+      },
+    }]);
+}
+
+// Prolongation : la date d'expiration est recopiée côté privé et sur la
+// ligne publique (valeur figée, même règle que la publication). Vide =
+// plus d'expiration ; une date passée affiche l'état « expiré ».
+function prolongePartage(ctx, a) {
+  const { store } = ctx;
+  const inp = h("input", { type: "date", value: a.fields.DateExpiration || "" });
+  modal("Prolonger le partage — " + nomPartage(store, a),
+    h("div", {},
+      h("p", { style: "margin-top:0" },
+        "Nouvelle date d'expiration du lien. Laisser vide pour retirer toute limite de durée ; une date future réactive un accès expiré."),
+      champLibelle("Date d'expiration (facultatif)", inp)),
+    [{
+      libelle: "Enregistrer",
+      fait: async () => {
+        const valeur = inp.value || null;
+        await ctx.api.update("Suivi_Acces", a.id, { DateExpiration: valeur });
+        const hab = store.table("Pub_Habilitations")
+          .find((r) => r.fields.Cle_habilitation === a.fields.Cle_habilitation);
+        if (hab && hab.fields.Actif) {
+          await ctx.api.applique([["UpdateRecord", "Pub_Habilitations", hab.id, { DateExpiration: valeur }]]);
+        }
+        await ctx.recharge();
+        // Carte 142 : un lien prolongé après expiration retrouve son
+        // espace public, retiré à son passage en état expiré. Le store
+        // est rechargé d'abord : la resynchronisation doit lire la
+        // nouvelle date, pas l'ancienne.
+        const affaire = ctx.store.parId("Affaires", a.fields.Affaire);
+        if (affaire && (!valeur || String(valeur).slice(0, 10) >= aujourdhui())) {
+          await resynchroniseSuivisActifs(affaire, ctx).catch(() => {});
+        }
+        annonce("Expiration du partage enregistrée.");
+      },
+    }]);
+}
+
+// Bloc rétention RGPD : les dépôts de plus de six mois, à télécharger puis
+// supprimer MANUELLEMENT. Jamais de suppression automatique : la purge est
+// un geste du secrétariat, en connaissance de cause (la pièce peut avoir
+// été communiquée au dossier entre-temps, auquel cas la copie dans Pieces
+// reste, seule la quarantaine est vidée).
+function blocRetention(ctx) {
+  const { store } = ctx;
+  const peutEcrire = roleActif().ecriture;
+  const limite = new Date();
+  limite.setMonth(limite.getMonth() - 6);
+  const p2 = (n) => String(n).padStart(2, "0");
+  const limiteIso = limite.getFullYear() + "-" + p2(limite.getMonth() + 1) + "-" + p2(limite.getDate());
+  const anciens = store.table("Depots")
+    .filter((d) => d.fields.Date && String(d.fields.Date).slice(0, 10) < limiteIso)
+    .sort((a, b) => b.id - a.id);
+  return h("section", { style: "margin-top:2rem" },
+    h("h3", { class: "reglage-titre" }, "Rétention des dépôts (RGPD)"),
+    h("p", { class: "muted" },
+      "Les pièces déposées depuis l'espace public ne restent pas indéfiniment en quarantaine : au-delà de six mois, téléchargez-les puis supprimez-les. La suppression est toujours manuelle, jamais automatique."),
+    anciens.length
+      ? h("ul", { class: "liste-reglage" }, ...anciens.map((d) => {
+          const ids = store.idsFichier(d);
+          return h("li", { class: "liste-reglage-ligne" },
+            h("span", { class: "liste-reglage-principal" },
+              (d.fields.Nom || "Pièce déposée") + " — " + (d.fields.Numero || "sans numéro") +
+              " — déposé le " + fmtDate(d.fields.Date) +
+              (d.fields.Qualite ? " par " + d.fields.Qualite : "")),
+            h("span", { class: "liste-reglage-actions" },
+              ids.length
+                ? h("a", {
+                    class: "btn btn-petit btn-secondaire",
+                    href: ctx.api.urlFichier(ids[0]), target: "_blank", rel: "noopener",
+                    title: "Télécharger la pièce avant suppression",
+                  }, icone("telecharger"), "Télécharger")
+                : null,
+              h("button", {
+                class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+                disabled: !peutEcrire || null,
+                title: "Supprimer définitivement ce dépôt" + (!peutEcrire ? " — action réservée au secrétariat" : ""),
+                "aria-label": "Supprimer le dépôt " + (d.fields.Nom || "sans nom"),
+                onclick: () => { if (peutEcrire) supprimeDepot(ctx, d); },
+              }, icone("corbeille"))));
+        }))
+      : h("p", { class: "muted petit" },
+          "Aucun dépôt de plus de six mois : rien à purger pour l'instant."));
+}
+
+// Suppression manuelle d'un dépôt périmé : la ligne Depots disparaît, la
+// pièce n'est plus référencée (Grist efface les attachements orphelins de
+// lui-même). Une copie éventuelle dans Pieces reste au dossier : seule la
+// quarantaine est vidée.
+function supprimeDepot(ctx, d) {
+  modal("Supprimer le dépôt",
+    h("p", { style: "margin-top:0" },
+      "Le dépôt « " + (d.fields.Nom || "sans nom") + " » (reçu le " + fmtDate(d.fields.Date) +
+      ") va être supprimé définitivement. Vérifiez de l'avoir téléchargé ou communiqué au dossier : cette action est irréversible."),
+    [{
+      libelle: "Supprimer définitivement",
+      fait: async () => {
+        await ctx.api.applique([["BulkRemoveRecord", "Depots", [d.id]]]);
+        await ctx.recharge();
+        annonce("Dépôt supprimé.");
+      },
+    }]);
 }
 
 function nomMembre(m) {
