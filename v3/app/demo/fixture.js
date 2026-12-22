@@ -55,9 +55,9 @@ export function demo() {
       { id: 7, fields: { Section: 2, Civilite: "M.", Prenom: "Luc", NOM: "FABRE", College: "Maître de conférences ou chargé de recherche", Statut: "Titulaire", Mandat_debut: jour(-400), Mandat_fin: jour(400) } },
     ],
     Personnes: [
-      { id: 1, fields: { Type: "Usager", Civilite: "M.", Prenom: "Jean", NOM: "PLOUFFE", Date_naissance: "2004-06-15", INE: "1234567890A", Email: "jean.plouffe@etu-valmont.fr", Telephone: "06 12 34 56 78", Ville: "Valmont" } },
+      { id: 1, fields: { Type: "Usager", Civilite: "M.", Prenom: "Jean", NOM: "PLOUFFE", Date_naissance: "2004-06-15", INE: "1234567890A", Email: "jean.plouffe@etu.iav-valmont.fr", Telephone: "06 12 34 56 78", Ville: "Valmont" } },
       { id: 2, fields: { Type: "Personnel", Civilite: "M.", Prenom: "Alain", NOM: "TERMIER", Corps: "Professeur des universités", Email: "alain.termier@valmont.fr", Ville: "Valmont" } },
-      { id: 3, fields: { Type: "Usager", Civilite: "Mme", Prenom: "Léa", NOM: "MARCHAND", Email: "lea.marchand@etu-valmont.fr" } },
+      { id: 3, fields: { Type: "Usager", Civilite: "Mme", Prenom: "Léa", NOM: "MARCHAND", Email: "lea.marchand@etu.iav-valmont.fr" } },
     ],
     // Machine a etats des trois voies (conforme au seed de procedure) :
     // la demo affiche le vrai chemin, etapes comprises (carte 120).

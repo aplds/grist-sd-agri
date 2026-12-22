@@ -1,6 +1,6 @@
 // Bloc-marque officiel de la République, empilé (emblème, RÉPUBLIQUE
 // FRANÇAISE, devise sur trois lignes) : l image standard complète, posée
-// telle quelle — jamais décomposée ni recomposée (charte Institut Agro,
+// telle quelle — jamais décomposée ni recomposée (charte de l'établissement,
 // gabarit validé des documents institutionnels). PNG n&b 760x668 (530 dpi à
 // 32 mm), recadré sur la zone d encre de l actif source et réduit 3x par
 // moyenne de boîte. En-tête « Bloc marque Marianne + logo établissement »

@@ -9,8 +9,8 @@ L'outil s'appelle **Cérès**. Son logo (un épi de blé) est remplacé par
 celui de l'établissement dès qu'une colonne `Logo` de la table
 `Etablissement` contient une URL d'image.
 
-> **Version 3, en développement, sur cette branche.** La version 2, en usage
-> au quotidien, vit sur la branche `main`.
+> **Version 3 : la seule version du dépôt.** Les versions antérieures (v1/v2)
+> sont retirées du code ; leur histoire reste dans git.
 
 **Essai sans installation :** la démo de cette version 3 est publiée à
 l'adresse <https://aplds.github.io/grist-sd-agri/v3/>. Elle fonctionne

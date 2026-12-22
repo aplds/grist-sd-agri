@@ -208,8 +208,12 @@ function controleSchema() {
         if (!tables.has(t)) erreurs.push(p + " : table inconnue « " + t + " »");
       }
     }
-    // Champs des appels create/update littéraux : create("T", { ... }) / update("T", id, { ... })
-    const reAppel = /(?:create|update)\(\s*"(\w+)"\s*,(?:\s*[^,]+)?,?\s*\{/g;
+    // Champs des appels create/update littéraux : create("T", { ... }) /
+    // update("T", id, { ... }). L'objet littéral doit suivre directement
+    // l'appel : passé par variable il n'est pas vérifiable, et un motif trop
+    // large collait parfois l'appel à un objet { class: ... } d'un helper
+    // DOM situé plus loin dans le source.
+    const reAppel = /(?:create|update)\(\s*"(\w+)"\s*(?:,\s*[^,;(){}]{1,60}\s*)?,\s*\{/g;
     for (const m of src.matchAll(reAppel)) {
       const t = m[1];
       if (!tables.has(t)) continue;
@@ -223,9 +227,25 @@ function controleSchema() {
         else if (ch === "}") { prof--; if (prof === 0) break; }
       }
       const bloc = src.slice(m.index + m[0].length - 1, i + 1);
-      for (const cm of bloc.matchAll(/([A-Za-z_]\w*)\s*:/g)) {
-        const champ = cm[1];
-        if (!tables.get(t).has(champ)) erreurs.push(p + " : champ « " + champ + " » inconnu de la table « " + t + " » (déclaré dans v3/schema.js)");
+      // Seules les clés de premier niveau de l'objet littéral sont des champs
+      // Grist : celles des objets imbriqués (helpers DOM, enveloppe
+      // { fields: ... } des enregistrements) n'en sont pas.
+      const BT = String.fromCharCode(96);
+      let prof2 = 0, chaine = null, buf = "";
+      for (let k = 1; k < bloc.length; k++) {
+        const ch = bloc[k];
+        if (chaine) { if (ch === chaine && bloc[k - 1] !== "\\") chaine = null; continue; }
+        if (ch === "" || ch === "'" || ch === BT) { chaine = ch; buf = ""; continue; }
+        if (ch === "{" || ch === "(" || ch === "[") { prof2++; buf = ""; continue; }
+        if (ch === "}" || ch === ")" || ch === "]") { prof2--; buf = ""; continue; }
+        if (ch === ",") { buf = ""; continue; }
+        if (ch === ":" && prof2 === 1 && /^[A-Za-z_]\w*$/.test(buf)) {
+          if (!tables.get(t).has(buf)) erreurs.push(p + " : champ « " + buf + " » inconnu de la table « " + t + " » (déclaré dans v3/schema.js)");
+          buf = "";
+          continue;
+        }
+        if (/[A-Za-z0-9_$]/.test(ch)) { buf += ch; continue; }
+        buf = "";
       }
     }
   }
@@ -376,8 +396,8 @@ function controleTaille() {
 // La vue publique du mis en cause vit sous public/ sans dépendance au
 // bundle du back-office : syntaxe vérifiée sans import réel (effets DOM),
 // autonomie vis-à-vis de v3, lecture seule stricte (niveau full exigé par
-// la lecture multi-tables, aucun jeton d'accès, aucune écriture), et aucun
-// jeton d'accès, aucune écriture) et aucun emoji dans l'interface.
+// la lecture multi-tables, jeton d'accès limité à readOnly pour les
+// téléchargements, aucune écriture) et aucun emoji dans l'interface.
 function controlePublic() {
   const erreurs = [];
   const BS = String.fromCharCode(92);
@@ -397,7 +417,9 @@ function controlePublic() {
   const src = readFileSync(join(RACINE, "public", "app.js"), "utf8");
   if (/\.\.\/v3|v3\/app/.test(src)) erreurs.push("public/app.js dépend du bundle du back-office (référence v3)");
   if (!src.includes('requiredAccess: "full"')) erreurs.push("requiredAccess full absent : le niveau read table de Grist 1.7.22 ne lit que la table liee a la section, insuffisant pour les quatre tables Pub_ ; la frontiere reste l ACL");
-  if (/getAccessToken|applyUserActions|allowSelectBy/.test(src)) erreurs.push("écriture ou jeton d'accès dans la vue publique");
+  // Le jeton d'accès sert uniquement aux URL de téléchargement des pièces et
+  // actes publiés : il est exigé readOnly, toute écriture reste interdite.
+  if (/applyUserActions|allowSelectBy/.test(src) || /getAccessToken(?!\s*\(\s*\{\s*readOnly\s*:\s*true\s*\}\s*\))/.test(src)) erreurs.push("écriture ou jeton d'accès non readOnly dans la vue publique");
   const reEmoji = new RegExp("[" + BS + "u{1F300}-" + BS + "u{1FAFF}" + BS + "u{2600}-" + BS + "u{27BF}" + BS + "u{FE0F}]", "u");
   for (const f of walk(join(RACINE, "public"))) {
     const rel = relative(RACINE, f);
