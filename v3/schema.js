@@ -1110,6 +1110,13 @@ export const TABLES = [
       col("Prenom", "Prénom", { type: "Text" }),
       col("NOM", "Nom", { type: "Text" }),
       col("Etape", "Étape de la procédure", { type: "Text" }),
+      // En-tête de la vue publique : nom de l'affaire (qualité de l'auteur
+      // des poursuites c/ nom de la personne poursuivie), section
+      // compétente et courriel de contact de cette section (mail dynamique
+      // de l'espace de suivi, le paramètre « courriel » reste le repli).
+      col("Nom_affaire", "Nom de l'affaire", { type: "Text" }),
+      col("Section", "Section compétente", { type: "Text" }),
+      col("Email_section", "Courriel de la section", { type: "Text" }),
     ],
   },
   {

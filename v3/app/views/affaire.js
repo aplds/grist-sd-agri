@@ -1532,11 +1532,20 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
     return actions;
   }
 
+  // En-tête de la vue publique : le nom de l'affaire (qualité de l'auteur
+  // des poursuites c/ nom de la personne poursuivie), la section compétente
+  // et son courriel (mail de contact dynamique de l'espace de suivi).
+  const section = store.parId("Sections", affaire.fields.Section);
+  const poursuivi = store.parId("Personnes", affaire.fields.Poursuivi);
+  const nomPoursuivi = poursuivi ? poursuivi.fields.NOM || "" : "";
   const champsHab = {
     Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Qualite: qualite, Actif: true,
     Numero_affaire: affaire.fields.Numero || "",
     Prenom: (personne && personne.fields.Prenom) || "", NOM: (personne && personne.fields.NOM) || "",
     Etape: affaire.fields.Etat || "",
+    Nom_affaire: [affaire.fields.Auteur_poursuites || "", nomPoursuivi].filter(Boolean).join(" c/ "),
+    Section: section ? section.fields.Structure || "" : "",
+    Email_section: section ? section.fields.Email || "" : "",
   };
   if (hab) actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, champsHab]);
   else actions.push(["AddRecord", "Pub_Habilitations", null, champsHab]);
@@ -1548,8 +1557,8 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
   if (evts.length) actions.push(["BulkAddRecord", "Pub_Evenements", evts.map(() => null), enColonnes(evts)]);
   if (docs.length) actions.push(["BulkAddRecord", "Pub_Documents", docs.map(() => null), enColonnes(docs)]);
 
-  // Courriel du secrétariat : la vue publique l'affiche comme contact.
-  const section = store.parId("Sections", affaire.fields.Section);
+  // Courriel du secrétariat : repli global de la vue publique (le courriel
+  // spécifique à la section suit chaque ligne d'habilitation).
   const courriel = section ? section.fields.Email || "" : "";
   if (courriel) {
     const ligne = store.table("Pub_Parametres").find((r) => r.fields.Cle === "courriel");
