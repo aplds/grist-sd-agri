@@ -59,6 +59,9 @@
   --focus: #7fb0ff;
   --brand: #8f92ff;
   --brand-soft: #262a44;
+  --ombre: 0 1px 3px rgba(0, 0, 0, 0.55);
+  --ombre-forte: 0 8px 30px rgba(0, 0, 0, 0.6);
+  --ombre-vive: 0 2px 8px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
 

@@ -7,6 +7,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px;
+  box-shadow: var(--ombre);
 }
 .carte + .carte { margin-top: 16px; }
 
@@ -19,9 +20,12 @@
   font-weight: 700;
 }
 
-/* Entête de fiche : plus de liseré, la famille d'état reste portée par le badge. */
+/* Entête de fiche : liseré latéral coloré selon la famille d'état. */
 .carte-entete { margin-bottom: 16px; }
-.etat-bleu, .etat-orange, .etat-vert, .etat-neutre { /* no-op : conservées pour les vues */ }
+.etat-bleu { border-left: 4px solid var(--brand); }
+.etat-orange { border-left: 4px solid var(--warning); }
+.etat-vert { border-left: 4px solid var(--success); }
+.etat-neutre { border-left: 4px solid var(--border-strong); }
 
 .carte-cliquable { cursor: pointer; transition: border-color 0.15s ease; }
 .carte-cliquable:hover { border-color: var(--border-strong); }
@@ -67,8 +71,10 @@
   transition: background 0.15s ease;
 }
 .btn:hover { background: var(--brand-dark); }
-[data-theme="sombre"] .btn { color: #14161d; }
-[data-theme="sombre"] .btn:hover { background: #a3a6ff; }
+/* En sombre, seuls les boutons pleins (fond brand) passent en texte foncé ;
+   secondaires et danger gardent leur couleur de texte, sinon illisibles. */
+[data-theme="sombre"] .btn:not(.btn-secondaire):not(.btn-danger) { color: #14161d; }
+[data-theme="sombre"] .btn:not(.btn-secondaire):not(.btn-danger):hover { background: #a3a6ff; }
 .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -271,9 +277,15 @@
   flex: 1 1 7.5rem;
   background: var(--bg);
   border: 1px solid var(--border);
+  border-top: 3px solid var(--border-strong);
   border-radius: var(--radius);
   padding: 12px 16px;
+  box-shadow: var(--ombre);
 }
+.compteur.etat-bleu { border-top-color: var(--brand); }
+.compteur.etat-orange { border-top-color: var(--warning); }
+.compteur.etat-rouge { border-top-color: var(--error); }
+.compteur.etat-vert { border-top-color: var(--success); }
 .compteur-nombre { font-size: var(--t-xl); font-weight: 700; color: var(--ink); line-height: 1.2; }
 .compteur-libelle {
   font-size: var(--t-xs);
@@ -285,7 +297,8 @@
 
 /* ---- Grille fiche affaire ---- */
 .grille-fiche { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
-@media (max-width: 900px) { .grille-fiche { grid-template-columns: 1fr; } }
+.grille-fiche > * { min-width: 0; overflow-x: auto; }
+@media (max-width: 1500px) { .grille-fiche { grid-template-columns: 1fr; } }
 
 /* ---- En-tête de page (page-head Scribae) ---- */
 .page-head {
@@ -316,6 +329,8 @@
   text-align: center;
   padding: 28px 16px;
   font-size: var(--t-sm);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
 }
 /* ---- Discussion du dossier (messagerie interne) ---- */
 .message { padding: 0.55rem 0; border-bottom: 1px solid var(--border); }

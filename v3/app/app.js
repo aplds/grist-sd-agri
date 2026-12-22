@@ -6,7 +6,7 @@
 
 import { ApiGrist, ApiDemo } from "./api.js";
 import { Store } from "./store.js";
-import { h, annonce } from "./ui.js";
+import { h, annonce, modal } from "./ui.js";
 import { icone } from "./icons.js";
 import {
   ROLES, roleCourant, setRole, roleActif, appliqueTheme, basculeTheme, themeCourant,
@@ -107,7 +107,27 @@ function construisCoquille(racine) {
     h("main", { id: "contenu", class: "contenu" }),
     h("footer", { class: "pied" },
       h("span", {}, "grist-sd-agri v3"),
+      h("button", { class: "pied-lien", id: "btn-apropos", onclick: ouvrirApropos }, "À propos de la v3"),
       h("span", { id: "pied-charge" }, "")));
+}
+
+// Modale « À propos » : rend visibles les livrables du cahier des charges v3.
+function ouvrirApropos() {
+  const points = [
+    "Accessibilité RGAA / WCAG 2.1 AA : onglets sémantiques, navigation clavier, annonces aria-live, contrastes calculés en clair comme en sombre.",
+    "Icônes SVG intégrées et double thème clair / sombre.",
+    "Pièces du dossier : nom et taille du fichier affichés, dépôt par glisser-déposer, limite de taille (GRIST_MAX_UPLOAD_ATTACHMENT_MB).",
+    "Génération de documents : éditeur du corps avant figage, acte appelant, trames filtrées par voie et par public.",
+    "Chronologie des actes, messagerie interne du dossier, corbeille avec restauration.",
+    "Textes applicables embarqués, avec recherche et sommaire.",
+    "Qualité : auto-audit v3/audit.js (7 contrôles) + action GitHub qa.yml à chaque push + recettes automatisées du widget (124 contrôles en démo).",
+  ];
+  modal("À propos de grist-sd-agri v3",
+    h("div", {},
+      h("ul", { style: "margin:0;padding-left:1.1rem;display:grid;gap:0.4rem;font-size:var(--t-sm)" },
+        ...points.map((p) => h("li", {}, p))),
+      h("p", { class: "muted", style: "font-size:var(--t-sm);margin:0.8rem 0 0" },
+        "Widget Grist et page de démonstration hors ligne. Dépôt public : aucune donnée personnelle, aucun document de développement versionné.")));
 }
 
 function perimetre() {

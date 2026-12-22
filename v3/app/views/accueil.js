@@ -51,10 +51,10 @@ function blocSection(store, section, ctx) {
 
   const corps = h("div", {},
     h("div", { class: "compteurs", style: "margin-bottom:0.8rem" },
-      compteur(liste.length, "affaires actives"),
-      compteur(enExamen, "en examen"),
-      compteur(aNotifier, "à notifier"),
-      compteur(aEcheance, "échéance ≤ 15 jours")));
+      compteur(liste.length, "affaires actives", "etat-bleu"),
+      compteur(enExamen, "en examen", "etat-orange"),
+      compteur(aNotifier, "à notifier", "etat-vert"),
+      compteur(aEcheance, "échéance ≤ 15 jours", "etat-rouge")));
 
   if (!liste.length) {
     corps.append(h("p", { class: "vide" }, "Aucune affaire active : la section est à jour."));
@@ -80,8 +80,8 @@ function carte(section, corps) {
     corps);
 }
 
-function compteur(n, libelle) {
-  return h("div", { class: "compteur" },
+function compteur(n, libelle, etat) {
+  return h("div", { class: "compteur" + (etat ? " " + etat : "") },
     h("div", { class: "compteur-nombre mono" }, String(n)),
     h("div", { class: "compteur-libelle" }, libelle));
 }
