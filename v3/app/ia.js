@@ -87,10 +87,12 @@ export async function appelIA(cfg, messages, opts = {}) {
     reponse = await fetch(urlAppel, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + cfg.cle },
+      // Pas de temperature : les modeles de raisonnement (mistral-5-nano,
+      // mistral-5-flash...) la refusent en HTTP 400 sauf a 1.0 (elle y est
+      // pilotee par reasoning_effort). Chaque modele garde son defaut.
       body: JSON.stringify({
         model: cfg.modele,
         messages,
-        temperature: opts.temperature == null ? 0.2 : opts.temperature,
       }),
       signal: controle.signal,
     });
@@ -117,9 +119,16 @@ export async function appelIA(cfg, messages, opts = {}) {
   }
   let j = null;
   try { j = await reponse.json(); } catch (e) { /* format inattendu */ }
-  const texte = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+  const brut = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+  // Deux formats de reponse : la chaine classique, ou le tableau de
+  // fragments des modeles de raisonnement (thinking = raisonnement interne,
+  // text = la reponse a montrer).
+  const texte = typeof brut === "string" ? brut.trim()
+    : Array.isArray(brut)
+      ? brut.filter((f) => f && f.type === "text").map((f) => String(f.text || "")).join("\n").trim()
+      : "";
   if (!texte) throw new Error("Réponse de l'API IA dans un format inattendu.");
-  return typeof texte === "string" ? texte : String(texte);
+  return texte;
 }
 
 // Test de connexion : toute petite demande, réponse courte attendue.
@@ -127,7 +136,7 @@ export async function testConnexion(cfg) {
   return appelIA(cfg, [
     { role: "system", content: "Réponds exactement : connexion réussie." },
     { role: "user", content: "Test de connexion." },
-  ], { delaiMs: 30000, temperature: 0 });
+  ], { delaiMs: 30000 });
 }
 
 // ---- Contexte d'affaire envoyé au modèle ----
