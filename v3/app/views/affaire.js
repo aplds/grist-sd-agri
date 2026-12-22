@@ -265,6 +265,13 @@ function actionsEntete(affaire, ctx) {
     h("button", { class: "btn", id: "btn-nouvel-acte", onclick: () => formeActe(affaire, ctx) }, icone("doc"), "Enregistrer un acte"),
     h("button", { class: "btn btn-secondaire", id: "btn-nouveau-document", onclick: () => ctx.navigue("#/document/" + affaire.id) }, icone("doc"), "Générer un document"),
     h("button", { class: "btn btn-secondaire", id: "btn-nouvelle-piece", onclick: () => formePiece(affaire, ctx) }, icone("plus"), "Ajouter une pièce"),
+    // Carte 153 : composer la commission dès l'ouverture de la fiche,
+    // sans chercher la carte Commission en bas de page.
+    h("button", {
+      class: "btn btn-secondaire", id: "btn-composer-commission",
+      title: "Désigner les membres de la formation qui examinera l'affaire",
+      onclick: () => composeCommissionDepuisEntete(affaire, ctx),
+    }, icone("plus"), "Composer la commission"),
   ];
   // Carte 122 : l'affaire simplifiée (R. 811-40) peut retomber dans la
   // voie ordinaire à la main (refus, rejet ou silence sur l'homologation).
@@ -275,6 +282,17 @@ function actionsEntete(affaire, ctx) {
       onclick: () => confirmeBasculeOrdinaire(affaire, ctx),
     }, icone("retour"), "Basculer vers la voie ordinaire"));
   return h("div", { class: "entete-actions" }, ...boutons);
+}
+
+// Carte 153 : depuis l'en-tête de la fiche (le pipeline de l'affaire et
+// sa prochaine action), composer directement la commission — composition
+// prévue tant qu'aucune séance n'est programmée, composition effective de
+// la dernière séance d'examen sinon. Même geste que la carte Commission,
+// réservé au rôle d'écriture (actionsEntete rend null sinon).
+function composeCommissionDepuisEntete(affaire, ctx) {
+  const seances = seancesExamen(affaire, ctx.store);
+  if (seances.length) formeParticipation(seances[seances.length - 1], affaire.id, ctx);
+  else formeCompositionPrevue(affaire, ctx);
 }
 
 // Bascule manuelle R. 811-40 : l'affaire quitte la procédure simplifiée
