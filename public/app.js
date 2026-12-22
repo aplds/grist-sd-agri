@@ -356,8 +356,8 @@ function dateDos(d = new Date()) {
   return { date, heure };
 }
 
-// Archive .zip minimale, méthode STORE, noms UTF-8 (recopiée du back-office
-// v3/app/zip.js : la page publique reste autonome, sans bundle).
+// Archive .zip minimale, méthode STORE, noms UTF-8 (recopiée du module zip
+// du back-office : la page publique reste autonome, sans bundle).
 function construitZip(entrees) {
   const enc = new TextEncoder();
   const { date, heure } = dateDos();
