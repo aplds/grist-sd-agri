@@ -203,10 +203,17 @@ export function demo() {
     ],
     Compositions: [],
     Recours: [],
-    Suivi_Acces: [],
+    // Carte 142 : trois liens de démonstration pour la vue Partages —
+    // actif sans expiration, actif expiré (date passée), révoqué.
+    Suivi_Acces: [
+      { id: 1, fields: { Affaire: 1, Personne: 1, Qualite: "Mis en cause", Cle_habilitation: "S1-P1", Jeton: "demo-jeton", Actif: true, Date_activation: jour(-30), Date_retrait: null, DateExpiration: mois(2) } },
+      { id: 2, fields: { Affaire: 2, Personne: null, Qualite: "Administration", Cle_habilitation: "S2-ADMIN", Jeton: "demo-jeton-admin", Actif: true, Date_activation: jour(-40), Date_retrait: null, DateExpiration: jour(-3) } },
+      { id: 3, fields: { Affaire: 3, Personne: null, Qualite: "Membre de la section", Cle_habilitation: "S3-MEMB", Jeton: "demo-jeton-membre", Actif: false, Date_activation: jour(-60), Date_retrait: jour(-10), DateExpiration: null } },
+    ],
     Suivi_Journal: [],
     Depots: [
       { id: 1, fields: { Nom: "Note-de-defense.pdf", Jeton: "demo-jeton", Numero: "IAV-2026-001", Qualite: "Mis en cause", Date: jour(-1), Statut: "À examiner", Fichier: ["L", 9004] } },
+      { id: 2, fields: { Nom: "Mémoire-annexe.pdf", Jeton: "demo-jeton-admin", Numero: "IAV-2026-002", Qualite: "Administration", Date: jour(-220), Statut: "Communiquée", Fichier: ["L", 9002] } },
     ],
     Parametres: [
       { id: 1, fields: { Cle: "depot_partage", Valeur: "demo-partage" } },

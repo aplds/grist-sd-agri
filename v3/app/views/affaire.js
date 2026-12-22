@@ -1351,9 +1351,11 @@ function rangeeSuivi(affaire, ligne, ctx) {
   const cellules = [
     h("td", {}, nom),
     h("td", {}, ligne.fields.Qualite || "—"),
-    h("td", {}, acces && acces.fields.Actif
+    h("td", {}, acces && etatSuivi(acces) === "actif"
       ? h("span", { class: "badge badge-vert" }, ligne.generique ? "suivi actif — lien générique" : "suivi actif — lien personnel")
-      : acces && !acces.fields.Actif
+      : acces && etatSuivi(acces) === "expire"
+        ? h("span", { class: "badge badge-orange" }, "suivi expiré le " + fmtDate(acces.fields.DateExpiration))
+        : acces && !acces.fields.Actif
         ? h("span", { class: "badge badge-neutre" }, "retiré" + (acces.fields.Date_retrait ? " le " + fmtDate(acces.fields.Date_retrait) : ""))
         : "—"),
   ];
@@ -1455,6 +1457,17 @@ function supprimePersonneAffaire(affaire, ligne, ctx) {
 // d'affaire, sans personne rattachée.
 const SUIVABLES = ["Mis en cause", "Victime", "Administration", "Membre de la section"];
 
+// État calculé d'un accès de suivi (carte 142) : « revoque » si désactivé,
+// « expire » si la date d'expiration facultative est passée, « actif »
+// sinon. L'expiration ne révoque rien toute seule : elle éclaire le geste
+// du secrétariat (vue Partages : prolongation ou révocation manuelles).
+export function etatSuivi(acces) {
+  if (!acces) return null;
+  if (!acces.fields.Actif) return "revoque";
+  const d = acces.fields.DateExpiration;
+  return d && String(d).slice(0, 10) < aujourdhui() ? "expire" : "actif";
+}
+
 // Audience effective d'une pièce ou d'un document : la valeur propre
 // d'abord, sinon le défaut de la trame (documents), sinon le défaut retenu
 // (tout sauf la victime, qui ne voit que ce qui lui est explicitement
@@ -1526,6 +1539,7 @@ function activeSuivi(affaire, ligne, acces, ctx) {
   const { store } = ctx;
   const nom = ligne.generique || nomPersonneAffaire(store, ligne);
   const inpMail = h("input", { type: "email", name: "courriel", value: (acces && acces.fields.Email_compte) || "" });
+  const inpExpiration = h("input", { type: "date", name: "expiration", value: (acces && acces.fields.DateExpiration) || "" });
   modal((acces ? "Réactiver" : "Activer") + " le suivi — " + nom,
     h("div", {},
       h("p", { style: "margin-top:0" },
@@ -1535,6 +1549,7 @@ function activeSuivi(affaire, ligne, acces, ctx) {
         " sans compte : un lien personnel (jeton opaque non devinable) sera généré et affiché pour lui être transmis.") +
         " L'espace est en lecture seule."),
       champLibelle("Courriel de contact (facultatif)", inpMail),
+      champLibelle("Date d'expiration (facultatif)", inpExpiration),
       h("p", { class: "muted petit" },
         "La validation enregistre l'habilitation côté privé, copie les événements et documents communicables vers la zone publique, puis affiche le lien à transmettre.")),
     [{
@@ -1542,7 +1557,7 @@ function activeSuivi(affaire, ligne, acces, ctx) {
       fait: async () => {
         const mail = inpMail.value.trim();
         if (mail && mail.indexOf("@") < 1) throw new Error("Courriel de contact invalide.");
-        await publieSuivi(affaire, ligne, acces, ctx, mail, true);
+        await publieSuivi(affaire, ligne, acces, ctx, mail, true, inpExpiration.value || null);
       },
     }]);
 }
@@ -1568,7 +1583,7 @@ async function resynchronise(affaire, ligne, acces, ctx) {
 // Le jeton du lien : conservé tant que le suivi reste actif (le lien de la
 // personne ne change pas à la resynchronisation), régénéré à chaque
 // (ré)activation pour que les liens retirés deviennent inertes.
-async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
+async function publieSuivi(affaire, ligne, acces, ctx, mail, actif, expiration) {
   const { store } = ctx;
   const personne = store.parId("Personnes", ligne.fields.Personne) || { fields: {} };
   const cle = ligne.cle || ("S" + affaire.id + "-P" + (ligne.fields.Personne || 0));
@@ -1576,6 +1591,10 @@ async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
     ? acces.fields.Jeton
     : genereJeton();
   const auj = aujourdhui();
+  // Carte 142 : expiration facultative du lien. Non fournie (resync,
+  // révocation) : celle de l'habilitation existante est conservée.
+  const expirationVoulue = expiration !== undefined ? (expiration || null)
+    : ((acces && acces.fields.DateExpiration) || null);
   const journal = async (action, succes, detail) => {
     try {
       await ctx.api.create("Suivi_Journal", {
@@ -1604,12 +1623,13 @@ async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
       };
       champs.Date_activation = actif ? (acces.fields.Date_activation || auj) : acces.fields.Date_activation;
       champs.Date_retrait = actif ? null : auj;
+      champs.DateExpiration = actif ? expirationVoulue : (acces.fields.DateExpiration || null);
       await ctx.api.update("Suivi_Acces", acces.id, champs);
     } else {
       const champs = {
         Affaire: affaire.id, Personne: ligne.fields.Personne,
         Qualite: ligne.fields.Qualite || "", Email_compte: mail, Cle_habilitation: cle,
-        Jeton: jeton, Actif: actif,
+        Jeton: jeton, Actif: actif, DateExpiration: actif ? expirationVoulue : null,
       };
       champs.Date_activation = actif ? auj : null;
       champs.Date_retrait = actif ? null : auj;
@@ -1617,7 +1637,8 @@ async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
     }
     // 2. Zone publique : un seul groupe d'actions, contrôle au retour.
     const actions = await actionsPubliques(store, affaire, personne,
-      { cle, jeton, mail, qualite: ligne.fields.Qualite || "", actif }, ctx.api);
+      { cle, jeton, mail, qualite: ligne.fields.Qualite || "", actif,
+        expiration: actif ? expirationVoulue : null }, ctx.api);
     await ctx.api.applique(actions);
     await journal(actif ? "activation" : "revocation", true, actions.length + " action(s)");
     await ctx.recharge();
@@ -1652,7 +1673,7 @@ function enColonnes(lignes) {
   return cols;
 }
 
-async function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite, actif }, api) {
+async function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite, actif, expiration }, api) {
   const actions = [];
   const idsCle = (table) => store.table(table)
     .filter((r) => r.fields.Cle_habilitation === cle).map((r) => r.id);
@@ -1695,6 +1716,8 @@ async function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qu
     Nom_affaire: [designationAuteur(affaire.fields.Auteur_poursuites || ""), nomPoursuivi].filter(Boolean).join(" c/ "),
     Section: section ? section.fields.Structure || "" : "",
     Email_section: section ? section.fields.Email || "" : "",
+    // Carte 142 : l'expiration accompagne la ligne publique (valeur figée).
+    DateExpiration: expiration || null,
   };
   if (hab) actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, champsHab]);
   else actions.push(["AddRecord", "Pub_Habilitations", null, champsHab]);
@@ -1868,7 +1891,8 @@ async function resynchroniseSuivisActifs(affaire, ctx) {
       }
     }
     await ctx.api.applique(await actionsPubliques(store, affaire, personne,
-      { cle, jeton, mail: acces.fields.Email_compte || "", qualite: acces.fields.Qualite || "", actif: true }, ctx.api));
+      { cle, jeton, mail: acces.fields.Email_compte || "", qualite: acces.fields.Qualite || "", actif: true,
+        expiration: acces.fields.DateExpiration || null }, ctx.api));
     try {
       await ctx.api.create("Suivi_Journal", {
         Date: new Date().toISOString(), Action: "resynchronisation",
@@ -1947,7 +1971,7 @@ async function verifieFichiersPublies(ctx, cle, docsVoulus) {
 // de cause.
 function jetonsSuivisActifs(affaire, ctx) {
   return new Set(ctx.store.table("Suivi_Acces")
-    .filter((s) => s.fields.Affaire === affaire.id && s.fields.Actif && s.fields.Jeton)
+    .filter((s) => s.fields.Affaire === affaire.id && s.fields.Actif && s.fields.Jeton && etatSuivi(s) === "actif")
     .map((s) => String(s.fields.Jeton)));
 }
 

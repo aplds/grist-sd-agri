@@ -1009,6 +1009,10 @@ export const TABLES = [
       col("Actif", "Actif", { type: "Bool" }),
       col("Date_activation", "Date d'activation", { type: "Date" }),
       col("Date_retrait", "Date de retrait", { type: "Date" }),
+      // Carte 142 : expiration facultative du lien de partage. Vide = pas
+      // d'expiration ; une date passée rend l'accès expiré (état calculé,
+      // jamais de révocation automatique : le geste reste au secrétariat).
+      col("DateExpiration", "Date d'expiration", { type: "Date" }),
     ],
   },
 
@@ -1132,6 +1136,9 @@ export const TABLES = [
       col("Prenom", "Prénom", { type: "Text" }),
       col("NOM", "Nom", { type: "Text" }),
       col("Etape", "Étape de la procédure", { type: "Text" }),
+      // Carte 142 : la date d'expiration du lien est copiée ici à la
+      // publication (valeur scalaire figée, comme le reste de la zone).
+      col("DateExpiration", "Date d'expiration", { type: "Date" }),
       // En-tête de la vue publique : nom de l'affaire (qualité de l'auteur
       // des poursuites c/ nom de la personne poursuivie), section
       // compétente et courriel de contact de cette section (mail dynamique

@@ -6,9 +6,9 @@
 // lira user.Access et comparera à « owners »), sauf les pages Destinataires
 // et Mon profil, qui reviendront à tous les secrétaires.
 
-import { h, modal, alerte, annonce, champLibelle, fmtDate } from "../ui.js";
+import { h, modal, alerte, annonce, champLibelle, fmtDate, aujourdhui } from "../ui.js";
 import { icone } from "../icons.js";
-import { moiId, setMoi, moiSecretaire, setMoiSecretaire, identiteGrist } from "../roles.js";
+import { moiId, setMoi, moiSecretaire, setMoiSecretaire, identiteGrist, roleActif } from "../roles.js";
 import {
   CLE_DUREE_PERSONNEL, CLE_DUREE_USAGER, DUREES_DEFAUT,
   categorieMembre, dureeMandat, finMandatCalculee, finMandatMembre,
@@ -19,6 +19,7 @@ import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, 
 import { construitClasseur } from "../xlsx.js";
 import { BALISES_TRAME } from "../generation.js";
 import { barreOutils } from "./document.js";
+import { etatSuivi } from "./affaire.js";
 import { procedure, compositionAttendue, collegeDe, libelleFormation, libelleOrgane, LIBELLES_COLLEGES_V3, REGIME_EC } from "../procedure.js";
 import { numeroerActes, registreActes, COLONNES_REGISTRE } from "../registre.js";
 import { boutonExportListe } from "../exports.js";
@@ -42,6 +43,7 @@ const SOUS_PAGES = [
   { id: "etablissement", label: "Établissement", groupe: "Outil" },
   { id: "assistant", label: "Assistant IA", groupe: "Outil" },
   { id: "depots", label: "Dépôts en ligne", groupe: "Outil" },
+  { id: "partages", label: "Partages", groupe: "Outil" },
   { id: "roles-grist", label: "Rôles Grist", groupe: "Outil" },
   { id: "stats", label: "Rapport d'activité", groupe: "Outil" },
   { id: "donnees", label: "Données", groupe: "Outil" },
@@ -72,6 +74,7 @@ const PAGES = {
   etablissement: pageEtablissement,
   assistant: pageAssistant,
   depots: pageDepots,
+  partages: pagePartages,
   "roles-grist": pageRolesGrist,
   stats: pageStats,
   donnees: pageDonnees,
@@ -1381,6 +1384,206 @@ function pageDepots(ctx) {
       h("div", { style: "display:flex;gap:0.5rem;flex-wrap:wrap" }, bouton, boutonOff),
       zoneEtat,
       zoneOrphelins));
+}
+
+
+// ---- Outil : Partages (carte 142) ----
+
+// Vue « Partages » : TOUS les liens de suivi du document, toutes affaires
+// confondues. L'état est calculé (actif / révoqué / expiré selon la date
+// d'expiration facultative), jamais le fruit d'une révocation automatique :
+// l'expiration n'agit pas seule, elle prépare le geste du secrétariat.
+// Même verrou que le reste des réglages : le président consulte, le
+// secrétariat seul agit (boutons désactivés hors rôle d'écriture).
+function pagePartages(ctx) {
+  const { store } = ctx;
+  const peutEcrire = roleActif().ecriture;
+  const acces = store.table("Suivi_Acces").slice().sort((a, b) => b.id - a.id);
+  const tableau = acces.length
+    ? h("table", { class: "tableau" },
+        h("thead", {}, h("tr", {},
+          h("th", {}, "Affaire"), h("th", {}, "Personne / qualité"),
+          h("th", {}, "Activé le"), h("th", {}, "Retiré le"),
+          h("th", {}, "Expiration"), h("th", {}, "État"),
+          h("th", { class: "sr-only", scope: "col" }, "Actions"))),
+        h("tbody", {}, ...acces.map((a) => rangeePartage(a, ctx, peutEcrire))))
+    : h("p", { class: "vide" }, "Aucun lien de partage pour l'instant.");
+  return panneau("Partages",
+    "Tous les liens de suivi en ligne du document, toutes affaires confondues. L'état est calculé : « expiré » quand la date d'expiration facultative est passée, « révoqué » quand l'accès a été retiré. Révoquer retire l'espace public ; prolonger recule ou efface la date d'expiration.",
+    tableau,
+    blocRetention(ctx));
+}
+
+function nomPartage(store, a) {
+  const pers = store.parId("Personnes", a.fields.Personne);
+  const nom = pers
+    ? ((pers.fields.Civilite || "") + " " + (pers.fields.Prenom || "") + " " + (pers.fields.NOM || "")).trim()
+    : "";
+  return nom || a.fields.Qualite || "accès";
+}
+
+function badgeEtatPartage(a) {
+  const e = etatSuivi(a);
+  if (e === "actif") return h("span", { class: "badge badge-vert" }, "actif");
+  if (e === "expire") return h("span", { class: "badge badge-orange" }, "expiré");
+  return h("span", { class: "badge badge-neutre" }, "révoqué");
+}
+
+function rangeePartage(a, ctx, peutEcrire) {
+  const { store } = ctx;
+  const affaire = store.parId("Affaires", a.fields.Affaire);
+  const verrou = !peutEcrire ? " — action réservée au secrétariat (rôle en lecture)" : null;
+  const actions = [];
+  if (etatSuivi(a) !== "revoque") {
+    actions.push(
+      h("button", {
+        class: "btn btn-petit", disabled: !peutEcrire || null,
+        title: "Reculer ou effacer la date d'expiration du lien" + (verrou || ""),
+        onclick: () => { if (peutEcrire) prolongePartage(ctx, a); },
+      }, icone("crayon"), "Prolonger"),
+      h("button", {
+        class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+        disabled: !peutEcrire || null,
+        title: "Révoquer le partage" + (verrou || ""),
+        "aria-label": "Révoquer le partage de " + nomPartage(store, a) + " (" + ((affaire && affaire.fields.Numero) || "sans affaire") + ")",
+        onclick: () => { if (peutEcrire) revoquePartage(ctx, a); },
+      }, icone("corbeille")));
+  }
+  return h("tr", {},
+    h("td", {}, affaire
+      ? h("a", { href: "#/affaire/" + affaire.id }, affaire.fields.Numero || "—")
+      : "—"),
+    h("td", {}, nomPartage(store, a),
+      a.fields.Qualite ? h("p", { class: "muted petit", style: "margin:2px 0 0" }, a.fields.Qualite) : null),
+    h("td", {}, fmtDate(a.fields.Date_activation)),
+    h("td", {}, fmtDate(a.fields.Date_retrait)),
+    h("td", {}, a.fields.DateExpiration ? fmtDate(a.fields.DateExpiration) : "—"),
+    h("td", {}, badgeEtatPartage(a)),
+    h("td", { style: "white-space:nowrap" }, ...actions));
+}
+
+// Révocation depuis la vue Partages : le même geste que la fiche affaire —
+// l'habilitation privée est désactivée (la trace reste), les lignes
+// publiques de la clé disparaissent, l'en-tête est neutralisé.
+function revoquePartage(ctx, a) {
+  const { store } = ctx;
+  const numero = ((store.parId("Affaires", a.fields.Affaire) || { fields: {} }).fields.Numero) || "—";
+  modal("Révoquer le partage",
+    h("p", { style: "margin-top:0" },
+      "L'accès de " + nomPartage(store, a) + " (affaire " + numero +
+      ") va être révoqué : l'habilitation est désactivée, les lignes publiques disparaissent et le lien devient inerte. Cette action est irréversible."),
+    [{
+      libelle: "Révoquer le partage",
+      fait: async () => {
+        const actions = [];
+        for (const t of ["Pub_Evenements", "Pub_Documents"]) {
+          const ids = store.table(t)
+            .filter((r) => r.fields.Cle_habilitation === a.fields.Cle_habilitation)
+            .map((r) => r.id);
+          if (ids.length) actions.push(["BulkRemoveRecord", t, ids]);
+        }
+        const hab = store.table("Pub_Habilitations")
+          .find((r) => r.fields.Cle_habilitation === a.fields.Cle_habilitation);
+        if (hab) actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, { Actif: false, Etape: "" }]);
+        if (actions.length) await ctx.api.applique(actions);
+        await ctx.api.update("Suivi_Acces", a.id, { Actif: false, Date_retrait: aujourdhui() });
+        await ctx.recharge();
+        annonce("Partage révoqué : l'espace public est retiré.");
+      },
+    }]);
+}
+
+// Prolongation : la date d'expiration est recopiée côté privé et sur la
+// ligne publique (valeur figée, même règle que la publication). Vide =
+// plus d'expiration ; une date passée affiche l'état « expiré ».
+function prolongePartage(ctx, a) {
+  const { store } = ctx;
+  const inp = h("input", { type: "date", value: a.fields.DateExpiration || "" });
+  modal("Prolonger le partage — " + nomPartage(store, a),
+    h("div", {},
+      h("p", { style: "margin-top:0" },
+        "Nouvelle date d'expiration du lien. Laisser vide pour retirer toute limite de durée ; une date future réactive un accès expiré."),
+      champLibelle("Date d'expiration (facultatif)", inp)),
+    [{
+      libelle: "Enregistrer",
+      fait: async () => {
+        const valeur = inp.value || null;
+        await ctx.api.update("Suivi_Acces", a.id, { DateExpiration: valeur });
+        const hab = store.table("Pub_Habilitations")
+          .find((r) => r.fields.Cle_habilitation === a.fields.Cle_habilitation);
+        if (hab && hab.fields.Actif) {
+          await ctx.api.applique([["UpdateRecord", "Pub_Habilitations", hab.id, { DateExpiration: valeur }]]);
+        }
+        await ctx.recharge();
+        annonce("Expiration du partage enregistrée.");
+      },
+    }]);
+}
+
+// Bloc rétention RGPD : les dépôts de plus de six mois, à télécharger puis
+// supprimer MANUELLEMENT. Jamais de suppression automatique : la purge est
+// un geste du secrétariat, en connaissance de cause (la pièce peut avoir
+// été communiquée au dossier entre-temps, auquel cas la copie dans Pieces
+// reste, seule la quarantaine est vidée).
+function blocRetention(ctx) {
+  const { store } = ctx;
+  const peutEcrire = roleActif().ecriture;
+  const limite = new Date();
+  limite.setMonth(limite.getMonth() - 6);
+  const p2 = (n) => String(n).padStart(2, "0");
+  const limiteIso = limite.getFullYear() + "-" + p2(limite.getMonth() + 1) + "-" + p2(limite.getDate());
+  const anciens = store.table("Depots")
+    .filter((d) => d.fields.Date && String(d.fields.Date).slice(0, 10) < limiteIso)
+    .sort((a, b) => b.id - a.id);
+  return h("section", { style: "margin-top:2rem" },
+    h("h3", { class: "reglage-titre" }, "Rétention des dépôts (RGPD)"),
+    h("p", { class: "muted" },
+      "Les pièces déposées depuis l'espace public ne restent pas indéfiniment en quarantaine : au-delà de six mois, téléchargez-les puis supprimez-les. La suppression est toujours manuelle, jamais automatique."),
+    anciens.length
+      ? h("ul", { class: "liste-reglage" }, ...anciens.map((d) => {
+          const ids = store.idsFichier(d);
+          return h("li", { class: "liste-reglage-ligne" },
+            h("span", { class: "liste-reglage-principal" },
+              (d.fields.Nom || "Pièce déposée") + " — " + (d.fields.Numero || "sans numéro") +
+              " — déposé le " + fmtDate(d.fields.Date) +
+              (d.fields.Qualite ? " par " + d.fields.Qualite : "")),
+            h("span", { class: "liste-reglage-actions" },
+              ids.length
+                ? h("a", {
+                    class: "btn btn-petit btn-secondaire",
+                    href: ctx.api.urlFichier(ids[0]), target: "_blank", rel: "noopener",
+                    title: "Télécharger la pièce avant suppression",
+                  }, icone("telecharger"), "Télécharger")
+                : null,
+              h("button", {
+                class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+                disabled: !peutEcrire || null,
+                title: "Supprimer définitivement ce dépôt" + (!peutEcrire ? " — action réservée au secrétariat" : ""),
+                "aria-label": "Supprimer le dépôt " + (d.fields.Nom || "sans nom"),
+                onclick: () => { if (peutEcrire) supprimeDepot(ctx, d); },
+              }, icone("corbeille"))));
+        }))
+      : h("p", { class: "muted petit" },
+          "Aucun dépôt de plus de six mois : rien à purger pour l'instant."));
+}
+
+// Suppression manuelle d'un dépôt périmé : la ligne Depots disparaît, la
+// pièce n'est plus référencée (Grist efface les attachements orphelins de
+// lui-même). Une copie éventuelle dans Pieces reste au dossier : seule la
+// quarantaine est vidée.
+function supprimeDepot(ctx, d) {
+  modal("Supprimer le dépôt",
+    h("p", { style: "margin-top:0" },
+      "Le dépôt « " + (d.fields.Nom || "sans nom") + " » (reçu le " + fmtDate(d.fields.Date) +
+      ") va être supprimé définitivement. Vérifiez de l'avoir téléchargé ou communiqué au dossier : cette action est irréversible."),
+    [{
+      libelle: "Supprimer définitivement",
+      fait: async () => {
+        await ctx.api.applique([["BulkRemoveRecord", "Depots", [d.id]]]);
+        await ctx.recharge();
+        annonce("Dépôt supprimé.");
+      },
+    }]);
 }
 
 function nomMembre(m) {
