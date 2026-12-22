@@ -1,8 +1,9 @@
 // Fixture de démonstration v3 : un établissement fictif (Valmont, déjà
 // utilisé par la v1 pour ses captures), deux sections, six affaires dans
 // tous les états de la machine, des séances, participations et décisions.
-// Les colonnes dérivées y sont précalculées : le mode démo n'écrit jamais
-// dans un document Grist et ne recalcule rien (documenté, assumé).
+// Les colonnes dérivées y sont précalculées au chargement : le mode démo
+// ne touche jamais un document Grist, et l'API démo recalcule les
+// colonnes dérivées à chaque écriture (api.js, _deriveAffaire).
 //
 // Les dates sont relatives au jour d'ouverture : la démonstration est
 // toujours vivante (échéances proches, délais d'appel en cours).
@@ -58,8 +59,8 @@ export function demo() {
       { id: 2, fields: { Type: "Personnel", Civilite: "M.", Prenom: "Alain", NOM: "TERMIER", Corps: "Professeur des universités", Email: "alain.termier@valmont.fr", Ville: "Valmont" } },
       { id: 3, fields: { Type: "Usager", Civilite: "Mme", Prenom: "Léa", NOM: "MARCHAND", Email: "lea.marchand@etu-valmont.fr" } },
     ],
-    // Machine a etats de la voie « Usagers - Ordinaire » (conforme au seed
-    // de procedure) : la demo affiche le vrai chemin, etapes comprises.
+    // Machine a etats des trois voies (conforme au seed de procedure) :
+    // la demo affiche le vrai chemin, etapes comprises (carte 120).
     Etapes: [
       { id: 1, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/1", Libelle: "Pré-saisine", Acte_declencheur: "Signalement", Ordre: 1 } },
       { id: 2, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/2", Libelle: "Poursuite décidée", Acte_declencheur: "Décision de poursuite", Ordre: 2 } },
@@ -72,11 +73,44 @@ export function demo() {
       { id: 9, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/9", Libelle: "Notifiée", Acte_declencheur: "Notification", Ordre: 9 } },
       { id: 10, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/10", Libelle: "Appel", Acte_declencheur: "Transmission au greffe", Ordre: 10 } },
       { id: 11, fields: { Voie: "Usagers — Ordinaire", Cle: "Usagers — Ordinaire/11", Libelle: "Terminée", Acte_declencheur: "Clôture", Ordre: 11 } },
+      { id: 12, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/1", Libelle: "Pré-saisine", Acte_declencheur: "Signalement", Ordre: 1 } },
+      { id: 13, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/2", Libelle: "Proposition", Acte_declencheur: "Proposition simplifiée", Ordre: 2 } },
+      { id: 14, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/3", Libelle: "Entretien", Acte_declencheur: "Entretien simplifié", Ordre: 3 } },
+      { id: 15, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/4", Libelle: "Réponse", Acte_declencheur: "Réponse à la proposition", Ordre: 4 } },
+      { id: 16, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/5", Libelle: "Homologation", Acte_declencheur: "Décision", Ordre: 5 } },
+      { id: 17, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/6", Libelle: "Notifiée", Acte_declencheur: "Notification", Ordre: 6 } },
+      { id: 18, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/7", Libelle: "Appel", Acte_declencheur: "Transmission au greffe", Ordre: 7, Optionnelle: true } },
+      { id: 19, fields: { Voie: "Usagers — Simplifiée (R. 811-40)", Cle: "Usagers — Simplifiée (R. 811-40)/8", Libelle: "Terminée", Acte_declencheur: "Clôture", Ordre: 8 } },
+      { id: 20, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/1", Libelle: "Enregistrée", Acte_declencheur: "Décision de poursuite", Ordre: 1 } },
+      { id: 21, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/2", Libelle: "Saisine", Acte_declencheur: "Saisine", Ordre: 2 } },
+      { id: 22, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/3", Libelle: "Communication", Acte_declencheur: "Communication", Ordre: 3 } },
+      { id: 23, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/4", Libelle: "Instruction", Acte_declencheur: "Commission d'instruction", Ordre: 4 } },
+      { id: 24, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/5", Libelle: "Rapport reçu", Acte_declencheur: "Rapport d'instruction", Ordre: 5 } },
+      { id: 25, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/6", Libelle: "Audience", Acte_declencheur: "Séance", Ordre: 6 } },
+      { id: 26, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/7", Libelle: "Délibéré", Acte_declencheur: "Délibéré", Ordre: 7 } },
+      { id: 27, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/8", Libelle: "Décision rendue", Acte_declencheur: "Décision", Ordre: 8 } },
+      { id: 28, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/9", Libelle: "Notifiée", Acte_declencheur: "Notification", Ordre: 9 } },
+      { id: 29, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/10", Libelle: "Appel", Acte_declencheur: "Transmission au greffe", Ordre: 10, Optionnelle: true } },
+      { id: 30, fields: { Voie: "Enseignants-chercheurs — Ordinaire", Cle: "Enseignants-chercheurs — Ordinaire/11", Libelle: "Terminée", Acte_declencheur: "Clôture", Ordre: 11 } },
     ],
     Catalogues: [
       { id: 1, fields: { Categorie: "Motif", Libelle: "Plagiat", Public: "Usagers" } },
       { id: 2, fields: { Categorie: "Sanction usagers", Libelle: "Avertissement", Public: "Usagers", Effacable: true } },
       { id: 3, fields: { Categorie: "Motif", Libelle: "Manquement aux obligations de service", Public: "Enseignants-chercheurs" } },
+      // Sanctions enseignants-chercheurs (miroir du seed-catalogues,
+      // carte 120) : l'atelier de décision les propose côté EC.
+      { id: 20, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Rappel à l'ordre", Public: "Enseignants-chercheurs", Effacable: true } },
+      { id: 21, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Blâme", Public: "Enseignants-chercheurs", Effacable: true } },
+      { id: 22, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Retard à l'avancement d'échelon", Public: "Enseignants-chercheurs" } },
+      { id: 23, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Abaissement d'échelon", Public: "Enseignants-chercheurs" } },
+      { id: 24, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Interdiction d'accéder à une classe, grade ou corps supérieurs", Public: "Enseignants-chercheurs" } },
+      { id: 25, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Interruption de fonctions dans l'établissement", Public: "Enseignants-chercheurs" } },
+      { id: 26, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Interdiction d'exercer des fonctions d'enseignement ou de recherche", Public: "Enseignants-chercheurs" } },
+      { id: 27, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Exclusion de l'établissement", Public: "Enseignants-chercheurs" } },
+      { id: 28, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Interdiction d'exercer dans tout établissement public d'enseignement supérieur", Public: "Enseignants-chercheurs" } },
+      { id: 29, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Mise à la retraite d'office", Public: "Enseignants-chercheurs" } },
+      { id: 30, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Révocation", Public: "Enseignants-chercheurs" } },
+      { id: 31, fields: { Categorie: "Sanction enseignants-chercheurs", Libelle: "Interdiction accessoire d'exercer toute fonction dans un établissement public ou privé", Public: "Enseignants-chercheurs" } },
       // Considérants de principe : le répertoire cherchable de l'atelier
       // de décision (la version réelle s'enrichit au fil des affaires).
       { id: 10, fields: { Categorie: "Considérant", Libelle: "Le principe de la légalité des sanctions disciplinaires impose de fonder la décision sur des dispositions en vigueur à la date des faits reprochés." } },

@@ -608,8 +608,24 @@ export function formeParticipation(seance, affaireId, ctx, participation = null)
     champLibelle("Récusation", selRec),
     champLibelle("Remplace (membre empêché)", selRem),
     h("div", { class: "champ" }, h("label", { style: "display:flex;gap:0.5rem;align-items:center;font-weight:400" }, chkA, "A assisté à toute l'audience")));
+  // Carte 121 : en création, la modale reste ouverte pour enchaîner les
+  // membres de la composition ; chaque ajout retire le membre des
+  // choix, et une ligne d'état récapitule la composition en cours.
+  const deja = participation ? [] : store.participations(seance.id, affaireId)
+    .map((p) => p.fields.Membre).filter(Boolean);
+  const ligneEtat = h("p", { class: "muted petit", style: "margin:0" },
+    deja.length ? "Composition : " + deja.map((id) => nomMembre(store, id)).join(", ")
+      : "Aucune participation pour cette affaire.");
+  const majChoix = () => {
+    for (const o of [...selM.querySelectorAll("option")]) {
+      if (o.value && deja.includes(Number(o.value))) o.remove();
+    }
+  };
+  majChoix();
+  if (!participation) corps.append(ligneEtat);
   modal(participation ? "Modifier la participation" : "Ajouter une participation", corps, [{
     libelle: participation ? "Enregistrer" : "Ajouter",
+    ferme: !!participation,
     fait: async () => {
       if (!selM.value) throw new Error("Choisir un membre.");
       const champs = {
@@ -626,6 +642,10 @@ export function formeParticipation(seance, affaireId, ctx, participation = null)
         await ctx.api.create("Participations", {
           Seance: seance.id, Affaire: affaireId, ...champs,
         });
+        deja.push(champs.Membre);
+        ligneEtat.textContent = "Composition : " + deja.map((id) => nomMembre(store, id)).join(", ");
+        selM.value = "";
+        majChoix();
       }
       await ctx.recharge();
       annonce(participation ? "Participation enregistrée." : "Participation ajoutée.");
