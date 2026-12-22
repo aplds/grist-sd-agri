@@ -1512,19 +1512,23 @@ async function resynchroniseSuivisActifs(affaire, ctx) {
     const personne = store.parId("Personnes", acces.fields.Personne) || { fields: {} };
     const voulu = etatPublicSuivi(store, affaire, personne,
       { cle, jeton, mail: acces.fields.Email_compte || "" });
-    const pareil = (table, lignes, cles) => {
+    // La comparaison se fait sur les lignes réelles de l'API, pas sur le
+    // cache du store : applique ne recharge pas le store, et le cache
+    // resterait périmé d'une ouverture à l'autre (la resync se serait
+    // rejouée à chaque ouverture de fiche).
+    const pareil = async (table, lignes, cles) => {
       const attendu = lignes.map(sig).sort().join("|");
-      const existant = store.table(table)
+      const existant = (await ctx.api.list(table))
         .filter((r) => r.fields.Cle_habilitation === cle)
         .map((r) => sig(Object.fromEntries(cles.map((c) => [c, r.fields[c] === undefined ? null : r.fields[c]]))))
         .sort().join("|");
       return attendu === existant;
     };
-    const hab = store.table("Pub_Habilitations").find((r) => r.fields.Cle_habilitation === cle);
+    const hab = (await ctx.api.list("Pub_Habilitations")).find((r) => r.fields.Cle_habilitation === cle);
     const etapeOk = hab && hab.fields.Actif === true &&
       String(hab.fields.Etape || "") === String(affaire.fields.Etat || "");
-    if (pareil("Pub_Evenements", voulu.evts, CLES_LIGNE_EVT) &&
-        pareil("Pub_Documents", voulu.docs, CLES_LIGNE_DOC) && etapeOk) continue;
+    if (await pareil("Pub_Evenements", voulu.evts, CLES_LIGNE_EVT) &&
+        await pareil("Pub_Documents", voulu.docs, CLES_LIGNE_DOC) && etapeOk) continue;
     await ctx.api.applique(actionsPubliques(store, affaire, personne,
       { cle, jeton, mail: acces.fields.Email_compte || "", qualite: acces.fields.Qualite || "", actif: true }));
     try {
