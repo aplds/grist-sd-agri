@@ -13,7 +13,10 @@
 //   5. typographie      — font-size par jeton var(--t-*), ou relative
 //      (em, %), ou pt (papier), ou px >= 13 ; jamais de rem littéral ;
 //   6. boutons          — .btn calé sur var(--h-standard) ou
-//      var(--h-compact), texte sans retour à la ligne.
+//      var(--h-compact), texte sans retour à la ligne ;
+//   8. dérive publique  — les jetons partagés avec public/styles.css
+//      gardent exactement la même valeur (la page publique est
+//      autonome, l'audit fait foi contre la dérive).
 //
 // Aucune dépendance : node v3/test/audit-design.js
 
@@ -156,5 +159,28 @@ controle("papier — marqueurs de zone présents dans document.css",
   controle("boutons — .btn sur var(--h-standard), texte sur une ligne", ok, "");
 }
 
-console.log("=== " + (6 + 1) + " contrôles, " + echecs + " échec(s) ===");
+// ---------- 8. dérive publique ----------
+{
+  const jetonsRacine = (txt) => {
+    const m = /:root\s*\{([^}]*)\}/.exec(txt);
+    const out = new Map();
+    if (!m) return out;
+    for (const d of m[1].matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+      out.set(d[1], d[2].trim().replace(/\s+/g, " ").toLowerCase());
+    }
+    return out;
+  };
+  const v3 = jetonsRacine(lire("tokens.css"));
+  const pub = jetonsRacine(readFileSync(join(STYLES, "..", "..", "..", "public", "styles.css"), "utf8"));
+  const derive = [];
+  for (const [nom, val] of pub) {
+    if (v3.has(nom) && v3.get(nom) !== val) {
+      derive.push(nom + " : public " + val + " != v3 " + v3.get(nom));
+    }
+  }
+  controle("dérive publique — jetons partagés identiques dans public/styles.css",
+    derive.length === 0, derive.join(" | "));
+}
+
+console.log("=== " + (7 + 1) + " contrôles, " + echecs + " échec(s) ===");
 if (echecs > 0) process.exit(1);

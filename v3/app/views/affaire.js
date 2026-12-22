@@ -2,7 +2,7 @@
 // attendus, décisions et pièces — selon le rôle (le président ne voit
 // que les documents finalisés).
 
-import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
+import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
 import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, ROLES_PARTICIPATION, AUDIENCES_PUB, AUDIENCES_DEFAUT, STATUTS_DEPOT, estSusceptibleDeRecours } from "../../schema.js";
@@ -234,7 +234,7 @@ function carteContacts(affaire, ctx) {
 function entete(affaire, ctx) {
   const f = affaire.fields;
   const role = roleActif();
-  return h("section", { class: "carte carte-entete etat-" + familleEtat(f.Etat) },
+  return h("section", { class: "carte carte-entete" },
     h("div", { class: "entete-ligne" },
       h("h1", {}, f.Numero || "Affaire"),
       badgeEtat(f.Etat),

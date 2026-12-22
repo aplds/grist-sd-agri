@@ -50,11 +50,6 @@ export function badgeEtat(etat) {
   return h("span", { class: "badge " + (FAMILLES_ETAT[etat] || "badge-neutre") }, etat || "—");
 }
 
-// Famille de couleurs d'un état, sans le préfixe « badge- » (liserés, entêtes).
-export function familleEtat(etat) {
-  return (FAMILLES_ETAT[etat] || "badge-neutre").replace("badge-", "");
-}
-
 export function fmtDate(iso) {
   const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? m[3] + "/" + m[2] + "/" + m[1] : (iso ? String(iso) : "—");
