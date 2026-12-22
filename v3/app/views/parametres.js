@@ -1223,7 +1223,7 @@ function pageDonnees(ctx) {
   const nomsTables = () => Object.keys(store.donnees).sort();
   const selTable = h("select", { id: "sel-export-table", "aria-label": "Table à exporter" },
     ...nomsTables().map((t) => h("option", { value: t }, t)));
-  return panneau("Données",
+  const panneauExport = panneau("Données",
     "Emportez les données du document hors de Grist, sans quitter l'outil : sauvegarde complète, table au choix en CSV, ou classeur Excel (une feuille par table).",
     h("div", { style: "display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center" },
       h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
@@ -1253,6 +1253,45 @@ function pageDonnees(ctx) {
         telecharge("affaires.csv", "\ufeff" + [csv(entetes), ...lignes.map(csv)].join("\r\n"), "text/csv");
         annonce("Export CSV téléchargé.");
       } }, icone("telecharger"), "Affaires (CSV)")));
+
+  // Mise à jour du document : le bootstrap est idempotent, il ne crée que
+  // les tables et colonnes manquantes du schéma et ne touche jamais aux
+  // données. C'est le remède aux documents créés avant une évolution de
+  // l'outil (colonne Proxy de l'assistant IA, table Depots...) : sans elle,
+  // l'enregistrement de la configuration échoue en HTTP 400 (colonne
+  // inconnue de Grist). Caché en démonstration : il n'y a pas de document.
+  let panneauMaj = null;
+  if (!DEMO) {
+    const zoneMaj = h("p", { class: "muted petit", role: "status", id: "etat-maj-schema" },
+      "Le document est comparé au schéma de l'outil : seules les tables et colonnes manquantes sont créées, les données existantes ne sont jamais modifiées.");
+    const btnMaj = h("button", {
+      class: "btn btn-secondaire btn-petit", id: "btn-maj-schema",
+      onclick: async () => {
+        btnMaj.disabled = true;
+        btnMaj.textContent = "Mise à jour en cours…";
+        try {
+          const { bootstrapDoc } = await import("../../bootstrap.js");
+          const rapport = await bootstrapDoc(ctx.api);
+          const parties = [];
+          if (rapport.createdTables.length) parties.push("tables créées : " + rapport.createdTables.join(", "));
+          if (rapport.addedColumns.length) parties.push("colonnes ajoutées : " + rapport.addedColumns.join(", "));
+          if (rapport.errors && rapport.errors.length) parties.push("erreurs : " + rapport.errors.join(" ; "));
+          zoneMaj.textContent = parties.length ? "Document mis à jour — " + parties.join(" · ") : "Document déjà à jour : rien à créer.";
+          annonce("Document mis à jour.");
+          await ctx.recharge();
+        } catch (e) {
+          zoneMaj.textContent = "Échec de la mise à jour : " + String(e);
+        }
+        btnMaj.disabled = false;
+        btnMaj.replaceChildren(icone("rafraichir"), "Mettre le document à jour");
+      },
+    }, icone("rafraichir"), "Mettre le document à jour");
+    panneauMaj = panneau("Mise à jour du document",
+      "Après une évolution de l'outil, un document plus ancien peut manquer de tables ou de colonnes (l'assistant IA échoue alors à l'enregistrement). La mise à jour crée uniquement ce qui manque : aucune donnée existante n'est modifiée ni supprimée, et la relancer ne recrée rien.",
+      h("div", { style: "display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap" }, btnMaj),
+      zoneMaj);
+  }
+  return h("div", {}, panneauExport, panneauMaj);
 }
 
 // ---- Outil : dépôts en ligne (share publié sur la table Depots) ----
@@ -1607,11 +1646,28 @@ function ouvreModaleConfigIA(ctx) {
           annonce("Connexion réussie : " + String(rep).slice(0, 120));
         } },
       { libelle: "Enregistrer", fait: async () => {
-          await ecritConfig(ctx.api, litChamps());
+          try {
+            await ecritConfig(ctx.api, litChamps());
+          } catch (e) {
+            const s = String(e.message || e);
+            // Document plus ancien que l'outil : Grist refuse la colonne
+            // inconnue (HTTP 400 « Invalid column »). Le remède est la mise
+            // à jour du schéma, pas la configuration.
+            if (s.includes("400") || s.includes("Invalid column")) {
+              throw new Error("Ce document manque une colonne de configuration (document plus ancien que l'outil). Ouvrez Paramètres → Données → « Mettre le document à jour », puis réessayez.");
+            }
+            throw e;
+          }
           await ctx.recharge();
         } },
     ]);
-  }).catch((e) => alerte(document.body, String(e.message || e)));
+  }).catch((e) => {
+    const s = String(e.message || e);
+    alerte(document.body,
+      s.includes("404") || s.includes("not found")
+        ? "La table de configuration de l'assistant manque dans ce document. Ouvrez Paramètres → Données → « Mettre le document à jour », puis réessayez."
+        : s);
+  });
 }
 
 /* ---- Section : Attribution des affaires ---- */
