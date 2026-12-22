@@ -19,7 +19,7 @@ import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, 
 import { construitClasseur } from "../xlsx.js";
 import { BALISES_TRAME } from "../generation.js";
 import { barreOutils } from "./document.js";
-import { etatSuivi } from "./affaire.js";
+import { etatSuivi, depublieSuiviExpire, resynchroniseSuivisActifs } from "./affaire.js";
 import { procedure, compositionAttendue, collegeDe, libelleFormation, libelleOrgane, LIBELLES_COLLEGES_V3, REGIME_EC } from "../procedure.js";
 import { numeroerActes, registreActes, COLONNES_REGISTRE } from "../registre.js";
 import { boutonExportListe } from "../exports.js";
@@ -1399,6 +1399,14 @@ function pagePartages(ctx) {
   const { store } = ctx;
   const peutEcrire = roleActif().ecriture;
   const acces = store.table("Suivi_Acces").slice().sort((a, b) => b.id - a.id);
+  // Carte 142 : les liens expirés sont dépubliés au passage du
+  // secrétariat — l'instance Grist n'évalue pas les dates dans ses
+  // règles d'accès, la coupure est matérialisée par l'application.
+  if (peutEcrire) {
+    for (const a of acces) {
+      if (etatSuivi(a) === "expire") depublieSuiviExpire(a, ctx).catch(() => {});
+    }
+  }
   const tableau = acces.length
     ? h("table", { class: "tableau" },
         h("thead", {}, h("tr", {},
@@ -1515,6 +1523,14 @@ function prolongePartage(ctx, a) {
           await ctx.api.applique([["UpdateRecord", "Pub_Habilitations", hab.id, { DateExpiration: valeur }]]);
         }
         await ctx.recharge();
+        // Carte 142 : un lien prolongé après expiration retrouve son
+        // espace public, retiré à son passage en état expiré. Le store
+        // est rechargé d'abord : la resynchronisation doit lire la
+        // nouvelle date, pas l'ancienne.
+        const affaire = ctx.store.parId("Affaires", a.fields.Affaire);
+        if (affaire && (!valeur || String(valeur).slice(0, 10) >= aujourdhui())) {
+          await resynchroniseSuivisActifs(affaire, ctx).catch(() => {});
+        }
         annonce("Expiration du partage enregistrée.");
       },
     }]);

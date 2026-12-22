@@ -1468,6 +1468,41 @@ export function etatSuivi(acces) {
   return d && String(d).slice(0, 10) < aujourdhui() ? "expire" : "actif";
 }
 
+// Carte 142 : dépublication d'un suivi expiré. L'instance Grist de
+// production n'expose aucune fonction de date à ses règles d'accès
+// (TODAY et NOW y sont inconnues), l'expiration ne peut donc pas y
+// être évaluée à chaque requête publique : elle est matérialisée ici,
+// au prochain passage d'administration. Les lignes publiques de la
+// clé disparaissent et l'en-tête est neutralisé ; l'habilitation
+// privée reste telle quelle (l'état « expiré » se lit dans la vue
+// Partages, la prolongation reste possible). Renvoie true si des
+// actions ont été nécessaires, false si la coupure était déjà faite.
+export async function depublieSuiviExpire(acces, ctx) {
+  const cle = acces && acces.fields.Cle_habilitation;
+  if (!cle) return false;
+  const actions = [];
+  for (const t of ["Pub_Evenements", "Pub_Documents"]) {
+    const ids = (await ctx.api.list(t))
+      .filter((r) => r.fields.Cle_habilitation === cle).map((r) => r.id);
+    if (ids.length) actions.push(["BulkRemoveRecord", t, ids]);
+  }
+  const hab = (await ctx.api.list("Pub_Habilitations"))
+    .find((r) => r.fields.Cle_habilitation === cle);
+  if (hab && hab.fields.Actif) {
+    actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, { Actif: false, Etape: "" }]);
+  }
+  if (!actions.length) return false;
+  await ctx.api.applique(actions);
+  try {
+    await ctx.api.create("Suivi_Journal", {
+      Date: new Date().toISOString(), Action: "expiration",
+      Cle_habilitation: cle, Succes: true,
+      Detail: "Lien expiré : espace public retiré automatiquement.",
+    });
+  } catch { /* la journalisation ne doit jamais casser le geste */ }
+  return true;
+}
+
 // Audience effective d'une pièce ou d'un document : la valeur propre
 // d'abord, sinon le défaut de la trame (documents), sinon le défaut retenu
 // (tout sauf la victime, qui ne voit que ce qui lui est explicitement
@@ -1840,10 +1875,16 @@ function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail, audience 
 // actif de l'affaire se compare à sa copie publique (événements, documents,
 // pièces, étape) et se république à l'identique si un écart existe — sans
 // modale ni annonce. Le geste manuel (« Resynchroniser ») reste possible.
-async function resynchroniseSuivisActifs(affaire, ctx) {
+export async function resynchroniseSuivisActifs(affaire, ctx) {
   const { store } = ctx;
   for (const acces of store.table("Suivi_Acces")
       .filter((a) => a.fields.Affaire === affaire.id && a.fields.Actif && a.fields.Jeton)) {
+    // Carte 142 : un suivi expiré ne se re-publie pas — son espace
+    // public est retiré au lieu d'être resynchronisé.
+    if (etatSuivi(acces) === "expire") {
+      await depublieSuiviExpire(acces, ctx).catch(() => {});
+      continue;
+    }
     const cle = acces.fields.Cle_habilitation;
     const jeton = acces.fields.Jeton;
     const personne = store.parId("Personnes", acces.fields.Personne) || { fields: {} };
