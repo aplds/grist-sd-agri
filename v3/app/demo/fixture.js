@@ -181,6 +181,27 @@ export function demo() {
       { id: 2, fields: { Affaire: 3, Personne: 3, Qualite: "Mis en cause" } },
     ],
     Attributions: [],
+    // Commissions et formations pré-enregistrées (démo) : deux côté
+    // usagers, deux côté enseignants-chercheurs selon le collège du
+    // poursuivi, proposées dès l'enregistrement d'une affaire.
+    Commissions: [
+      { id: 1, fields: { Section: 1, Nom: "Commission A", Public: "Usagers", Actif: true } },
+      { id: 2, fields: { Section: 1, Nom: "Commission B", Public: "Usagers", Actif: true } },
+      { id: 3, fields: { Section: 2, Nom: "Formation PR", Public: "Enseignants-chercheurs", College_cible: "professeurs", Actif: true } },
+      { id: 4, fields: { Section: 2, Nom: "Formation MC", Public: "Enseignants-chercheurs", College_cible: "maitres", Actif: true } },
+    ],
+    Commission_Membres: [
+      { id: 1, fields: { Commission: 1, Membre: 1, Role: "Président" } },
+      { id: 2, fields: { Commission: 1, Membre: 2, Role: "Rapporteur" } },
+      { id: 3, fields: { Commission: 1, Membre: 3, Role: "Membre" } },
+      { id: 4, fields: { Commission: 1, Membre: 4, Role: "Membre" } },
+      { id: 5, fields: { Commission: 2, Membre: 2, Role: "Président" } },
+      { id: 6, fields: { Commission: 2, Membre: 3, Role: "Rapporteur" } },
+      { id: 7, fields: { Commission: 2, Membre: 5, Role: "Membre" } },
+      { id: 8, fields: { Commission: 3, Membre: 6, Role: "Président" } },
+      { id: 9, fields: { Commission: 4, Membre: 7, Role: "Rapporteur" } },
+    ],
+    Compositions: [],
     Recours: [],
     Suivi_Acces: [],
     Suivi_Journal: [],
