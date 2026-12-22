@@ -140,7 +140,7 @@ function jour(n) {
 // démonstration (Jean PLOUFFE, IAV Valmont). Aucune donnée réelle.
 const FIXTURE = {
   habilitations: [
-    { Cle_habilitation: "S2-P1", Email_compte: "jean.plouffe@iav-valmont.fr", Qualite: "Mis en cause", Actif: true, Numero_affaire: "IAV-2026-002", Prenom: "Jean", NOM: "PLOUFFE", Etape: "Notifiée", Nom_affaire: "Dirigeant c/ PLOUFFE", Section: "Section disciplinaire des usagers", Email_section: "usagers.discipline@iav-valmont.fr" },
+    { Cle_habilitation: "S2-P1", Email_compte: "jean.plouffe@iav-valmont.fr", Qualite: "Mis en cause", Actif: true, Numero_affaire: "IAV-2026-002", Prenom: "Jean", NOM: "PLOUFFE", Etape: "Notifiée", Nom_affaire: "Directrice générale c/ PLOUFFE", Section: "Section disciplinaire des usagers", Email_section: "usagers.discipline@iav-valmont.fr" },
   ],
   evenements: [
     { Cle_habilitation: "S2-P1", Type: "etape", Ordre: 1, Titre: "Pré-saisine", Date: null, Etape: "Pré-saisine", Detail: "" },
