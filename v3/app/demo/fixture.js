@@ -163,7 +163,7 @@ export function demo() {
     Seances: [
       { id: 1, fields: { Section: 1, Type: "Examen (usagers)", Date: jour(-5), Heure: "09:00", Lieu: "Salle du conseil", Appelles: 5, Presents: 4, Quorum: true, Affaires: ["L", 2, 3] } },
       { id: 2, fields: { Section: 2, Type: "Audience (enseignants-chercheurs)", Date: jour(-2), Heure: "10:00", Lieu: "Salle du conseil", Appelles: 2, Presents: 2, Quorum: false, Affaires: ["L", 4] } },
-      { id: 3, fields: { Section: 1, Type: "Installation (section)", Date: jour(-10), Heure: "14:00", Lieu: "Salle du conseil", Appelles: 5, Presents: 5, Quorum: true, Affaires: [] } },
+      { id: 3, fields: { Section: 1, Type: "Installation (section)", Date: jour(-10), Heure: "14:00", Lieu: "Salle du conseil", Appelles: 5, Presents: 5, Quorum: null, Affaires: [] } },
     ],
     Participations: [
       { id: 1, fields: { Seance: 1, Membre: 1, Affaire: 2, Role: "Président", Present: true, Audience_entiere: true } },

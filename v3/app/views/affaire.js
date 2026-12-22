@@ -5,7 +5,7 @@
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
-import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, ROLES_PARTICIPATION, AUDIENCES_PUB, AUDIENCES_DEFAUT, STATUTS_DEPOT, estSusceptibleDeRecours } from "../../schema.js";
+import { TYPES_ACTE, TYPES_SEANCE, TYPES_SEANCE_COLLEGE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, ROLES_PARTICIPATION, AUDIENCES_PUB, AUDIENCES_DEFAUT, STATUTS_DEPOT, estSusceptibleDeRecours } from "../../schema.js";
 import { formeParticipation, supprimeParticipation } from "./seance.js";
 import { rendDocument, telecharge, nomComplet } from "../generation.js";
 import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
@@ -59,7 +59,7 @@ export function renderAffaire(cont, ctx) {
     h("h3", { class: "titre-bloc" }, "Chronologie des actes"));
   const actes = store.actes(affaire.id);
   if (!actes.length) carteChrono.append(h("p", { class: "vide" }, "Aucun acte enregistré."));
-  else carteChrono.append(h("ul", { class: "chrono" }, ...actes.map((a) => rangeeActe(a, ctx))));
+  else carteChrono.append(h("ul", { class: "chrono" }, ...actes.map((a) => rangeeActe(a, ctx, affaire))));
   colonneGauche.append(carteChrono);
 
   // Commission : composer la formation qui examinera l'affaire et la
@@ -436,7 +436,7 @@ function contenuDiscussion(affaire, ctx) {
     h("div", { class: "disc-composeur" }, zone, envoi));
 }
 
-function rangeeActe(a, ctx) {
+function rangeeActe(a, ctx, affaire) {
   const f = a.fields;
   const role = roleActif();
   const li = h("li", {},
@@ -444,6 +444,24 @@ function rangeeActe(a, ctx) {
     h("div", {}, h("strong", {}, f.Type || "—"), f.Objet ? " — " + f.Objet : ""));
   if (role.documents === true && f.Documents_attendus) {
     li.append(h("div", { class: "chrono-docs" }, "Écrits : " + f.Documents_attendus));
+  }
+  // La chronologie se corrige à la main : une erreur de date, de type ou
+  // d'objet se répare sur place, un acte enregistré par erreur se retire.
+  if (role.ecriture) {
+    li.append(h("div", { style: "display:flex;gap:6px;margin-top:0.35rem" },
+      h("button", {
+        class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+        title: "Corriger l'acte",
+        "aria-label": "Corriger l'acte " + (f.Type || "") + " du " + fmtDate(f.Date),
+        onclick: () => formeActe(affaire, ctx, a),
+      }, icone("crayon")),
+      " ",
+      h("button", {
+        class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+        title: "Retirer l'acte de la chronologie",
+        "aria-label": "Retirer l'acte " + (f.Type || "") + " du " + fmtDate(f.Date),
+        onclick: () => supprimeActe(affaire, ctx, a),
+      }, icone("corbeille"))));
   }
   return li;
 }
@@ -1168,7 +1186,11 @@ function formePiece(affaire, ctx, fichierInitial = null) {
   }]);
 }
 
-function formeActe(affaire, ctx) {
+// Enregistrer un acte, ou corriger un acte existant (acte = la ligne à
+// corriger) : la chronologie d'une affaire se répare à la main, erreur de
+// saisie, de date ou de type. Les colonnes dérivées (Échéance, Écrits
+// attendus) se recalculent seules côté document, comme à l'enregistrement.
+function formeActe(affaire, ctx, acte = null) {
   const corps = h("form", {});
   const selType = h("select", { name: "type", required: true },
     h("option", { value: "" }, "— choisir —"),
@@ -1188,24 +1210,63 @@ function formeActe(affaire, ctx) {
   selType.addEventListener("change", () => {
     champSeance.style.display = selType.value === "Séance" ? "" : "none";
   });
+  // Correction : l'acte existant pré-remplit le formulaire.
+  if (acte) {
+    if (acte.fields.Type) selType.value = acte.fields.Type;
+    if (acte.fields.Date) inpDate.value = String(acte.fields.Date).slice(0, 10);
+    inpObjet.value = acte.fields.Objet || "";
+    if (acte.fields.Seance) selSeance.value = String(acte.fields.Seance);
+  }
+  champSeance.style.display = selType.value === "Séance" ? "" : "none";
   corps.append(
     champLibelle("Type d'acte", selType),
     champLibelle("Date", inpDate),
     champSeance,
     champLibelle("Objet", inpObjet));
-  modal("Enregistrer un acte — " + (affaire.fields.Numero || ""), corps, [{
-    libelle: "Enregistrer",
+  modal((acte ? "Corriger un acte — " : "Enregistrer un acte — ") + (affaire.fields.Numero || ""), corps, [{
+    libelle: acte ? "Enregistrer la correction" : "Enregistrer",
     fait: async () => {
       if (!selType.value) throw new Error("Choisir un type d'acte.");
-      const champs = { Affaire: affaire.id, Type: selType.value, Date: inpDate.value, Objet: inpObjet.value };
+      const champs = { Type: selType.value, Date: inpDate.value, Objet: inpObjet.value };
       if (selType.value === "Séance") {
         if (!selSeance.value) throw new Error("Choisir la séance à laquelle l'affaire est examinée.");
         champs.Seance = Number(selSeance.value);
+      } else if (acte && acte.fields.Seance) {
+        // Le lien vers une séance ne vaut que pour un acte « Séance » :
+        // changer de type détache l'affaire de la séance.
+        champs.Seance = null;
       }
-      await ctx.api.create("Actes", champs);
+      if (acte) await ctx.api.update("Actes", acte.id, champs);
+      else await ctx.api.create("Actes", { Affaire: affaire.id, ...champs });
       await ctx.recharge();
+      annonce(acte ? "Acte corrigé : la chronologie est à jour." : "Acte enregistré.");
     },
   }]);
+}
+
+// Retirer un acte enregistré par erreur : le serveur sait en général
+// supprimer la ligne ; quand son API ne le permet pas (constat 1.7.22),
+// l'acte est détaché de l'affaire — il disparaît de la chronologie sans
+// être détruit, comme une pièce mise en corbeille.
+function supprimeActe(affaire, ctx, acte) {
+  const f = acte.fields;
+  modal("Retirer l'acte",
+    h("div", {},
+      h("p", { style: "margin-top:0" },
+        "L'acte « " + (f.Type || "—") + " » du " + fmtDate(f.Date) +
+        " va être retiré de la chronologie de " + (affaire.fields.Numero || "l'affaire") + "."),
+      h("p", { class: "muted petit" },
+        "L'échéancier et les contrôles se recalculent. Si le serveur ne sait pas supprimer la ligne, elle sera seulement détachée de l'affaire.")),
+    [{
+      libelle: "Retirer l'acte",
+      fait: async () => {
+        if (!await ctx.api.supprime("Actes", acte.id)) {
+          await ctx.api.update("Actes", acte.id, { Affaire: null, Seance: null });
+        }
+        await ctx.recharge();
+        annonce("Acte retiré de la chronologie.");
+      },
+    }]);
 }
 
 
@@ -2301,7 +2362,9 @@ function blocCommissionAffaire(affaire, seance, ctx) {
       String(parts.length) + " membre" + (parts.length > 1 ? "s" : "")));
   const corps = h("div", {});
   if (!parts.length) {
-    corps.append(h("p", { class: "vide" }, "Aucun membre : la commission n'est pas composée pour cette séance."));
+    corps.append(h("p", { class: "vide" }, TYPES_SEANCE_COLLEGE.includes(seance.fields.Type)
+      ? "Aucun membre : la commission n'est pas composée pour cette séance."
+      : "Séance sans collège de jugement : la présence y est facultative."));
   } else {
     corps.append(h("table", { class: "tableau" },
       h("thead", {}, h("tr", {},

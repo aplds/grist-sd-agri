@@ -9,7 +9,7 @@ import { roleActif, moiId, vueSeances, setVueSeances, vueAgendaMode, setVueAgend
 import { boutonExportListe } from "../exports.js";
 import { construitIcs } from "../ics.js";
 import { icone } from "../icons.js";
-import { ROLES_PARTICIPATION, ETATS_RECUSATION, TYPES_SEANCE } from "../../schema.js";
+import { ROLES_PARTICIPATION, ETATS_RECUSATION, TYPES_SEANCE, TYPES_SEANCE_COLLEGE } from "../../schema.js";
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin",
   "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -66,7 +66,9 @@ export function renderSeances(cont, ctx) {
           s.fields.Type || "",
           store.structureSection(s.fields.Section),
           String(affairesJugees.length),
-          s.fields.Quorum ? "réuni" : "non réuni",
+          TYPES_SEANCE_COLLEGE.includes(s.fields.Type)
+            ? (s.fields.Quorum ? "réuni" : "non réuni")
+            : "sans quorum",
         ];
       }),
     }),
@@ -105,7 +107,14 @@ function vueListe(seances, ctx) {
         h("td", {}, s.fields.Type || "—"),
         h("td", {}, store.structureSection(s.fields.Section)),
         h("td", { class: "mono" }, String(affairesJugees.length)),
-        h("td", {}, s.fields.Quorum ? h("span", { class: "badge badge-vert" }, "réuni") : h("span", { class: "badge badge-rouge" }, "non réuni")),
+        // Le quorum ne se lit que sur les séances de collège : ailleurs la
+        // colonne Bool vaut faux par construction (Grist écrase le vide),
+        // c'est le type qui décide, pas la valeur.
+        h("td", {}, TYPES_SEANCE_COLLEGE.includes(s.fields.Type)
+          ? (s.fields.Quorum
+              ? h("span", { class: "badge badge-vert" }, "réuni")
+              : h("span", { class: "badge badge-rouge" }, "non réuni"))
+          : h("span", { class: "badge badge-neutre" }, "sans quorum")),
         ecriture ? h("td", {},
           h("button", {
             class: "btn btn-petit btn-secondaire btn-icone", type: "button",
@@ -412,6 +421,14 @@ function modalSeance(ctx, seance = null) {
   if (seance && seance.fields.Type && !types.includes(seance.fields.Type)) types.push(seance.fields.Type);
   const selType = h("select", { required: true },
     ...types.map((t) => h("option", { value: t }, t)));
+  // Hors collège de jugement (installation, entretien, instruction...),
+  // la séance ne calcule pas de quorum et n'attend pas de composition.
+  const noteType = h("p", { class: "muted petit", style: "display:none;margin:0" },
+    "Séance sans collège de jugement : pas de quorum, présence facultative.");
+  const majNoteType = () => {
+    noteType.style.display = selType.value && !TYPES_SEANCE_COLLEGE.includes(selType.value) ? "" : "none";
+  };
+  selType.addEventListener("change", majNoteType);
   const inpDate = h("input", { type: "date", required: true });
   const inpHeure = h("input", { type: "time" });
   const inpLieu = h("input", { type: "text", autocomplete: "off" });
@@ -422,9 +439,11 @@ function modalSeance(ctx, seance = null) {
     inpHeure.value = seance.fields.Heure || "";
     inpLieu.value = seance.fields.Lieu || "";
   }
+  majNoteType();
   const corps = h("div", { style: "display:grid;gap:0.7rem" },
     champLibelle("Section", selSection),
     champLibelle("Type de séance", selType),
+    noteType,
     champLibelle("Date", inpDate),
     champLibelle("Heure", inpHeure),
     champLibelle("Lieu", inpLieu));
@@ -537,8 +556,8 @@ function blocCommission(store, seance, affaireId, ctx) {
   const carte = h("section", { class: "carte", style: "margin-bottom:1rem" });
   carte.append(h("div", { style: "display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.6rem" },
     h("h3", { style: "margin-right:auto" }, (f.Numero || "Affaire") + " — " + store.nomPersonne(f.Poursuivi)),
-    acte && acte.fields.Quorum_commission === true ? h("span", { class: "badge badge-vert" }, "quorum réuni") : null,
-    acte && acte.fields.Quorum_commission === false ? h("span", { class: "badge badge-rouge" }, "quorum non réuni") : null,
+    TYPES_SEANCE_COLLEGE.includes(seance.fields.Type) && acte && acte.fields.Quorum_commission === true ? h("span", { class: "badge badge-vert" }, "quorum réuni") : null,
+    TYPES_SEANCE_COLLEGE.includes(seance.fields.Type) && acte && acte.fields.Quorum_commission === false ? h("span", { class: "badge badge-rouge" }, "quorum non réuni") : null,
     acte && acte.fields.Effectif_attendu
       ? h("span", { class: "badge " + (acte.fields.Composition_conforme ? "badge-vert" : "badge-orange") },
           (acte.fields.Commission_effectif ?? "?") + " / " + acte.fields.Effectif_attendu + " membres")
@@ -581,7 +600,9 @@ function blocCommission(store, seance, affaireId, ctx) {
         ecriture ? h("th", { class: "sr-only", scope: "col" }, "Actions") : null)),
       h("tbody", {}, ...parts.map((p) => h("tr", {}, ...ligne(p))))));
   } else {
-    carte.append(h("p", { class: "vide" }, "Aucune participation enregistrée pour cette affaire."));
+    carte.append(h("p", { class: "vide" }, TYPES_SEANCE_COLLEGE.includes(seance.fields.Type)
+      ? "Aucune participation enregistrée pour cette affaire."
+      : "Aucune participation enregistrée (facultative pour ce type de séance)."));
   }
 
   if (roleActif().ecriture) {

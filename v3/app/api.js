@@ -6,6 +6,7 @@
 // un document Grist, et les colonnes dérivées y sont précalculées.
 
 import { roleActif, moiId, auteurDefautDemo } from "./roles.js";
+import { TYPES_SEANCE_COLLEGE } from "../schema.js";
 import { isoLocale } from "./ui.js";
 import { journalise, sauveEtat } from "./autonome.js";
 
@@ -360,6 +361,32 @@ export class ApiDemo {
     }
   }
 
+  // Démo : portage JS des formules Grist de Seances.Appelles, Presents et
+  // Quorum (schema.js). Comme le document, le quorum ne se calcule que
+  // pour les séances de collège (formation qui délibère : examen, audience,
+  // délibéré) ; pour les autres types la colonne reste vide.
+  _deriveSeance(id) {
+    const s = this._table("Seances").find((x) => x.id === id);
+    if (!s) return;
+    const parts = this._table("Participations").filter((p) => p.fields.Seance === id && p.fields.Membre);
+    const appeles = new Set(parts.map((p) => p.fields.Membre));
+    const presents = new Set(parts.filter((p) => p.fields.Present).map((p) => p.fields.Membre));
+    s.fields.Appelles = appeles.size;
+    s.fields.Presents = presents.size;
+    if (!TYPES_SEANCE_COLLEGE.includes(s.fields.Type)) {
+      s.fields.Quorum = null;
+      return;
+    }
+    let qmin = 3;
+    const ligne = this._table("Catalogues").find((r) =>
+      r.fields.Categorie === "Paramètre" && r.fields.Cle === "quorum_minimal");
+    const v = Number(ligne && ligne.fields.Valeur);
+    if (Number.isFinite(v) && v > 0) qmin = Math.trunc(v);
+    const president = parts.some((p) => p.fields.Role === "Président" && p.fields.Present);
+    s.fields.Quorum = Boolean(president) &&
+      presents.size >= Math.max(qmin, Math.ceil(appeles.size / 2));
+  }
+
   // Démo : arithmétique de dates des formules Grist (mois et années
   // ajoutés, quantième borné au dernier jour du mois).
   _plusMois(iso, n) {
@@ -521,6 +548,8 @@ export class ApiDemo {
     }
     t.push({ id, fields: { ...fields } });
     if (table === "Actes") this._resyncAffairesSeances();
+    if (table === "Seances") this._deriveSeance(id);
+    else if (table === "Participations" && fields.Seance) this._deriveSeance(fields.Seance);
     if (table === "Affaires") this._deriveAffaire(id);
     else if ((table === "Actes" || table === "Decisions" || table === "Recours") && fields.Affaire) {
       this._deriveAffaire(fields.Affaire);
@@ -562,6 +591,8 @@ export class ApiDemo {
       }
     }
     if (table === "Actes") this._resyncAffairesSeances();
+    if (table === "Seances") this._deriveSeance(id);
+    else if (table === "Participations" && r && r.fields.Seance) this._deriveSeance(r.fields.Seance);
     if (table === "Affaires") this._deriveAffaire(id);
     else if (table === "Actes" || table === "Decisions" || table === "Recours") {
       const aff = (r && r.fields.Affaire) || fields.Affaire;
@@ -574,8 +605,10 @@ export class ApiDemo {
     const t = this._table(table);
     const i = t.findIndex((x) => x.id === id);
     const aff = i >= 0 ? t[i].fields.Affaire : null;
+    const seance = i >= 0 ? t[i].fields.Seance : null;
     if (i >= 0) t.splice(i, 1);
     if (table === "Actes") this._resyncAffairesSeances();
+    if (table === "Participations" && seance) this._deriveSeance(seance);
     if ((table === "Actes" || table === "Decisions" || table === "Recours") && aff) {
       this._deriveAffaire(aff);
     }

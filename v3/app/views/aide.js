@@ -64,10 +64,10 @@ const GUIDE = [
         "Bouton Nouvelle affaire : le poursuivi, le motif, la section. L'affaire reçoit son numéro, sa première échéance, et rejoint la colonne À instruire du pipeline.",
       ] },
       { t: "2. Instruire", p: [
-        "Sur la fiche, la chronologie porte chaque acte (désignation du rapporteur, commission d'instruction, supplément d'instruction...) : le passé en haut, le futur en bas. Les pièces se déposent dans le dossier ; les contrôles de régularité signalent ce qui manque ; l'échéancier se recalcule à chaque acte.",
+        "Sur la fiche, la chronologie porte chaque acte (désignation du rapporteur, commission d'instruction, supplément d'instruction...) : le passé en haut, le futur en bas ; en cas d'erreur, chaque acte se corrige ou se retire sur place. Les pièces se déposent dans le dossier ; les contrôles de régularité signalent ce qui manque ; l'échéancier se recalcule à chaque acte.",
       ] },
       { t: "3. Préparer la séance", p: [
-        "Onglet Séances, ou bouton Programmer la séance d'examen sur la fiche : date, type, lieu. La composition se tient sur la fiche de l'affaire : membres, rôles, présences, récusations, remplacements ; le quorum se calcule de lui-même ; les convocations s'impriment depuis la séance.",
+        "Onglet Séances, ou bouton Programmer la séance d'examen sur la fiche : date, type, lieu. La composition se tient sur la fiche de l'affaire : membres, rôles, présences, récusations, remplacements ; le quorum se calcule de lui-même sur les séances de jugement (examen, audience, délibéré) ; les convocations s'impriment depuis la séance.",
       ] },
       { t: "4. Juger", p: [
         "L'atelier de décision, sur la fiche, rédige la décision : nature, sanction, motifs, énoncés. Plusieurs affaires jugées ensemble se joignent (carte Jonction) : la décision commune se rend depuis l'affaire de tête, et les jointes la mentionnent.",

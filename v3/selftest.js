@@ -236,6 +236,18 @@ export async function selfTest(api) {
       el.Type === "Élection du président" && !Number(el.Affaire),
       "Élection du président, sans affaire", el.Type + " (Affaire=" + el.Affaire + ")");
 
+    // Séance d'installation : type hors collège de jugement. Même avec
+    // un président et trois membres présents, le quorum ne se calcule pas
+    // (une colonne Bool vide se lit « faux » : le discriminateur est que
+    // le quorum n'est jamais réuni hors collège, quels que soient les
+    // présents).
+    await post("Participations", { Seance: seanceInstall, Membre: membres[0], Role: "Président", Present: true });
+    await post("Participations", { Seance: seanceInstall, Membre: membres[1], Role: "Membre", Present: true });
+    await post("Participations", { Seance: seanceInstall, Membre: membres[2], Role: "Membre", Present: true });
+    const seInst = await getRecord("Seances", seanceInstall);
+    check("Séance d'installation — sans quorum (type hors collège de jugement)",
+      seInst.Quorum !== true, "pas de quorum calculé", seInst.Quorum);
+
     const dec = await getRecord("Decisions", (created["Decisions"] || [])[0]);
     const notif = new Date(); notif.setDate(notif.getDate() - 3);
     const finAppel = plusMois(notif, 2);

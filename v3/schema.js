@@ -104,6 +104,19 @@ export const TYPES_SEANCE = [
   "Commission d'instruction",
   "Délibéré",
 ];
+// Séances de collège : seules les formations qui délibèrent au fond
+// (R. 812-24-21, R. 811-32) calculent un quorum et attendent une
+// composition affaire par affaire. Les autres types restent des
+// étiquettes : la présence s'y enregistre librement, le quorum ne
+// s'y calcule pas (colonne vide, badge « sans quorum »).
+export const TYPES_SEANCE_COLLEGE = [
+  "Examen (usagers)",
+  "Audience (enseignants-chercheurs)",
+  "Délibéré",
+];
+// La même liste, prête à insérer dans les formules Python du document
+// (source unique : schema.js alimente et le code JS et les formules).
+const COLLEGE_PY = TYPES_SEANCE_COLLEGE.map((t) => '"' + t + '"').join(", ");
 export const ROLES_PARTICIPATION = [
   "Président",
   "Rapporteur",
@@ -549,13 +562,13 @@ export const TABLES = [
         # séance (R. 812-24-6, R. 812-24-15) : les commissions se composent
         # affaire par affaire, même quand plusieurs affaires passent à la
         # même séance.
-        if $Type != "Séance" or not $Seance or not $Affaire:
+        if $Type != "Séance" or not $Seance or not $Affaire or $Seance.Type not in (${COLLEGE_PY}):
           return None
         parts = Participations.lookupRecords(Seance=$Seance, Affaire=$Affaire)
         return len(set(p.Membre for p in parts if p.Membre))
       `),
       fml("Commission_presents", "Commission : membres présents", "Int", `
-        if $Type != "Séance" or not $Seance or not $Affaire:
+        if $Type != "Séance" or not $Seance or not $Affaire or $Seance.Type not in (${COLLEGE_PY}):
           return None
         parts = Participations.lookupRecords(Seance=$Seance, Affaire=$Affaire)
         return len(set(p.Membre for p in parts if p.Present and p.Membre))
@@ -563,8 +576,9 @@ export const TABLES = [
       fml("Quorum_commission", "Quorum de la commission", "Bool", `
         # Quorum affaire par affaire (R. 812-24-21, R. 811-32) : moitié des
         # membres appelés pour cette affaire, au moins trois, président
-        # présent. Seuil éditable dans Catalogues (quorum_minimal).
-        if $Type != "Séance" or not $Seance or not $Affaire:
+        # présent. Seuil éditable dans Catalogues (quorum_minimal). Hors
+        # séance de collège (entretien, instruction...), pas de quorum.
+        if $Type != "Séance" or not $Seance or not $Affaire or $Seance.Type not in (${COLLEGE_PY}):
           return None
         parts = Participations.lookupRecords(Seance=$Seance, Affaire=$Affaire)
         appeles = set(p.Membre for p in parts if p.Membre)
@@ -586,6 +600,8 @@ export const TABLES = [
         # quatre pour un autre enseignant (R. 812-24-14). Effectifs éditables
         # dans Catalogues.
         if $Type != "Séance" or not $Affaire:
+          return None
+        if $Seance and $Seance.Type not in (${COLLEGE_PY}):
           return None
         def _param(cle):
           for r in Catalogues.lookupRecords(Categorie="Paramètre", Cle=cle):
@@ -675,9 +691,15 @@ export const TABLES = [
         return len(set(p.Membre for p in Participations.lookupRecords(Seance=$id) if p.Present and p.Membre))
       `),
       fml("Quorum", "Quorum réuni", "Bool", `
-        # R. 812-24-21, R. 811-32 : la moitié des membres appelés, au moins
-        # trois, président présent. Le quorum par commission (affaire par
-        # affaire) relève du moteur procédural (phase 2).
+        # Seules les séances de collège (formation qui délibère : examen,
+        # audience, délibéré) calculent un quorum (R. 812-24-21, R. 811-32).
+        # Les autres types (installation, entretien, instruction...) n'en
+        # relèvent pas : colonne vide, la présence y reste libre.
+        if $Type not in (${COLLEGE_PY}):
+          return None
+        # La moitié des membres appelés, au moins trois, président présent.
+        # Le quorum par commission (affaire par affaire) relève du moteur
+        # procédural (phase 2).
         parts = Participations.lookupRecords(Seance=$id)
         appeles = set(p.Membre for p in parts if p.Membre)
         presents = set(p.Membre for p in parts if p.Present and p.Membre)
