@@ -2,7 +2,7 @@
 // (trames-defaut.js, éprouvées) et de leurs 5 formats, rebaptisés pour le
 // modèle v3. Le moteur de génération (phase 4) branchera dessus tel quel.
 
-import { TRAMES_PAR_DEFAUT, TYPES_TRAMES_PAR_DEFAUT } from "../trames-defaut.js";
+import { TRAMES_PAR_DEFAUT, TYPES_TRAMES_PAR_DEFAUT } from "./trames-defaut.js";
 
 export function seedFormats() {
   return TYPES_TRAMES_PAR_DEFAUT.map((t) => ({
