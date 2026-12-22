@@ -754,9 +754,12 @@ button.agenda-num-lien:hover { color: var(--brand); }
 }
 .bandeau-echeance.depassee { background: var(--error-bg); color: var(--error); }
 /* Recherche des menus déroulants (select-recherche.js). */
+/* Le panneau vit au corps du document mais s'ouvre aussi (et surtout)
+   dans les fenêtres modales : son empilement doit dominer le fond de
+   modale (z-index 100), sinon la liste s'affiche SOUS la fenêtre. */
 .select-recherche {
   position: fixed;
-  z-index: 90;
+  z-index: 200;
   background: var(--fond-carte, #fff);
   border: 1px solid var(--bord, #d5d5d5);
   border-radius: 10px;
@@ -801,6 +804,31 @@ button.agenda-num-lien:hover { color: var(--brand); }
 .select-recherche-vide {
   margin: 8px 10px;
 }
+
+/* ---- Aperçu de fichier (modale du dossier de l'affaire) ---- */
+.apercu-cadre {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-alt);
+  min-height: 120px;
+  overflow: hidden;
+}
+.apercu-cadre .apercu-attente { margin: 24px 16px; text-align: center; }
+.apercu-cadre .apercu-notice { margin: 16px; color: var(--ink-muted); }
+.apercu-cadre iframe.apercu-pdf {
+  width: 100%;
+  height: 62vh;
+  border: 0;
+  display: block;
+  background: var(--bg);
+}
+.apercu-cadre img {
+  display: block;
+  max-width: 100%;
+  max-height: 62vh;
+  margin: 12px auto;
+}
+.apercu-actions { display: flex; justify-content: flex-end; margin-top: 0.8rem; }
 
 /* ---- Aide intégrée : accordéons de sections ---- */
 .aide-sec { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); margin-bottom: 0.8rem; overflow: hidden; }

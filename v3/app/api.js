@@ -221,6 +221,32 @@ export class ApiGrist {
   }
 }
 
+// PDF minimal mais valide (xref correct, une page, une ligne de texte)
+// pour les fichiers fictifs de la démo : téléchargement et aperçu se
+// comportent comme en production, au contenu explicitement fictif.
+// Le texte reste ASCII (évité dans la police Type1 standard : les
+// accents deviennent des traits d'union bas).
+function pdfDemonstration(texte) {
+  const ascii = String(texte || "démonstration").replace(/[^ -~]/g, "-")
+    .replace(/([()\\])/g, "\\$1");
+  const objs = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 340 140]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+  ];
+  const contenu = "BT /F1 12 Tf 20 90 Td (" + ascii + ") Tj ET";
+  objs.push("<</Length " + contenu.length + ">>stream\n" + contenu + "\nendstream");
+  objs.push("<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>");
+  let corps = "%PDF-1.4\n";
+  const offsets = [];
+  objs.forEach((o, i) => { offsets.push(corps.length); corps += (i + 1) + " 0 obj\n" + o + "\nendobj\n"; });
+  const xref = corps.length;
+  corps += "xref\n0 " + (objs.length + 1) + "\n0000000000 65535 f \n";
+  for (const off of offsets) corps += String(off).padStart(10, "0") + " 00000 n \n";
+  corps += "trailer\n<</Size " + (objs.length + 1) + "/Root 1 0 R>>\nstartxref\n" + xref + "\n%%EOF";
+  return new Blob([corps], { type: "application/pdf" });
+}
+
 export class ApiDemo {
   constructor(donnees, opts = {}) {
     this.donnees = donnees;
@@ -237,7 +263,7 @@ export class ApiDemo {
         if (typeof id === "number" && !this._fichiers.has(id)) {
           this._fichiers.set(id, {
             nom: "piece-" + id + ".pdf",
-            blob: new Blob(["contenu de démonstration de la pièce " + id], { type: "application/pdf" }),
+            blob: pdfDemonstration("Pièce " + id + " — contenu de démonstration (fictif)"),
           });
         }
       }

@@ -474,6 +474,7 @@ function liensFichier(p, ctx) {
     return h("span", { style: "margin-right:8px;white-space:nowrap" },
       nom ? h("span", { class: "nom-fichier" }, nom) : null,
       (taille !== null && taille !== undefined) ? h("span", { class: "taille-fichier" }, "(" + fmtTaille(taille) + ")") : null,
+      boutonApercuFichier(ctx, id, nom || "le fichier de la pièce"),
       h("a", {
         class: "btn btn-petit btn-secondaire btn-icone",
         href: ctx.api.urlFichier(id), target: "_blank", rel: "noopener",
@@ -484,6 +485,70 @@ function liensFichier(p, ctx) {
   });
 }
 
+
+// Nature d'un fichier par ses premiers octets (signature binaire) : PDF
+// ou image, seuls formats prévisualisables sans lecteur dédié. Le même
+// test que la vue publique (public/app.js).
+function natureOctets(o) {
+  if (o && o.length > 4 && o[0] === 0x25 && o[1] === 0x50 && o[2] === 0x44 && o[3] === 0x46) return "application/pdf";
+  if (o && o.length > 8 && o[0] === 0x89 && o[1] === 0x50 && o[2] === 0x4e && o[3] === 0x47) return "image/png";
+  if (o && o.length > 3 && o[0] === 0xff && o[1] === 0xd8 && o[2] === 0xff) return "image/jpeg";
+  return null;
+}
+
+// Aperçu d'un fichier du document (modale, motif de la vue publique) :
+// le fichier est téléchargé avec le jeton courant puis transformé en
+// objet URL locale — les PDF s'affichent dans une iframe blob, les
+// images en <img>, les autres formats renvoient au téléchargement.
+function ouvreApercuFichier(ctx, idPiece, nom) {
+  const cadre = h("div", { class: "apercu-cadre" },
+    h("p", { class: "muted apercu-attente" }, "Chargement de l'aperçu…"));
+  modal("Aperçu — " + (nom || "pièce"), h("div", {},
+    cadre,
+    h("div", { class: "apercu-actions" },
+      h("a", {
+        class: "btn btn-secondaire btn-petit", style: "text-decoration:none",
+        href: ctx.api.urlFichier(idPiece), target: "_blank", rel: "noopener",
+      }, icone("telecharger"), "Télécharger"))), [], { large: true });
+  (async () => {
+    try {
+      const rep = await fetch(ctx.api.urlFichier(idPiece));
+      if (!rep.ok) throw new Error("HTTP " + rep.status);
+      const octets = new Uint8Array(await rep.arrayBuffer());
+      const nature = natureOctets(octets);
+      if (!nature) {
+        cadre.replaceChildren(h("p", { class: "apercu-notice" },
+          "Ce format ne peut pas être prévisualisé ici : téléchargez le fichier pour l'ouvrir."));
+        return;
+      }
+      const obj = URL.createObjectURL(new Blob([octets], { type: nature }));
+      if (nature === "application/pdf") {
+        cadre.replaceChildren(h("iframe", {
+          class: "apercu-pdf",
+          title: "Aperçu de " + (nom || "la pièce"),
+          src: obj,
+        }));
+      } else {
+        cadre.replaceChildren(h("img", {
+          alt: "Aperçu de " + (nom || "la pièce"),
+          src: obj,
+        }));
+      }
+    } catch (e) {
+      cadre.replaceChildren(h("p", { class: "apercu-notice" },
+        "L'aperçu n'a pas pu être chargé (" + String(e) + "). Téléchargez le fichier ou réessayez."));
+    }
+  })();
+}
+
+function boutonApercuFichier(ctx, idPiece, nom) {
+  return h("button", {
+    class: "btn btn-petit btn-secondaire btn-icone",
+    title: "Aperçu de " + (nom || "la pièce"),
+    "aria-label": "Aperçu de " + (nom || "la pièce"),
+    onclick: () => ouvreApercuFichier(ctx, idPiece, nom),
+  }, icone("oeil"));
+}
 
 // Arborescence des pièces : chaque pièce porte un chemin de dossier libre
 // (« Dirigeant/Rapports ») ; les niveaux s'imbriquent et les pièces sans
@@ -916,6 +981,7 @@ function boutonVersionSignee(d, ctx, role) {
     } catch (e) { alerte(document.body, String(e)); }
   });
   return h("span", { style: "white-space:nowrap" },
+    ids.length ? boutonApercuFichier(ctx, ids[0], "la version signée du document") : null,
     ids.length ? h("a", {
       class: "btn btn-petit btn-secondaire btn-icone",
       href: ctx.api.urlFichier(ids[0]), target: "_blank", rel: "noopener",
