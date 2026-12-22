@@ -68,7 +68,39 @@ export class ApiGrist {
     return (j.records || []).map((r) => ({ id: r.id, fields: r.fields || {} }));
   }
 
+  // Colonnes à formule du document : Grist les recalcule seul et refuse
+  // toute écriture directe (400 « Can't save value to formula column »).
+  // Le portage JS de la démo écrit ces champs localement (carte 118) ;
+  // côté production on les retire de l'envoi, le document les recalcule
+  // (Voie_procedure, Etat, Annee, Archivee, Documents_attendus...).
+  // Ne retirer que les formules NON VIDES : les colonnes Reference créées
+  // par le bootstrap portent isFormula vrai avec formule vide, Grist les
+  // accepte en écriture (elles deviennent colonnes de données au premier
+  // enregistrement, constat E2E). Les formules déclenchées (isFormula
+  // faux, recalcWhen) restent inscriptibles aussi.
+  async _colonnesFormule(table) {
+    if (!this._formules) this._formules = new Map();
+    if (!this._formules.has(table)) {
+      const j = await this._json(await fetch(this._url("/tables/" + table + "/columns")));
+      this._formules.set(table, new Set((j.columns || [])
+        .filter((c) => c.fields && c.fields.isFormula && String(c.fields.formula || "").trim())
+        .map((c) => c.id)));
+    }
+    return this._formules.get(table);
+  }
+
+  async _sansFormules(table, fields) {
+    const formules = await this._colonnesFormule(table);
+    if (!formules.size) return fields;
+    const garde = {};
+    for (const [cle, val] of Object.entries(fields)) {
+      if (!formules.has(cle)) garde[cle] = val;
+    }
+    return garde;
+  }
+
   async create(table, fields) {
+    fields = await this._sansFormules(table, fields);
     const j = await this._json(await fetch(this._url("/tables/" + table + "/records"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -78,6 +110,7 @@ export class ApiGrist {
   }
 
   async update(table, id, fields) {
+    fields = await this._sansFormules(table, fields);
     await this._json(await fetch(this._url("/tables/" + table + "/records"), {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -421,11 +454,15 @@ export class ApiDemo {
     if (!a) return;
     const f = a.fields;
     const section = f.Section ? this._table("Sections").find((s) => s.id === f.Section) : null;
-    const voie = f.Voie_procedure || (section
+    // Comme la formule Grist (schema.js), la voie se recalcule TOUJOURS
+    // depuis le type de section et la procédure ; la valeur stockée n'est
+    // qu'un repli quand la section manque (une bascule de procédure doit
+    // changer la voie, même si une valeur obsolète traîne).
+    const voie = section
       ? (section.fields.Type === "Enseignants-chercheurs"
         ? "Enseignants-chercheurs — Ordinaire"
         : (section.fields.Type || "Usagers") + " — " + (f.Procedure || "Ordinaire"))
-      : "");
+      : (f.Voie_procedure || "");
     f.Voie_procedure = voie;
     if (!voie) return;
     const etapes = this._table("Etapes")
