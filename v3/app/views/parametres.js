@@ -1356,13 +1356,31 @@ function pageDepots(ctx) {
       annonce("Dépôt en ligne désactivé.");
     },
   }, "Désactiver");
+  // Dépôts orphelins : numéro d'affaire inconnu, donc rattachés à aucune
+  // fiche (le share accepte toute création, la fiche filtre par numéro).
+  // Ils restent inertes (jamais publiés) mais doivent rester visibles du
+  // secrétariat pour ne pas s'accumuler en silence.
+  const numeros = new Set(store.table("Affaires").map((a) => String(a.fields.Numero || "")));
+  const orphelins = store.table("Depots")
+    .filter((x) => !numeros.has(String(x.fields.Numero || "")))
+    .sort((a, b) => b.id - a.id);
+  const zoneOrphelins = orphelins.length
+    ? h("p", { class: "petit" },
+        h("span", { class: "badge badge-orange" },
+          orphelins.length + (orphelins.length > 1 ? " dépôts orphelins" : " dépôt orphelin")),
+        " numéro d'affaire inconnu, donc visibles sur aucune fiche (dépôts non sollicités : le share accepte toute création). Ils ne sont jamais publiés ; à écarter directement dans le document.",
+        h("br"),
+        "Derniers : " + orphelins.slice(0, 5)
+          .map((x) => (x.fields.Nom || "sans nom") + " (" + (x.fields.Numero || "sans numéro") + ")").join(" "))
+    : null;
   return panneau("Dépôts en ligne",
     "Les personnes concernées (mis en cause, victime, administration) peuvent déposer des pièces depuis leur espace de suivi. Le dépôt passe par un formulaire Grist publié sur la table Depots : créez-le dans le document (vue « Depot de pieces », section formulaire, partage publié), puis collez ici l'adresse obtenue. Chaque dépôt arrive en quarantaine : la fiche affaire le montre aux secrétaires, qui décident seuls de sa communication au dossier.",
     h("div", { style: "display:grid;gap:0.5rem;max-width:36rem" },
       h("label", { class: "petit", for: null }, "Clé du share ou adresse du formulaire publié"),
       inpCle,
       h("div", { style: "display:flex;gap:0.5rem;flex-wrap:wrap" }, bouton, boutonOff),
-      zoneEtat));
+      zoneEtat,
+      zoneOrphelins));
 }
 
 function nomMembre(m) {
