@@ -152,6 +152,9 @@ export function renderAffaire(cont, ctx) {
   } else {
     cont.append(principal);
   }
+  // Resynchronisation silencieuse des suivis actifs : la copie publique
+  // suit la vie du dossier (actes, documents, pièces) sans geste à réclamer.
+  if (role.ecriture) resynchroniseSuivisActifs(affaire, ctx).catch(() => {});
 }
 
 
@@ -1413,6 +1416,33 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
   if (hab) actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, champsHab]);
   else actions.push(["AddRecord", "Pub_Habilitations", null, champsHab]);
 
+  // Lignes voulues : la même source (etatPublicSuivi) sert la publication
+  // et la resynchronisation silencieuse — pas de divergence entre gestes.
+  const { evts, docs } = etatPublicSuivi(store, affaire, personne, { cle, jeton, mail });
+  if (evts.length) actions.push(["BulkAddRecord", "Pub_Evenements", evts.map(() => null), enColonnes(evts)]);
+  if (docs.length) actions.push(["BulkAddRecord", "Pub_Documents", docs.map(() => null), enColonnes(docs)]);
+
+  // Courriel du secrétariat : la vue publique l'affiche comme contact.
+  const section = store.parId("Sections", affaire.fields.Section);
+  const courriel = section ? section.fields.Email || "" : "";
+  if (courriel) {
+    const ligne = store.table("Pub_Parametres").find((r) => r.fields.Cle === "courriel");
+    if (ligne) actions.push(["UpdateRecord", "Pub_Parametres", ligne.id, { Valeur: courriel }]);
+    else actions.push(["AddRecord", "Pub_Parametres", null, { Cle: "courriel", Valeur: courriel }]);
+  }
+  return actions;
+}
+
+// Lignes publiques voulues pour une habilitation : les événements (étapes
+// de la voie, actes, séances) et les documents communicables — les
+// documents destinés à la personne ET les pièces actives du dossier (le
+// PV de fraude, les pièces du dirigeant...), en métadonnées seulement
+// (aucune pièce jointe publique). Publication et resynchronisation lisent
+// la même source : le mis en cause voit toujours ce que la copie dit.
+const CLES_LIGNE_EVT = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Date", "Titre", "Detail", "Etape", "Type", "Ordre"];
+const CLES_LIGNE_DOC = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Nom", "Objet", "Categorie", "Statut", "Date"];
+
+function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail }) {
   // Événements : les étapes de la voie (le chemin), les actes (le parcouru),
   // les séances de l'affaire (l'audience, tenue ou à venir).
   const voie = affaire.fields.Voie_procedure;
@@ -1442,11 +1472,9 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
       Detail: [s.fields.Heure, s.fields.Lieu].filter(Boolean).join(" — "),
       Etape: eta ? eta.fields.Libelle : "", Type: "seance", Ordre: eta ? eta.fields.Ordre : 500 });
   }
-  if (evts.length) actions.push(["BulkAddRecord", "Pub_Evenements", evts.map(() => null), enColonnes(evts)]);
-
-  // Documents communicables : ceux de l'affaire destinés à la personne
-  // (aucune pièce jointe publique en V1 : la vue n'affiche que des métadonnées).
-  const lignesDocs = store.documents(affaire.id)
+  // Documents communicables : ceux de l'affaire destinés à la personne,
+  // puis les pièces actives du dossier (métadonnées seulement).
+  const docs = store.documents(affaire.id)
     .filter((d) => d.fields.Destinataire_pers === personne.id)
     .map((d) => {
       const trame = store.parId("Trames", d.fields.Trame) || { fields: {} };
@@ -1457,17 +1485,56 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
         Categorie: format.fields.Nom || "", Statut: d.fields.Statut || "", Date: d.fields.Date || null,
       };
     });
-  if (lignesDocs.length) actions.push(["BulkAddRecord", "Pub_Documents", lignesDocs.map(() => null), enColonnes(lignesDocs)]);
-
-  // Courriel du secrétariat : la vue publique l'affiche comme contact.
-  const section = store.parId("Sections", affaire.fields.Section);
-  const courriel = section ? section.fields.Email || "" : "";
-  if (courriel) {
-    const ligne = store.table("Pub_Parametres").find((r) => r.fields.Cle === "courriel");
-    if (ligne) actions.push(["UpdateRecord", "Pub_Parametres", ligne.id, { Valeur: courriel }]);
-    else actions.push(["AddRecord", "Pub_Parametres", null, { Cle: "courriel", Valeur: courriel }]);
+  for (const p of store.pieces(affaire.id)) {
+    docs.push({
+      Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Actif: true,
+      Nom: p.fields.Designation || "Pièce",
+      Objet: "Pièce du dossier" + (p.fields.Dossier ? " — " + p.fields.Dossier : ""),
+      Categorie: p.fields.Nature || "Pièce",
+      Statut: "Pièce du dossier",
+      Date: p.fields.Date_piece || null,
+    });
   }
-  return actions;
+  return { evts, docs };
+}
+
+// Resynchronisation silencieuse : à l'ouverture de la fiche, chaque suivi
+// actif de l'affaire se compare à sa copie publique (événements, documents,
+// pièces, étape) et se république à l'identique si un écart existe — sans
+// modale ni annonce. Le geste manuel (« Resynchroniser ») reste possible.
+async function resynchroniseSuivisActifs(affaire, ctx) {
+  const { store } = ctx;
+  const sig = (l) => JSON.stringify(l);
+  for (const acces of store.table("Suivi_Acces")
+      .filter((a) => a.fields.Affaire === affaire.id && a.fields.Actif && a.fields.Jeton)) {
+    const cle = acces.fields.Cle_habilitation;
+    const jeton = acces.fields.Jeton;
+    const personne = store.parId("Personnes", acces.fields.Personne) || { fields: {} };
+    const voulu = etatPublicSuivi(store, affaire, personne,
+      { cle, jeton, mail: acces.fields.Email_compte || "" });
+    const pareil = (table, lignes, cles) => {
+      const attendu = lignes.map(sig).sort().join("|");
+      const existant = store.table(table)
+        .filter((r) => r.fields.Cle_habilitation === cle)
+        .map((r) => sig(Object.fromEntries(cles.map((c) => [c, r.fields[c] === undefined ? null : r.fields[c]]))))
+        .sort().join("|");
+      return attendu === existant;
+    };
+    const hab = store.table("Pub_Habilitations").find((r) => r.fields.Cle_habilitation === cle);
+    const etapeOk = hab && hab.fields.Actif === true &&
+      String(hab.fields.Etape || "") === String(affaire.fields.Etat || "");
+    if (pareil("Pub_Evenements", voulu.evts, CLES_LIGNE_EVT) &&
+        pareil("Pub_Documents", voulu.docs, CLES_LIGNE_DOC) && etapeOk) continue;
+    await ctx.api.applique(actionsPubliques(store, affaire, personne,
+      { cle, jeton, mail: acces.fields.Email_compte || "", qualite: acces.fields.Qualite || "", actif: true }));
+    try {
+      await ctx.api.create("Suivi_Journal", {
+        Date: new Date().toISOString(), Action: "resynchronisation",
+        Cle_habilitation: cle, Succes: true,
+        Detail: "Mise à jour automatique à l'ouverture de la fiche.",
+      });
+    } catch { /* la journalisation ne doit jamais casser le geste */ }
+  }
 }
 
 /* ---- Recours : les recours formés contre les décisions définitives ---- */
