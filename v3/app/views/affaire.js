@@ -1336,11 +1336,15 @@ function nomPersonneAffaire(store, ligne) {
 function rangeeSuivi(affaire, ligne, ctx) {
   const { store } = ctx;
   const nom = ligne.generique || nomPersonneAffaire(store, ligne);
+  // Piège Grist : une référence vide se lit 0 via l'API (jamais null) ;
+  // les lignes génériques (Administration, Membre) n'ont pas de personne
+  // rattachée, leur habilitation se reconnaît donc à un champ Personne faux
+  // (0, null ou undefined) et à la qualité.
   const acces = store.table("Suivi_Acces").find((s) =>
     s.fields.Affaire === affaire.id &&
     (ligne.fields.Personne
       ? s.fields.Personne === ligne.fields.Personne
-      : (s.fields.Personne == null && s.fields.Qualite === ligne.fields.Qualite)));
+      : (!s.fields.Personne && s.fields.Qualite === ligne.fields.Qualite)));
   const cellules = [
     h("td", {}, nom),
     h("td", {}, ligne.fields.Qualite || "—"),
@@ -1661,18 +1665,31 @@ async function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qu
     return actions;
   }
 
-  // En-tête de la vue publique : le nom de l'affaire (qualité de l'auteur
-  // des poursuites c/ nom de la personne poursuivie), la section compétente
-  // et son courriel (mail de contact dynamique de l'espace de suivi).
+  // En-tête de la vue publique : le nom de l'affaire (désignation réelle de
+  // l'auteur des poursuites c/ nom de la personne poursuivie), la section
+  // compétente et son courriel (mail de contact dynamique de l'espace de
+  // suivi). « Dirigeant » ou « Ministre » sont des étiquettes de saisie :
+  // l'affichage porte la désignation portée par les données (qualité du
+  // dirigeant de l'établissement d'origine, ex. « Directeur de l'école »).
   const section = store.parId("Sections", affaire.fields.Section);
   const poursuivi = store.parId("Personnes", affaire.fields.Poursuivi);
   const nomPoursuivi = poursuivi ? poursuivi.fields.NOM || "" : "";
+  const designationAuteur = (auteur) => {
+    if (auteur === "Ministre") return "Ministre de l'agriculture";
+    if (auteur === "Dirigeant") {
+      const ids = section && Array.isArray(section.fields.Etablissements)
+        ? section.fields.Etablissements.filter((v) => typeof v === "number") : [];
+      const etab = ids.length ? store.parId("Etablissement", ids[0]) : null;
+      return (etab && etab.fields.Qualite_dirigeant) || auteur;
+    }
+    return auteur;
+  };
   const champsHab = {
     Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Qualite: qualite, Actif: true,
     Numero_affaire: affaire.fields.Numero || "",
     Prenom: (personne && personne.fields.Prenom) || "", NOM: (personne && personne.fields.NOM) || "",
     Etape: affaire.fields.Etat || "",
-    Nom_affaire: [affaire.fields.Auteur_poursuites || "", nomPoursuivi].filter(Boolean).join(" c/ "),
+    Nom_affaire: [designationAuteur(affaire.fields.Auteur_poursuites || ""), nomPoursuivi].filter(Boolean).join(" c/ "),
     Section: section ? section.fields.Structure || "" : "",
     Email_section: section ? section.fields.Email || "" : "",
   };

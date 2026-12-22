@@ -425,6 +425,16 @@ async function ecritParametre(ctx, cle, valeur) {
   else await ctx.api.create("Parametres", { Cle: cle, Valeur: valeur });
 }
 
+// Même geste côté zone publique : la vue publique ne lit que Pub_Parametres
+// (les réglages privés lui sont inaccessibles par construction). Sans ce
+// pont, un réglage enregistré dans Paramètres n'atteint jamais l'espace
+// des personnes concernées.
+async function ecritParametrePublic(ctx, cle, valeur) {
+  const l = ctx.store.table("Pub_Parametres").find((p) => p.fields.Cle === cle);
+  if (l) await ctx.api.update("Pub_Parametres", l.id, { Valeur: valeur });
+  else await ctx.api.create("Pub_Parametres", { Cle: cle, Valeur: valeur });
+}
+
 // ---- Section : personnes, secrétaires, destinataires ----
 
 // Champs d'une personne, partagés entre ajout et édition.
@@ -1330,6 +1340,7 @@ function pageDepots(ctx) {
         return;
       }
       await ecritParametre(ctx, "depot_partage", cle);
+      await ecritParametrePublic(ctx, "depot_partage", cle);
       await ctx.recharge();
       zoneEtat.textContent = "Dépôt en ligne actif : la carte « Déposer une pièce » paraît dans l'espace des personnes concernées (mis en cause, victime, administration).";
       annonce("Dépôt en ligne activé.");
@@ -1339,6 +1350,7 @@ function pageDepots(ctx) {
     class: "btn btn-secondaire btn-petit",
     onclick: async () => {
       await ecritParametre(ctx, "depot_partage", "");
+      await ecritParametrePublic(ctx, "depot_partage", "");
       await ctx.recharge();
       zoneEtat.textContent = "Dépôt en ligne désactivé : les personnes concernées ne voient plus la carte de dépôt.";
       annonce("Dépôt en ligne désactivé.");
