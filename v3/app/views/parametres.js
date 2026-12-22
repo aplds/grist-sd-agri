@@ -1265,7 +1265,7 @@ function pageDonnees(ctx) {
   let panneauMaj = null;
   if (!DEMO) {
     const zoneMaj = h("p", { class: "muted petit", role: "status", id: "etat-maj-schema" },
-      "Le document est comparé au schéma de l'outil : seules les tables et colonnes manquantes sont créées, les données existantes ne sont jamais modifiées.");
+      "Le document est comparé au schéma de l'outil : les tables et colonnes manquantes sont créées, les formules périmées sont mises à jour, les données existantes ne sont jamais modifiées.");
     const btnMaj = h("button", {
       class: "btn btn-secondaire btn-petit", id: "btn-maj-schema",
       onclick: async () => {
@@ -1277,6 +1277,7 @@ function pageDonnees(ctx) {
           const parties = [];
           if (rapport.createdTables.length) parties.push("tables créées : " + rapport.createdTables.join(", "));
           if (rapport.addedColumns.length) parties.push("colonnes ajoutées : " + rapport.addedColumns.join(", "));
+          if (rapport.updatedFormulas && rapport.updatedFormulas.length) parties.push("formules mises à jour : " + rapport.updatedFormulas.join(", "));
           if (rapport.errors && rapport.errors.length) parties.push("erreurs : " + rapport.errors.join(" ; "));
           zoneMaj.textContent = parties.length ? "Document mis à jour — " + parties.join(" · ") : "Document déjà à jour : rien à créer.";
           annonce("Document mis à jour.");
@@ -1289,7 +1290,7 @@ function pageDonnees(ctx) {
       },
     }, icone("rafraichir"), "Mettre le document à jour");
     panneauMaj = panneau("Mise à jour du document",
-      "Après une évolution de l'outil, un document plus ancien peut manquer de tables ou de colonnes (l'assistant IA échoue alors à l'enregistrement). La mise à jour crée uniquement ce qui manque : aucune donnée existante n'est modifiée ni supprimée, et la relancer ne recrée rien.",
+      "Après une évolution de l'outil, un document plus ancien peut manquer de tables ou de colonnes (l'assistant IA échoue alors à l'enregistrement), ou porter des formules périmées. La mise à jour crée ce qui manque et rafraîchit les formules : aucune donnée existante n'est modifiée ni supprimée, et la relancer ne recrée rien.",
       h("div", { style: "display:flex;gap:var(--es-2);align-items:center;flex-wrap:wrap" }, btnMaj),
       zoneMaj);
   }

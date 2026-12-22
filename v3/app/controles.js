@@ -12,7 +12,7 @@
 //  - info : remarque de contexte, sans incidence sur la régularité.
 
 import { fmtDate, joursRestes } from "./ui.js";
-import { estSusceptibleDeRecours } from "../schema.js";
+import { estSusceptibleDeRecours, TYPES_SEANCE_COLLEGE } from "../schema.js";
 import {
   procedure,
   compositionAttendue,
@@ -209,8 +209,17 @@ export function controlesRegularite(store, affaire) {
 
     // Effectif de la formation : colonnes dérivées de l'acte « Séance »
     // (Commission_effectif, Effectif_attendu, Composition_conforme,
-    // Quorum_commission), calculées par le document Grist.
-    const acteSeance = store.actes(affaire.id).filter((a) => a.fields.Type === "Séance").pop() || null;
+    // Quorum_commission), calculées par le document Grist. Seules les
+    // séances de collège (formation qui délibère) portent composition et
+    // quorum : un entretien R. 811-40 ou une séance d'instruction ne
+    // relève pas de ces contrôles, même si l'affaire y est liée.
+    const acteSeance = store.actes(affaire.id)
+      .filter((a) => a.fields.Type === "Séance")
+      .filter((a) => {
+        const s = a.fields.Seance ? store.seance(a.fields.Seance) : null;
+        return s && TYPES_SEANCE_COLLEGE.includes(s.fields.Type);
+      })
+      .pop() || null;
     if (acteSeance) {
       const attendu = acteSeance.fields.Effectif_attendu;
       const appeles = acteSeance.fields.Commission_effectif;

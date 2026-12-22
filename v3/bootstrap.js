@@ -58,7 +58,7 @@ export const SEEDS = [
 ];
 
 export async function bootstrapDoc(api, log = () => {}) {
-  const report = { createdTables: [], addedColumns: [], seeded: {}, errors: [] };
+  const report = { createdTables: [], addedColumns: [], updatedFormulas: [], seeded: {}, errors: [] };
   const { structure, references, formules } = passes();
 
   // 1. État existant.
@@ -109,6 +109,40 @@ export async function bootstrapDoc(api, log = () => {}) {
     }
     log("pass " + bucket.name + " : +" + report.addedColumns.length + " colonnes (cumul)");
   }
+
+  // 3bis. Formules périmées : un document amorcé par une version antérieure
+  //       du schéma garde ses anciennes formules (le bootstrap ne crée que
+  //       le manquant). Chaque colonne formule est comparée au schéma et
+  //       seule celle qui diffère est réécrite — les formules sont du code,
+  //       jamais des données : les lignes existantes ne sont pas touchées,
+  //       elles se recalculent comme à chaque écriture.
+  const normalise = (s) => String(s || "").replace(/\r/g, "").split("\n")
+    .map((l) => l.replace(/[ \t]+$/, "")).join("\n").trim();
+  const formulesParTable = new Map();
+  for (const { table, column } of formules) {
+    if (!formulesParTable.has(table)) formulesParTable.set(table, []);
+    formulesParTable.get(table).push(column);
+  }
+  for (const [table, columns] of formulesParTable) {
+    let docCols;
+    try { docCols = (await api.get("/tables/" + table + "/columns")).columns; }
+    catch { continue; }
+    for (const column of columns) {
+      const docCol = docCols.find((c) => c.id === column.id);
+      if (!docCol) continue; // colonne manquante : créée ci-dessus, ou erreur déjà signalée
+      if (normalise(docCol.fields && docCol.fields.formula) === normalise(column.fields.formula)) continue;
+      const action = ["ModifyColumn", table, column.id, { formula: column.fields.formula }];
+      try {
+        if (typeof api.applique === "function") await api.applique([action]);
+        else await api.post("/apply", [action]);
+        report.updatedFormulas.push(table + "." + column.id);
+      } catch (e) {
+        report.errors.push("formule non mise à jour : " + table + "." + column.id +
+          " (" + String((e && e.message) || e).slice(0, 120) + ")");
+      }
+    }
+  }
+  if (report.updatedFormulas.length) log("formules mises à jour : " + report.updatedFormulas.join(", "));
 
   // 4. Données de départ. Idempotent : une table déjà remplie est ignorée
   //    (reprise sur document initialisé).
