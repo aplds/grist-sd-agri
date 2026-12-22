@@ -48,7 +48,7 @@ export function renderSeances(cont, ctx) {
   }, icone("telecharger"), "Agenda (.ics)");
   const btnNouvelle = roleActif().ecriture ? h("button", {
     class: "btn btn-petit", id: "btn-nouvelle-seance",
-    onclick: () => modalNouvelleSeance(ctx),
+    onclick: () => modalSeance(ctx),
   }, icone("plus"), "Nouvelle séance") : null;
   // Export de la liste : ce qui s'affiche est ce qui part. En vue liste
   // uniquement — l'agenda, lui, a son export .ics.
@@ -88,10 +88,12 @@ export function renderSeances(cont, ctx) {
 
 function vueListe(seances, ctx) {
   const { store } = ctx;
+  const ecriture = roleActif().ecriture;
   return h("table", { class: "tableau" },
     h("thead", {}, h("tr", {},
       h("th", {}, "Date"), h("th", {}, "Type"), h("th", {}, "Section"),
-      h("th", {}, "Affaires"), h("th", {}, "Quorum (séance)"))),
+      h("th", {}, "Affaires"), h("th", {}, "Quorum (séance)"),
+      ecriture ? h("th", { class: "sr-only", scope: "col" }, "Actions") : null)),
     h("tbody", {}, ...seances.map((s) => {
       const affairesJugees = (Array.isArray(s.fields.Affaires) ? s.fields.Affaires : []).filter((v) => typeof v === "number");
       return h("tr", {
@@ -103,7 +105,14 @@ function vueListe(seances, ctx) {
         h("td", {}, s.fields.Type || "—"),
         h("td", {}, store.structureSection(s.fields.Section)),
         h("td", { class: "mono" }, String(affairesJugees.length)),
-        h("td", {}, s.fields.Quorum ? h("span", { class: "badge badge-vert" }, "réuni") : h("span", { class: "badge badge-rouge" }, "non réuni")));
+        h("td", {}, s.fields.Quorum ? h("span", { class: "badge badge-vert" }, "réuni") : h("span", { class: "badge badge-rouge" }, "non réuni")),
+        ecriture ? h("td", {},
+          h("button", {
+            class: "btn btn-petit btn-secondaire btn-icone", type: "button",
+            title: "Modifier la séance",
+            "aria-label": "Modifier la séance du " + fmtDate(s.fields.Date),
+            onclick: (e) => { e.stopPropagation(); modalSeance(ctx, s); },
+          }, icone("crayon"))) : null);
     })));
 }
 
@@ -380,34 +389,50 @@ function vueSemaine(ctx) {
   return h("div", { class: "carte agenda" }, nav, legendeAgenda(), grille);
 }
 
-/* ---- Nouvelle séance : programmée par le secrétariat ---- */
+/* ---- Séance : programmation et correction par le secrétariat ---- */
 
-function modalNouvelleSeance(ctx) {
+// Une seule modale pour créer et modifier : Section, Type, Date, Heure
+// et Lieu. Les colonnes dérivées (Appels, Présents, Quorum, Affaires)
+// sont des formules du document : elles ne s'écrivent jamais ici.
+function modalSeance(ctx, seance = null) {
   const { store } = ctx;
   const sections = ctx.sectionsVisibles.length ? ctx.sectionsVisibles : store.sections();
-  if (!sections.length) { annonce("Aucune section dans le périmètre de ce rôle."); return; }
+  if (!seance && !sections.length) { annonce("Aucune section dans le périmètre de ce rôle."); return; }
+  // En édition, la section d'origine reste sélectionnable même si le
+  // périmètre du rôle a changé depuis la programmation.
+  const choixSections = seance && seance.fields.Section && !sections.some((x) => x.id === seance.fields.Section)
+    ? [store.parId("Sections", seance.fields.Section), ...sections].filter(Boolean)
+    : sections;
   const selSection = h("select", {},
-    ...sections.map((s) => h("option", { value: String(s.id) }, s.fields.Structure || "Section")));
+    ...choixSections.map((s) => h("option", { value: String(s.id) }, s.fields.Structure || "Section")));
   // Le type se choisit dans une liste fermée : le catalogue officiel
   // (TYPES_SEANCE) augmenté des types déjà présents dans le document
   // (une valeur héritée d'une version antérieure reste sélectionnable).
   const types = [...new Set([...TYPES_SEANCE, ...store.seances().map((s) => s.fields.Type).filter(Boolean)])].sort();
+  if (seance && seance.fields.Type && !types.includes(seance.fields.Type)) types.push(seance.fields.Type);
   const selType = h("select", { required: true },
     ...types.map((t) => h("option", { value: t }, t)));
   const inpDate = h("input", { type: "date", required: true });
   const inpHeure = h("input", { type: "time" });
   const inpLieu = h("input", { type: "text", autocomplete: "off" });
+  if (seance) {
+    if (seance.fields.Section) selSection.value = String(seance.fields.Section);
+    if (seance.fields.Type) selType.value = seance.fields.Type;
+    if (seance.fields.Date) inpDate.value = String(seance.fields.Date).slice(0, 10);
+    inpHeure.value = seance.fields.Heure || "";
+    inpLieu.value = seance.fields.Lieu || "";
+  }
   const corps = h("div", { style: "display:grid;gap:0.7rem" },
     champLibelle("Section", selSection),
     champLibelle("Type de séance", selType),
     champLibelle("Date", inpDate),
     champLibelle("Heure", inpHeure),
     champLibelle("Lieu", inpLieu));
-  modal("Programmer une séance", corps, [{
+  modal(seance ? "Modifier la séance" : "Programmer une séance", corps, [{
     libelle: "Enregistrer",
     fait: async () => {
       if (!inpDate.value) throw new Error("La date de la séance est requise.");
-      await ctx.api.create("Seances", {
+      const champs = {
         Section: Number(selSection.value),
         Type: selType.value,
         Date: inpDate.value,
@@ -415,9 +440,11 @@ function modalNouvelleSeance(ctx) {
         Lieu: inpLieu.value.trim(),
         // Champ Affaires omis, colonne dérivée par formule (ReferenceList),
         // jamais écrite à la main, au même titre que Etat pour les affaires.
-      });
+      };
+      if (seance) await ctx.api.update("Seances", seance.id, champs);
+      else await ctx.api.create("Seances", champs);
       await ctx.recharge();
-      annonce("Séance du " + inpDate.value + " enregistrée.");
+      annonce("Séance du " + inpDate.value + (seance ? " mise à jour." : " enregistrée."));
     },
   }]);
 }
@@ -480,6 +507,12 @@ export function renderSeance(cont, ctx) {
         (seance.fields.Heure ? ", " + seance.fields.Heure : "") +
         (seance.fields.Lieu ? ", " + seance.fields.Lieu : ""))),
     h("div", { class: "page-head-actions" },
+      role.ecriture ? h("button", {
+        class: "btn btn-petit", type: "button",
+        title: "Modifier la séance",
+        "aria-label": "Modifier la séance du " + fmtDate(seance.fields.Date),
+        onclick: () => modalSeance(ctx, seance),
+      }, icone("crayon"), "Modifier") : null,
       h("button", {
         class: "btn btn-secondaire btn-petit", title: "Imprimer la feuille de séance",
         onclick: () => window.print(),

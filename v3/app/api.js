@@ -207,6 +207,27 @@ export class ApiGrist {
     return this._url("/attachments/" + idPiece + "/download");
   }
 
+  // Copie intégrale d'une pièce : téléchargement du blob, puis
+  // re-téléversement comme pièce neuve. Un attachement Grist vit tant
+  // qu'au moins une cellule le référence : quand la dernière référence
+  // disparaît (pièce supprimée, fichier remplacé, retrait des orphelins),
+  // il est effacé et toute copie de référence ["L", id] devient
+  // pendante — téléchargement 404 pour tout le monde, propriétaire
+  // compris (« file not available on site » dans l'interface). Une ligne
+  // publiée reçoit donc sa propre copie re-téléversée : elle survit à la
+  // disparition de la pièce source, et le lecteur anonyme la télécharge
+  // via sa cellule Pub_Documents (jeton + tableId/colId/rowId).
+  async copieFichier(idSource) {
+    const rep = await fetch(this.urlFichier(idSource));
+    if (!rep.ok) {
+      throw new Error("Téléchargement impossible de la pièce " + idSource + " (HTTP " + rep.status + ").");
+    }
+    const meta = await this.metaFichiers();
+    const nom = (meta[idSource] && meta[idSource].nom) || ("piece-" + idSource);
+    const blob = await rep.blob();
+    return this.envoieFichier(new File([blob], nom, { type: blob.type }));
+  }
+
   // Retrait définitif de toutes les pièces qu'aucune cellule ne référence
   // (document entier). C'est la seule suppression exposée par Grist.
   async retirerOrphelins() {
@@ -256,9 +277,11 @@ export class ApiDemo {
     this.pret = true;
     this._seq = {};
     this._fichiers = new Map(); // id simulé -> { nom, blob }
-    // Pièces déjà référencées par la fixture : on leur donne un contenu
-    // fictif en mémoire pour que nom et taille s'affichent comme en prod.
-    for (const p of this._table("Pieces")) {
+    // Pièces déjà référencées par la fixture (Pieces et Depots : les
+    // dépôts en ligne portent aussi des fichiers, copiés vers le dossier
+    // par « Communiquer ») : on leur donne un contenu fictif en mémoire
+    // pour que nom et taille s'affichent comme en prod.
+    for (const p of [...this._table("Pieces"), ...this._table("Depots")]) {
       for (const id of p.fields.Fichier || []) {
         if (typeof id === "number" && !this._fichiers.has(id)) {
           this._fichiers.set(id, {
@@ -572,6 +595,15 @@ export class ApiDemo {
   urlFichier(idPiece) {
     const f = this._fichiers.get(idPiece);
     return f ? URL.createObjectURL(f.blob) : null;
+  }
+
+  // Démo : même contrat que l'API réelle — la copie est une pièce neuve
+  // du magasin mémoire (nouvel identifiant), jamais la référence copiée
+  // depuis la ligne d'origine.
+  async copieFichier(idSource) {
+    const f = this._fichiers.get(idSource);
+    if (!f) throw new Error("Fichier inconnu (démo) : " + idSource);
+    return this.envoieFichier(new File([f.blob], f.nom, { type: f.blob.type }));
   }
 
   // Démo : retire du magasin les fichiers qu'aucune ligne ne référence.

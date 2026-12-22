@@ -31,7 +31,6 @@
 /* Entête de fiche : plus de liseré, la famille d'état reste portée par le badge. */
 .carte-entete { margin-bottom: 16px; box-shadow: var(--ombre-carte-forte); }
 .entete-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.etat-bleu, .etat-orange, .etat-vert, .etat-neutre { /* no-op : conservées pour les vues */ }
 
 .carte-cliquable { cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
 .carte-cliquable:hover { border-color: var(--border-strong); box-shadow: var(--ombre-carte-forte); }
@@ -415,7 +414,7 @@
 /* ---- Assistant IA (table GristHidden_IA) ---- */
 .ia-reponse {
   border: 1px solid var(--border-strong);
-  border-left: 3px solid var(--bleu);
+  border-left: 3px solid var(--brand);
   border-radius: var(--rayon-xs);
   background: var(--bg);
   color: var(--ink);
