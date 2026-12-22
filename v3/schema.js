@@ -152,6 +152,14 @@ export const TYPES_RECOURS = [
   "Pourvoi en cassation",
 ];
 export const ISSUES_RECOURS = ["En cours", "Rejeté", "Annulé", "Réformé", "Désistement", "Irrecevable"];
+
+// Audiences de la publication : qui voit une pièce ou un document dans
+// l'espace de suivi en ligne. « Membre de la section » sert le lien
+// générique d'affaire transmis aux membres de la commission de jugement.
+export const AUDIENCES_PUB = ["Mis en cause", "Victime", "Administration", "Membre de la section"];
+// Défaut retenu : tout sauf la victime, qui ne voit que ce qui lui est
+// explicitement destiné (pièce par pièce, document par document).
+export const AUDIENCES_DEFAUT = ["Mis en cause", "Administration", "Membre de la section"];
 export function estSusceptibleDeRecours(fields) {
   if (!fields) return false;
   if (fields.Nature === "Sanction") return true;
@@ -632,6 +640,7 @@ export const TABLES = [
       col("Date_piece", "Date de la pièce", { type: "Date" }),
       col("Fichier", "Fichier", { type: "Attachments" }),
       col("Fournie_par", "Fournie par", { type: "Choice", widgetOptions: choice(SOURCES_PIECE) }),
+      col("Audience", "Audience (publication)", { type: "ChoiceList", widgetOptions: choice(AUDIENCES_PUB) }),
       // Corbeille : la suppression est un déréférencement réversible ; le
       // vidage définitif déréférence le fichier puis balaie les orphelins
       // (l'API Grist n'expose pas de suppression d'une pièce individuelle).
@@ -790,6 +799,7 @@ export const TABLES = [
       ref("Destinataire_inst", "Destinataire (institutionnel)", "Destinataires", "Nom_complet"),
       col("Contenu", "Contenu figé", { type: "Text" }),
       col("Fichier", "Version signée", { type: "Attachments" }),
+      col("Audience", "Audience (publication)", { type: "ChoiceList", widgetOptions: choice(AUDIENCES_PUB) }),
       // Absence brève du président : ce document seul est signé par le
       // vice-président (voir contacts.js, presidentEffectif).
       col("VP", "Signé par le vice-président", { type: "Bool" }),
@@ -809,6 +819,7 @@ export const TABLES = [
       col("Objet", "Objet", { type: "Text" }),
       col("Template_contenu", "Contenu", { type: "Text" }),
       col("Decision_definitive", "Décision définitive", { type: "Bool" }),
+      col("Audience_defaut", "Audience par défaut (publication)", { type: "ChoiceList", widgetOptions: choice(AUDIENCES_PUB) }),
       col("Active", "Active", { type: "Bool" }),
     ],
   },
@@ -1092,6 +1103,7 @@ export const TABLES = [
       col("Categorie", "Catégorie", { type: "Text" }),
       col("Statut", "Statut", { type: "Text" }),
       col("Date", "Date", { type: "Date" }),
+      col("Fichier", "Fichier téléchargeable", { type: "Attachments" }),
     ],
   },
   {

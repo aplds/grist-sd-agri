@@ -5,7 +5,7 @@
 import { h, badgeEtat, badgeEcheance, fmtDate, fmtDateHeure, familleEtat, modal, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "../roles.js";
 import { icone } from "../icons.js";
-import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, ROLES_PARTICIPATION, estSusceptibleDeRecours } from "../../schema.js";
+import { TYPES_ACTE, TYPES_SEANCE, STATUTS_DOCUMENT, NATURES_PIECE, QUALITES_AFFAIRE, JURIDICTIONS, TYPES_RECOURS, ISSUES_RECOURS, ROLES_PARTICIPATION, AUDIENCES_PUB, AUDIENCES_DEFAUT, estSusceptibleDeRecours } from "../../schema.js";
 import { formeParticipation, supprimeParticipation } from "./seance.js";
 import { rendDocument, telecharge, nomComplet } from "../generation.js";
 import { mailtoDe, boutonEcrire, presidentEffectif } from "../contacts.js";
@@ -505,6 +505,7 @@ function rangeePiece(p, profondeur, affaire, ctx, role) {
     h("span", { class: "muted petit" },
       [p.fields.Nature, p.fields.Date_piece ? fmtDate(p.fields.Date_piece) : null].filter(Boolean).join(" · ") || "—"),
     h("span", { class: "piece-actions" },
+      boutonAudience(p, "Pieces", ctx, role),
       ...liensFichier(p, ctx),
       boutonCorbeillePiece(p, ctx, role)));
 }
@@ -798,6 +799,45 @@ function badgeStatutDocument(statut) {
   return h("span", { class: "badge " + teinte }, statut || "—");
 }
 
+// Audience d'une pièce ou d'un document : le contrôle ACL de la
+// publication, réglé ligne par ligne (bouclier). Sans réglage propre,
+// le défaut s'applique (tout sauf la victime pour une pièce, le défaut
+// de la trame pour un document).
+function boutonAudience(ligne, table, ctx, role) {
+  if (!role || !role.ecriture) return null;
+  const nom = table === "Pieces" ? (ligne.fields.Designation || "pièce") : nomDoc(ligne, ctx.store);
+  return h("button", {
+    class: "btn btn-petit btn-secondaire btn-icone",
+    title: "Audience de publication (visible de qui dans l'espace de suivi)",
+    "aria-label": "Audience de " + nom,
+    onclick: () => formeAudience(ligne, table, ctx),
+  }, icone("bouclier"));
+}
+
+function formeAudience(ligne, table, ctx) {
+  const nom = table === "Pieces" ? (ligne.fields.Designation || "pièce") : nomDoc(ligne, ctx.store);
+  const actuelles = Array.isArray(ligne.fields.Audience) ? ligne.fields.Audience : [];
+  const cases = AUDIENCES_PUB.map((a) => {
+    const c = h("input", { type: "checkbox", value: a });
+    c.checked = actuelles.length ? actuelles.includes(a) : AUDIENCES_DEFAUT.includes(a);
+    return c;
+  });
+  const corps = h("form", {},
+    champLibelle("Visible dans l'espace de suivi de…", h("div", { style: "display:grid;gap:0.35rem" },
+      ...AUDIENCES_PUB.map((a, i) => h("label", { style: "display:flex;gap:0.35rem;align-items:center" },
+        cases[i], h("span", {}, a))))),
+    h("p", { class: "muted petit", style: "margin:0.4rem 0 0" },
+      "Sans réglage propre, le défaut s'applique : mis en cause, administration et membres de la section. " +
+      "La victime ne voit que les pièces et documents explicitement ouverts."));
+  modal("Audience — " + nom, corps, [{
+    libelle: "Enregistrer",
+    fait: async () => {
+      await ctx.api.update(table, ligne.id, { Audience: ["L", ...cases.filter((c) => c.checked).map((c) => c.value)] });
+      await ctx.recharge();
+    },
+  }]);
+}
+
 function boutonCorbeillePiece(p, ctx, role) {
   if (!role.ecriture) return null;
   return h("button", {
@@ -828,6 +868,7 @@ function selectStatutDocument(d, ctx, role) {
 function actionsDocument(d, affaire, ctx, role) {
   const nom = nomDoc(d, ctx.store);
   return [
+    boutonAudience(d, "Documents", ctx, role),
     h("button", {
       class: "btn btn-petit btn-secondaire btn-icone",
       title: "Télécharger le document",
@@ -935,6 +976,16 @@ function formePiece(affaire, ctx, fichierInitial = null) {
   const inpNumero = h("input", { type: "number", min: "1", placeholder: "Facultatif" });
   const inpDate = h("input", { type: "date", value: aujourdhui() });
   const inpFichier = h("input", { type: "file" });
+  // Audience de la pièce : qui la voit dans l'espace de suivi. Défaut
+  // retenu : tout sauf la victime, réglable pièce par pièce.
+  const casesAudience = AUDIENCES_PUB.map((a) => {
+    const c = h("input", { type: "checkbox", value: a });
+    c.checked = AUDIENCES_DEFAUT.includes(a);
+    return c;
+  });
+  const zoneAudience = h("div", { style: "display:flex;flex-wrap:wrap;gap:0.35rem 1rem" },
+    ...AUDIENCES_PUB.map((a, i) => h("label", { style: "display:flex;gap:0.35rem;align-items:center" },
+      casesAudience[i], h("span", { class: "petit" }, a))));
   const dossiersConnus = [...new Set(ctx.store.table("Pieces")
     .map((p) => String(p.fields.Dossier || "").trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "fr"));
@@ -975,6 +1026,7 @@ function formePiece(affaire, ctx, fichierInitial = null) {
     champLibelle("N° au bordereau", inpNumero),
     champLibelle("Date de la pièce", inpDate),
     champLibelle("Fichier", inpFichier),
+    champLibelle("Audience (visible dans l'espace de suivi)", zoneAudience),
     zoneEtat);
   modal("Ajouter une pièce — " + (affaire.fields.Numero || ""), corps, [{
     libelle: "Ajouter",
@@ -996,6 +1048,7 @@ function formePiece(affaire, ctx, fichierInitial = null) {
         Numero_bordereau: inpNumero.value ? Number(inpNumero.value) : null,
         Date_piece: inpDate.value || null,
         Fichier: fichier ? ["L", fichier] : null,
+        Audience: ["L", ...casesAudience.filter((c) => c.checked).map((c) => c.value)],
       });
       await ctx.recharge();
     },
@@ -1060,7 +1113,7 @@ function carteSuivi(affaire, ctx) {
   const carte = h("section", { class: "carte", id: "espace-mis-en-cause" });
   carte.append(h("h3", { class: "titre-bloc" }, "Suivi en ligne"));
   carte.append(h("p", { class: "muted petit" },
-    "Suivi en ligne des personnes concernées (mis en cause, victimes). La personne n'a pas de compte : la validation génère un lien personnel à lui transmettre, enregistre l'habilitation côté privé, puis copie les seules données communicables vers la zone publique, en un seul groupe d'actions contrôlé et journalisé."));
+    "Suivi en ligne des personnes concernées (mis en cause, victimes) et accès génériques (administration, membres de la section). Sans compte : la validation génère un lien à transmettre, enregistre l'habilitation côté privé, puis copie les seules données communicables vers la zone publique, en un seul groupe d'actions contrôlé et journalisé."));
 
   // Personnes déjà connues du dossier : le mis en cause (colonne
   // Poursuivi, renseignée à la saisine) figure d'office — ligne
@@ -1074,6 +1127,15 @@ function carteSuivi(affaire, ctx) {
       fields: { Affaire: affaire.id, Personne: poursuiviId, Qualite: "Mis en cause" } });
   }
   lignes.push(...rattachees);
+  // Accès génériques : deux liens d'affaire sans personne rattachée, à
+  // transmettre à l'administration ou aux membres de la section (commission
+  // de jugement). Le jeton reste opaque et révocable comme les autres.
+  lignes.push({ id: null, synthetique: true, generique: "Administration",
+    cle: "S" + affaire.id + "-ADMIN",
+    fields: { Affaire: affaire.id, Personne: null, Qualite: "Administration" } });
+  lignes.push({ id: null, synthetique: true, generique: "Membre de la section",
+    cle: "S" + affaire.id + "-MEMB",
+    fields: { Affaire: affaire.id, Personne: null, Qualite: "Membre de la section" } });
   if (!lignes.length) {
     carte.append(h("p", { class: "vide" }, "Aucune personne rattachée à l'affaire."));
   } else {
@@ -1099,14 +1161,17 @@ function nomPersonneAffaire(store, ligne) {
 
 function rangeeSuivi(affaire, ligne, ctx) {
   const { store } = ctx;
-  const nom = nomPersonneAffaire(store, ligne);
+  const nom = ligne.generique || nomPersonneAffaire(store, ligne);
   const acces = store.table("Suivi_Acces").find((s) =>
-    s.fields.Affaire === affaire.id && s.fields.Personne === ligne.fields.Personne);
+    s.fields.Affaire === affaire.id &&
+    (ligne.fields.Personne
+      ? s.fields.Personne === ligne.fields.Personne
+      : (s.fields.Personne == null && s.fields.Qualite === ligne.fields.Qualite)));
   const cellules = [
     h("td", {}, nom),
     h("td", {}, ligne.fields.Qualite || "—"),
     h("td", {}, acces && acces.fields.Actif
-      ? h("span", { class: "badge badge-vert" }, "suivi actif — lien personnel")
+      ? h("span", { class: "badge badge-vert" }, ligne.generique ? "suivi actif — lien générique" : "suivi actif — lien personnel")
       : acces && !acces.fields.Actif
         ? h("span", { class: "badge badge-neutre" }, "retiré" + (acces.fields.Date_retrait ? " le " + fmtDate(acces.fields.Date_retrait) : ""))
         : "—"),
@@ -1203,9 +1268,21 @@ function supprimePersonneAffaire(affaire, ligne, ctx) {
     }]);
 }
 
-// Les qualités ouvrant droit au suivi en ligne : le mis en cause et la
-// victime reçoivent chacun un lien personnel, sans compte Grist.
-const SUIVABLES = ["Mis en cause", "Victime"];
+// Les qualités et accès ouvrant droit au suivi en ligne : le mis en cause
+// et la victime reçoivent chacun un lien personnel, sans compte Grist ;
+// l'administration et les membres de la section reçoivent un lien générique
+// d'affaire, sans personne rattachée.
+const SUIVABLES = ["Mis en cause", "Victime", "Administration", "Membre de la section"];
+
+// Audience effective d'une pièce ou d'un document : la valeur propre
+// d'abord, sinon le défaut de la trame (documents), sinon le défaut retenu
+// (tout sauf la victime, qui ne voit que ce qui lui est explicitement
+// destiné).
+function audienceEffective(champs, defautTrame) {
+  if (Array.isArray(champs.Audience) && champs.Audience.length) return champs.Audience;
+  if (Array.isArray(defautTrame) && defautTrame.length) return defautTrame;
+  return AUDIENCES_DEFAUT;
+}
 
 // Jeton opaque du lien personnel : 18 octets aléatoires en base64url
 // (144 bits, non devinable). La clé d'habilitation, elle, reste interne.
@@ -1266,13 +1343,16 @@ function modaleLien(affaire, jeton, ctx) {
 
 function activeSuivi(affaire, ligne, acces, ctx) {
   const { store } = ctx;
-  const nom = nomPersonneAffaire(store, ligne);
+  const nom = ligne.generique || nomPersonneAffaire(store, ligne);
   const inpMail = h("input", { type: "email", name: "courriel", value: (acces && acces.fields.Email_compte) || "" });
   modal((acces ? "Réactiver" : "Activer") + " le suivi — " + nom,
     h("div", {},
       h("p", { style: "margin-top:0" },
-        (ligne.fields.Qualite || "La personne") + " suivra l'affaire " + (affaire.fields.Numero || "") +
-        " sans compte : un lien personnel (jeton opaque non devinable) sera généré et affiché pour lui être transmis. L'espace est en lecture seule."),
+        (ligne.generique
+          ? "Accès " + ligne.generique + " de l'affaire " + (affaire.fields.Numero || "") + " : un lien générique (jeton opaque non devinable) sera généré, à transmettre aux destinataires concernés."
+          : (ligne.fields.Qualite || "La personne") + " suivra l'affaire " + (affaire.fields.Numero || "") +
+        " sans compte : un lien personnel (jeton opaque non devinable) sera généré et affiché pour lui être transmis.") +
+        " L'espace est en lecture seule."),
       champLibelle("Courriel de contact (facultatif)", inpMail),
       h("p", { class: "muted petit" },
         "La validation enregistre l'habilitation côté privé, copie les événements et documents communicables vers la zone publique, puis affiche le lien à transmettre.")),
@@ -1310,7 +1390,7 @@ async function resynchronise(affaire, ligne, acces, ctx) {
 async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
   const { store } = ctx;
   const personne = store.parId("Personnes", ligne.fields.Personne) || { fields: {} };
-  const cle = "S" + affaire.id + "-P" + (ligne.fields.Personne || 0);
+  const cle = ligne.cle || ("S" + affaire.id + "-P" + (ligne.fields.Personne || 0));
   const jeton = (actif && acces && acces.fields.Actif && acces.fields.Jeton)
     ? acces.fields.Jeton
     : genereJeton();
@@ -1327,7 +1407,7 @@ async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
     // 0. Le mis en cause affiché d'office (ligne synthétique, colonne
     // Poursuivi) est rattaché à l'affaire à l'activation : le « qui est
     // quoi » du dossier reste complet, sans saisie à refaire.
-    if (ligne.synthetique && actif) {
+    if (ligne.synthetique && actif && ligne.fields.Personne) {
       try {
         await ctx.api.create("Affaire_Personnes", {
           Affaire: affaire.id, Personne: ligne.fields.Personne,
@@ -1410,7 +1490,7 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
   const champsHab = {
     Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Qualite: qualite, Actif: true,
     Numero_affaire: affaire.fields.Numero || "",
-    Prenom: personne.fields.Prenom || "", NOM: personne.fields.NOM || "",
+    Prenom: (personne && personne.fields.Prenom) || "", NOM: (personne && personne.fields.NOM) || "",
     Etape: affaire.fields.Etat || "",
   };
   if (hab) actions.push(["UpdateRecord", "Pub_Habilitations", hab.id, champsHab]);
@@ -1418,7 +1498,8 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
 
   // Lignes voulues : la même source (etatPublicSuivi) sert la publication
   // et la resynchronisation silencieuse — pas de divergence entre gestes.
-  const { evts, docs } = etatPublicSuivi(store, affaire, personne, { cle, jeton, mail });
+  const audience = AUDIENCES_PUB.includes(qualite) ? qualite : "Mis en cause";
+  const { evts, docs } = etatPublicSuivi(store, affaire, personne, { cle, jeton, mail, audience });
   if (evts.length) actions.push(["BulkAddRecord", "Pub_Evenements", evts.map(() => null), enColonnes(evts)]);
   if (docs.length) actions.push(["BulkAddRecord", "Pub_Documents", docs.map(() => null), enColonnes(docs)]);
 
@@ -1434,15 +1515,16 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
 }
 
 // Lignes publiques voulues pour une habilitation : les événements (étapes
-// de la voie, actes, séances) et les documents communicables — les
-// documents destinés à la personne ET les pièces actives du dossier (le
-// PV de fraude, les pièces du dirigeant...), en métadonnées seulement
-// (aucune pièce jointe publique). Publication et resynchronisation lisent
-// la même source : le mis en cause voit toujours ce que la copie dit.
+// de la voie, actes, séances) et les documents communicables — les actes
+// au moins signés ET les pièces actives du dossier (le PV de fraude, les
+// pièces du dirigeant...), chacun filtré par son audience (la victime ne
+// voit que ce qui lui est explicitement destiné). Le fichier suit la
+// ligne : téléchargeable dans l'espace. Publication et resynchronisation
+// lisent la même source : chacun voit toujours ce que la copie dit.
 const CLES_LIGNE_EVT = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Date", "Titre", "Detail", "Etape", "Type", "Ordre"];
-const CLES_LIGNE_DOC = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Nom", "Objet", "Categorie", "Statut", "Date"];
+const CLES_LIGNE_DOC = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Nom", "Objet", "Categorie", "Statut", "Date", "Fichier"];
 
-function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail }) {
+function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail, audience }) {
   // Événements : les étapes de la voie (le chemin), les actes (le parcouru),
   // les séances de l'affaire (l'audience, tenue ou à venir).
   const voie = affaire.fields.Voie_procedure;
@@ -1472,10 +1554,13 @@ function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail }) {
       Detail: [s.fields.Heure, s.fields.Lieu].filter(Boolean).join(" — "),
       Etape: eta ? eta.fields.Libelle : "", Type: "seance", Ordre: eta ? eta.fields.Ordre : 500 });
   }
-  // Documents communicables : ceux de l'affaire destinés à la personne,
-  // puis les pièces actives du dossier (métadonnées seulement).
+  // Documents communicables : les actes au moins signés (Signé, Envoyé)
+  // dont l'audience couvre l'accès, puis les pièces actives du dossier
+  // relevant de la même audience. Le fichier suit chaque ligne : le
+  // téléchargement vit dans l'espace, la frontière reste l'audience,
+  // réglée pièce par pièce ou document par document.
   const docs = store.documents(affaire.id)
-    .filter((d) => d.fields.Destinataire_pers === personne.id)
+    .filter((d) => ["Signé", "Envoyé"].includes(d.fields.Statut))
     .map((d) => {
       const trame = store.parId("Trames", d.fields.Trame) || { fields: {} };
       const format = store.parId("Formats", trame.fields.Format) || { fields: {} };
@@ -1483,9 +1568,14 @@ function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail }) {
         Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Actif: true,
         Nom: trame.fields.Nom || "Document", Objet: trame.fields.Objet || "",
         Categorie: format.fields.Nom || "", Statut: d.fields.Statut || "", Date: d.fields.Date || null,
+        Fichier: d.fields.Fichier || null,
+        audiences: audienceEffective(d.fields, trame.fields.Audience_defaut),
       };
-    });
+    })
+    .filter((d) => d.audiences.includes(audience))
+    .map(({ audiences, ...d }) => d);
   for (const p of store.pieces(affaire.id)) {
+    if (!audienceEffective(p.fields, null).includes(audience)) continue;
     docs.push({
       Cle_habilitation: cle, Jeton: jeton, Email_compte: mail, Actif: true,
       Nom: p.fields.Designation || "Pièce",
@@ -1493,6 +1583,7 @@ function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail }) {
       Categorie: p.fields.Nature || "Pièce",
       Statut: "Pièce du dossier",
       Date: p.fields.Date_piece || null,
+      Fichier: p.fields.Fichier || null,
     });
   }
   return { evts, docs };
@@ -1510,8 +1601,9 @@ async function resynchroniseSuivisActifs(affaire, ctx) {
     const cle = acces.fields.Cle_habilitation;
     const jeton = acces.fields.Jeton;
     const personne = store.parId("Personnes", acces.fields.Personne) || { fields: {} };
+    const audience = AUDIENCES_PUB.includes(acces.fields.Qualite) ? acces.fields.Qualite : "Mis en cause";
     const voulu = etatPublicSuivi(store, affaire, personne,
-      { cle, jeton, mail: acces.fields.Email_compte || "" });
+      { cle, jeton, mail: acces.fields.Email_compte || "", audience });
     // La comparaison se fait sur les lignes réelles de l'API, pas sur le
     // cache du store : applique ne recharge pas le store, et le cache
     // resterait périmé d'une ouverture à l'autre (la resync se serait

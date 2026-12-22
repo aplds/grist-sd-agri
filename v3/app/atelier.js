@@ -361,6 +361,7 @@ export function ouvreAtelier(affaire, ctx, decision = null) {
         const docId = await ctx.api.create("Documents", {
           Affaire: affaire.id, Trame: trame.id, Statut: "Brouillon",
           Date: aujourdhui(), Contenu: rendu.html,
+          Audience: trame.fields.Audience_defaut || null,
         });
         await ctx.recharge();
         annonce("Brouillon généré : la décision part vers l'éditeur.");

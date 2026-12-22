@@ -15,7 +15,7 @@ import {
 } from "../mandats.js";
 import { litConfig, ecritConfig, configUtilisable, appelIA, messagesIA, testConnexion, URL_DEFAUT } from "../ia.js";
 import { mailtoDe, boutonEcrire, boutonMailLigne, presidentEffectif } from "../contacts.js";
-import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME, ROLES_PARTICIPATION, TABLES } from "../../schema.js";
+import { ENTETES_DOCUMENT, CIVILITES, TYPES_SECTION, PORTEES_SECTION, COLLEGES, STATUTS_MEMBRE, TYPES_PERSONNE, GENRES, AUTEURS_TRAME, DESTINATAIRES_TRAME, PUBLICS, VOIES_TRAME, ROLES_PARTICIPATION, AUDIENCES_PUB, TABLES } from "../../schema.js";
 import { construitClasseur } from "../xlsx.js";
 import { BALISES_TRAME } from "../generation.js";
 import { barreOutils } from "./document.js";
@@ -893,6 +893,13 @@ function editeurTrame(ctx, idTrame) {
   chkActive.checked = f.Active !== false;
   const chkDecision = h("input", { type: "checkbox" });
   chkDecision.checked = !!f.Decision_definitive;
+  // Audience par défaut des documents issus de la trame : copiée sur le
+  // document à sa création, réglable ensuite document par document.
+  const casesAudienceTrame = AUDIENCES_PUB.map((a) => {
+    const c = h("input", { type: "checkbox", value: a });
+    c.checked = Array.isArray(f.Audience_defaut) && f.Audience_defaut.includes(a);
+    return c;
+  });
 
   // La feuille : le contenu de la trame, balises visibles et éditables.
   const page = h("div", {
@@ -954,6 +961,7 @@ function editeurTrame(ctx, idTrame) {
       Voie: selVoie.value,
       Active: chkActive.checked,
       Decision_definitive: chkDecision.checked,
+      Audience_defaut: ["L", ...casesAudienceTrame.filter((c) => c.checked).map((c) => c.value)],
       Template_contenu: page.innerHTML,
     });
     await ctx.recharge();
@@ -981,6 +989,10 @@ function editeurTrame(ctx, idTrame) {
         champLibelle("Voie de procédure", selVoie),
         h("label", { style: "display:flex;gap:0.4rem;align-items:center" }, chkActive, "Trame active"),
         h("label", { style: "display:flex;gap:0.4rem;align-items:center" }, chkDecision, "Décision définitive"),
+        champLibelle("Audience par défaut (publication)",
+          h("div", { style: "display:flex;flex-wrap:wrap;gap:0.35rem 1rem" },
+            ...AUDIENCES_PUB.map((a, i) => h("label", { style: "display:flex;gap:0.35rem;align-items:center" },
+              casesAudienceTrame[i], h("span", { class: "petit" }, a))))),
         btnEnregistrer, btnSupprimer),
       h("div", { class: "carte" },
         h("h2", { class: "titre-bloc" }, "Balises du modèle"),

@@ -98,7 +98,7 @@ body {
 .onglets button[aria-current="page"] { color: var(--brand); border-bottom-color: var(--brand); }
 
 /* ---- contenu ---- */
-.contenu { flex: 1; width: 100%; max-width: 980px; margin: 0 auto; padding: 24px 24px 48px; }
+.contenu { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 24px 24px 48px; }
 .chargement { color: var(--muted); }
 
 .carte {
@@ -259,3 +259,9 @@ body {
   background-repeat: no-repeat; background-position: right 10px center;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+
+/* ---- page unique : chronologie à gauche, dossier à droite ---- */
+.page-unique { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+.page-unique > div { display: grid; gap: 20px; min-width: 0; }
+.actions-doc { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
+@media (max-width: 880px) { .page-unique { grid-template-columns: 1fr; } }

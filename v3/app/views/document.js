@@ -330,6 +330,7 @@ export function renderDocument(cont, ctx) {
           Acte: selActe.value ? Number(selActe.value) : null,
           Statut: "Brouillon", Date: aujourdhui(), Contenu: contenu,
           VP: !!caseVP.checked,
+          Audience: (store.parId("Trames", trameId()) || { fields: {} }).fields.Audience_defaut || null,
         });
         await store.charge();
         annonce("Brouillon enregistré dans l'affaire.");
