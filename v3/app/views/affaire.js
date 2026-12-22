@@ -1546,8 +1546,8 @@ async function publieSuivi(affaire, ligne, acces, ctx, mail, actif) {
       await ctx.api.create("Suivi_Acces", champs);
     }
     // 2. Zone publique : un seul groupe d'actions, contrôle au retour.
-    const actions = actionsPubliques(store, affaire, personne,
-      { cle, jeton, mail, qualite: ligne.fields.Qualite || "", actif });
+    const actions = await actionsPubliques(store, affaire, personne,
+      { cle, jeton, mail, qualite: ligne.fields.Qualite || "", actif }, ctx.api);
     await ctx.api.applique(actions);
     await journal(actif ? "activation" : "revocation", true, actions.length + " action(s)");
     await ctx.recharge();
@@ -1582,7 +1582,7 @@ function enColonnes(lignes) {
   return cols;
 }
 
-function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite, actif }) {
+async function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite, actif }, api) {
   const actions = [];
   const idsCle = (table) => store.table(table)
     .filter((r) => r.fields.Cle_habilitation === cle).map((r) => r.id);
@@ -1620,6 +1620,21 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
   // et la resynchronisation silencieuse — pas de divergence entre gestes.
   const audience = AUDIENCES_PUB.includes(qualite) ? qualite : "Mis en cause";
   const { evts, docs } = etatPublicSuivi(store, affaire, personne, { cle, jeton, mail, audience });
+  // Piège Grist 1.7 : chaque attachement est lié à SA cellule
+  // (tableId/rowId dans _grist_Attachments). La référence ["L", id]
+  // copiée depuis une cellule privée resterait liée à la cellule
+  // d'origine — téléchargement 404 pour le lecteur public, « file not
+  // available on site » dans l'interface. Chaque ligne Pub_Documents
+  // reçoit donc une copie fraîchement téléversée, liée à sa propre
+  // cellule. Limite assumée : un fichier source remplacé sans autre
+  // changement de ligne n'est rattrapé que par la vérification de
+  // validité de la resynchronisation (verifieFichiersPublies) ou par la
+  // resynchronisation manuelle.
+  for (const doc of docs) {
+    if (Array.isArray(doc.Fichier) && typeof doc.Fichier[1] === "number") {
+      doc.Fichier = ["L", await api.copieFichier(doc.Fichier[1])];
+    }
+  }
   if (evts.length) actions.push(["BulkAddRecord", "Pub_Evenements", evts.map(() => null), enColonnes(evts)]);
   if (docs.length) actions.push(["BulkAddRecord", "Pub_Documents", docs.map(() => null), enColonnes(docs)]);
 
@@ -1642,7 +1657,12 @@ function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qualite,
 // ligne : téléchargeable dans l'espace. Publication et resynchronisation
 // lisent la même source : chacun voit toujours ce que la copie dit.
 const CLES_LIGNE_EVT = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Date", "Titre", "Detail", "Etape", "Type", "Ordre"];
-const CLES_LIGNE_DOC = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Nom", "Objet", "Categorie", "Statut", "Date", "Fichier"];
+// « Fichier » est exclu de la comparaison de resynchronisation : la
+// publication re-téléverse une copie fraîche à chaque geste (nouvel
+// identifiant d'attachement à chaque fois), comparer les identifiants
+// ferait boucler la resync à chaque ouverture de fiche. La santé des
+// fichiers publiés se vérifie à part (verifieFichiersPublies).
+const CLES_LIGNE_DOC = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Nom", "Objet", "Categorie", "Statut", "Date"];
 
 function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail, audience }) {
   // Événements : les étapes de la voie (le chemin), les actes (le parcouru),
@@ -1715,7 +1735,6 @@ function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail, audience 
 // modale ni annonce. Le geste manuel (« Resynchroniser ») reste possible.
 async function resynchroniseSuivisActifs(affaire, ctx) {
   const { store } = ctx;
-  const sig = (l) => JSON.stringify(l);
   for (const acces of store.table("Suivi_Acces")
       .filter((a) => a.fields.Affaire === affaire.id && a.fields.Actif && a.fields.Jeton)) {
     const cle = acces.fields.Cle_habilitation;
@@ -1728,11 +1747,17 @@ async function resynchroniseSuivisActifs(affaire, ctx) {
     // cache du store : applique ne recharge pas le store, et le cache
     // resterait périmé d'une ouverture à l'autre (la resync se serait
     // rejouée à chaque ouverture de fiche).
+    // Les deux côtés sont normalisés sur les mêmes clés (les lignes
+    // voulues portent le champ Fichier source, jamais comparé — cf.
+    // CLES_LIGNE_DOC) : sans cela, un objet plus riche d'un côté que de
+    // l'autre ferait diverger la comparaison à chaque ouverture.
     const pareil = async (table, lignes, cles) => {
+      const sig = (l) => JSON.stringify(Object.fromEntries(
+        cles.map((c) => [c, l[c] === undefined ? null : l[c]])));
       const attendu = lignes.map(sig).sort().join("|");
       const existant = (await ctx.api.list(table))
         .filter((r) => r.fields.Cle_habilitation === cle)
-        .map((r) => sig(Object.fromEntries(cles.map((c) => [c, r.fields[c] === undefined ? null : r.fields[c]]))))
+        .map((r) => sig(r.fields))
         .sort().join("|");
       return attendu === existant;
     };
@@ -1740,9 +1765,26 @@ async function resynchroniseSuivisActifs(affaire, ctx) {
     const etapeOk = hab && hab.fields.Actif === true &&
       String(hab.fields.Etape || "") === String(affaire.fields.Etat || "");
     if (await pareil("Pub_Evenements", voulu.evts, CLES_LIGNE_EVT) &&
-        await pareil("Pub_Documents", voulu.docs, CLES_LIGNE_DOC) && etapeOk) continue;
-    await ctx.api.applique(actionsPubliques(store, affaire, personne,
-      { cle, jeton, mail: acces.fields.Email_compte || "", qualite: acces.fields.Qualite || "", actif: true }));
+        await pareil("Pub_Documents", voulu.docs, CLES_LIGNE_DOC) && etapeOk) {
+      // Lignes identiques : reste la validité des fichiers publiés, gérée
+      // à part car la comparaison ignore le champ Fichier (identifiants
+      // neufs à chaque publication).
+      const reparation = await verifieFichiersPublies(ctx, cle, voulu.docs).catch(() => "republier");
+      if (reparation !== "republier") {
+        if (reparation === "repare") {
+          try {
+            await ctx.api.create("Suivi_Journal", {
+              Date: new Date().toISOString(), Action: "resynchronisation",
+              Cle_habilitation: cle, Succes: true,
+              Detail: "Fichier publié inaccessible : copie refaite à l'ouverture de la fiche.",
+            });
+          } catch { /* la journalisation ne doit jamais casser le geste */ }
+        }
+        continue;
+      }
+    }
+    await ctx.api.applique(await actionsPubliques(store, affaire, personne,
+      { cle, jeton, mail: acces.fields.Email_compte || "", qualite: acces.fields.Qualite || "", actif: true }, ctx.api));
     try {
       await ctx.api.create("Suivi_Journal", {
         Date: new Date().toISOString(), Action: "resynchronisation",
@@ -1751,6 +1793,62 @@ async function resynchroniseSuivisActifs(affaire, ctx) {
       });
     } catch { /* la journalisation ne doit jamais casser le geste */ }
   }
+}
+
+// Validité des fichiers publiés : chaque ligne Pub_Documents de la clé
+// qui porte un fichier doit rester téléchargeable (fetch HEAD sur l'URL
+// de téléchargement de SA pièce). La comparaison de lignes ignore le
+// champ Fichier, donc la santé des attachements se vérifie ici. En cas
+// d'échec : re-téléversement d'une copie depuis la source repérée par
+// la signature de la ligne, puis UpdateRecord de la ligne seule — pas
+// de republication complète. Renvoie "ok" (rien à faire), "repare" (au
+// moins une copie refaite) ou "republier" (une ligne ne correspond plus
+// à aucune source : la republication complète la recréera avec une
+// copie fraîche). Limite assumée : un fichier source remplacé sans
+// autre changement de ligne n'est détecté que si l'ancienne copie cesse
+// d'être téléchargeable, ou par la resynchronisation manuelle.
+async function verifieFichiersPublies(ctx, cle, docsVoulus) {
+  const sigDoc = (d) => JSON.stringify(Object.fromEntries(
+    CLES_LIGNE_DOC.map((c) => [c, d[c] === undefined ? null : d[c]])));
+  const sources = new Map();
+  for (const d of docsVoulus) {
+    const k = sigDoc(d);
+    if (!sources.has(k) && Array.isArray(d.Fichier) && typeof d.Fichier[1] === "number") {
+      sources.set(k, d.Fichier[1]);
+    }
+  }
+  let etat = "ok";
+  const existantes = (await ctx.api.list("Pub_Documents"))
+    .filter((r) => r.fields.Cle_habilitation === cle);
+  for (const r of existantes) {
+    const ids = Array.isArray(r.fields.Fichier)
+      ? r.fields.Fichier.filter((v) => typeof v === "number") : [];
+    for (const id of ids) {
+      const url = ctx.api.urlFichier(id);
+      let sain = false;
+      if (url) {
+        // HEAD d'abord (léger) ; les URL blob: du mode démo rejettent la
+        // méthode HEAD (« Failed to fetch ») : repli GET sans lecture du
+        // corps, qui vérifie la même téléchargeabilité.
+        try { sain = (await fetch(url, { method: "HEAD" })).ok; }
+        catch {
+          try {
+            const rep = await fetch(url);
+            sain = rep.ok;
+            if (rep.body) await rep.body.cancel().catch(() => {});
+          } catch { sain = false; }
+        }
+      }
+      if (sain) continue;
+      const idSource = sources.get(sigDoc(r.fields));
+      if (typeof idSource !== "number") return "republier";
+      const nouveau = await ctx.api.copieFichier(idSource);
+      await ctx.api.applique([["UpdateRecord", "Pub_Documents", r.id,
+        { Fichier: ["L", nouveau] }]]);
+      etat = "repare";
+    }
+  }
+  return etat;
 }
 
 /* ---- Dépôts en ligne : la quarantaine du secrétariat ---- */
@@ -1849,12 +1947,18 @@ function communiqueDepot(affaire, d, ctx) {
     fait: async () => {
       const audiences = casesAudience.filter((c) => c.checked).map((c) => c.value);
       if (!audiences.length) throw new Error("Choisissez au moins une audience.");
+      // Copie fraîche du fichier du dépôt : l'attachement d'origine
+      // reste lié à la cellule Depots, la nouvelle pièce doit posséder
+      // la sienne (sinon 404 pour les lecteurs publics une fois publiée,
+      // « file not available on site » dans l'interface).
+      const refSource = d.fields.Fichier;
+      const idSource = Array.isArray(refSource) && typeof refSource[1] === "number" ? refSource[1] : null;
       await ctx.api.create("Pieces", {
         Affaire: affaire.id,
         Designation: inpDesignation.value.trim() || d.fields.Nom || "Pièce déposée en ligne",
         Dossier: "Dépôts en ligne",
         Date_piece: d.fields.Date || aujourdhui(),
-        Fichier: d.fields.Fichier || null,
+        Fichier: idSource ? ["L", await ctx.api.copieFichier(idSource)] : null,
         Audience: ["L", ...audiences],
       });
       await ctx.api.update("Depots", d.id, { Statut: "Communiquée" });
