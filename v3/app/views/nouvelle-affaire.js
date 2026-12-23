@@ -1,13 +1,14 @@
 // Vue « Nouvelle affaire » v3 (lot 3B) : enregistrer une saisine en page
 // entière — personne poursuivie (existante ou nouvelle), catégorie de
-// faits, résumé, dépôt facultatif du fichier de saisine. Le numéro est
-// dérivé du plus grand suffixe de l'année ; l'acte de saisine et la pièce
+// faits, résumé, dépôt facultatif du fichier de saisine. Le numéro suit le
+// format réglé pour l'établissement ; l'acte de saisine et la pièce
 // éventuelle sont créés dans la foulée, puis la fiche s'ouvre.
 
 import { h, alerte, annonce, aujourdhui, champLibelle } from "../ui.js";
 import { icone } from "../icons.js";
 import { AUTEURS_POURSUITES, PROCEDURES, ROLES_PARTICIPATION } from "../../schema.js";
 import { collegeDuCorps } from "../procedure.js";
+import { formatNumero, prochainNumero } from "../numero.js";
 import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 
 export function renderNouvelleAffaire(cont, ctx) {
@@ -175,12 +176,10 @@ export function renderNouvelleAffaire(cont, ctx) {
       const etab = store.etablissement();
       const prefixe = (etab && etab.fields.Acronyme) || section.fields.Acronyme || "SD";
       const annee = new Date().getFullYear();
-      // Numéro = plus grand suffixe de l'année + 1 (robuste aux trous de
-      // numérotation : archives, reprises d'historique).
-      const deja = store.affaires()
-        .map((a) => parseInt(String(a.fields.Numero || "").split(prefixe + "-" + annee + "-")[1], 10))
-        .filter((n) => Number.isFinite(n));
-      const numero = prefixe + "-" + annee + "-" + String((deja.length ? Math.max(...deja) : 0) + 1).padStart(3, "0");
+      // Numéro : le format vit dans le document (Paramètres → Établissement),
+      // la séquence reste le plus grand numéro de l'année en cours, robuste aux
+      // trous de numérotation (archives, reprises d'historique).
+      const numero = prochainNumero(store.affaires(), formatNumero(store), prefixe, annee);
       const id = await ctx.api.create("Affaires", {
         Numero: numero,
         Section: section.id,

@@ -560,13 +560,23 @@ export class ApiDemo {
     const types = new Set(this._table("Actes")
       .filter((x) => x.fields.Affaire === id)
       .map((x) => x.fields.Type));
-    const atteintes = etapes.filter((e) => types.has(e.fields.Acte_declencheur));
+    // Lecture chronologique, même règle que la formule Etat (schema.js) :
+    // l'état vient du DERNIER acte daté dont le type est déclencheur, à
+    // égalité de date l'ordre des étapes départage ; le renvoi d'examen
+    // reboucle vers l'étape visée par Retour_vers.
+    const declencheurs = new Map(etapes.map((e) => [e.fields.Acte_declencheur, e]));
+    const ordreDe = (t) => (declencheurs.get(t) || { fields: {} }).fields.Ordre || 0;
+    const actesDates = this._table("Actes")
+      .filter((x) => x.fields.Affaire === id && x.fields.Date && declencheurs.has(x.fields.Type))
+      .sort((x, y) => String(x.fields.Date).localeCompare(String(y.fields.Date)) ||
+        ordreDe(x.fields.Type) - ordreDe(y.fields.Type));
+    const derniere = actesDates.length ? declencheurs.get(actesDates[actesDates.length - 1].fields.Type) : null;
     const recoursEnCours = this._table("Recours").some((r) =>
       r.fields.Affaire === id && String(r.fields.Issue || "En cours").trim() === "En cours");
-    f.Etat = recoursEnCours ? "Appel" :
-      (atteintes.length ? atteintes[atteintes.length - 1].fields.Libelle : etapes[0].fields.Libelle);
-    const derniere = atteintes.length ? atteintes[atteintes.length - 1] : null;
-    const suivante = !derniere ? etapes[0] :
+    f.Etat = recoursEnCours ? "Appel" : (derniere ? derniere.fields.Libelle : etapes[0].fields.Libelle);
+    const cible = derniere && derniere.fields.Retour_vers
+      ? etapes.find((e) => e.fields.Libelle === derniere.fields.Retour_vers) : null;
+    const suivante = !derniere ? etapes[0] : cible ||
       etapes.find((e) => (e.fields.Ordre || 0) > (derniere.fields.Ordre || 0) && !e.fields.Optionnelle) || null;
     f.Prochaine_action = suivante
       ? "Enregistrer : " + (suivante.fields.Acte_declencheur || "?") + " (" + suivante.fields.Libelle + ")"

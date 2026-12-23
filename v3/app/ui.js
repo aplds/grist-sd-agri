@@ -28,6 +28,7 @@ export function echap(s) {
 const FAMILLES_ETAT = {
   "Pré-saisine": "badge-neutre",
   "Poursuite décidée": "badge-neutre",
+  "Reprise en voie ordinaire": "badge-bleu",
   "Enregistrée": "badge-neutre",
   "Saisine": "badge-bleu",
   "Communication": "badge-bleu",
@@ -37,6 +38,8 @@ const FAMILLES_ETAT = {
   "Entretien": "badge-bleu",
   "Réponse": "badge-bleu",
   "Examen": "badge-orange",
+  "Supplément d'instruction": "badge-orange",
+  "Renvoi d'examen": "badge-orange",
   "Audience": "badge-orange",
   "Délibéré": "badge-orange",
   "Décision rendue": "badge-orange",

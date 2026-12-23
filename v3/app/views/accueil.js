@@ -10,7 +10,7 @@ import { roleActif, moiSecretaire } from "../roles.js";
 import { boutonExportListe } from "../exports.js";
 import { icone } from "../icons.js";
 
-const ETATS_EXAMEN = ["Examen", "Audience", "Délibéré"];
+const ETATS_EXAMEN = ["Examen", "Supplément d'instruction", "Renvoi d'examen", "Audience", "Délibéré"];
 const ETATS_NOTIFIER = ["Décision rendue", "Homologation"];
 const ETATS_NOTIFIEES = ["Notifiée", "Appel"];
 
@@ -324,16 +324,31 @@ function friseAffaire(a, ctx) {
     if (d && (!dates.has(t) || d < dates.get(t))) dates.set(t, d);
   }
 
+  // Même lecture chronologique que la formule Etat : la dernière étape
+  // franchie vient du dernier acte daté ; le renvoi d'examen (Retour_vers)
+  // ramène la frise à l'étape visée, qui redevient l'étape courante.
+  const declencheurs = new Map(etapes.map((e) => [e.fields.Acte_declencheur, e]));
+  const ordreDe = (t) => (declencheurs.get(t) || { fields: {} }).fields.Ordre || 0;
+  const actesDates = ctx.store.actes(a.id)
+    .filter((x) => x.fields.Date && declencheurs.has(x.fields.Type))
+    .sort((x, y) => String(x.fields.Date).localeCompare(String(y.fields.Date)) ||
+      ordreDe(x.fields.Type) - ordreDe(y.fields.Type));
+  const derniere = actesDates.length ? declencheurs.get(actesDates[actesDates.length - 1].fields.Type) : null;
+  const cible = derniere && derniere.fields.Retour_vers
+    ? etapes.find((e) => e.fields.Libelle === derniere.fields.Retour_vers) : null;
+
   let ordreFait = 0;
   for (const e of etapes) {
     if (dates.has(e.fields.Acte_declencheur)) ordreFait = Math.max(ordreFait, e.fields.Ordre || 0);
   }
-  let courantPris = false;
+  if (cible) ordreFait = Math.min(ordreFait, cible.fields.Ordre || 0);
+  let courantPris = !!cible;
   const lignes = etapes.map((e) => {
     const date = dates.get(e.fields.Acte_declencheur) || null;
     const ordre = e.fields.Ordre || 0;
     let statut = "avenir";
-    if (date) statut = "fait";
+    if (e === cible) statut = "courant";
+    else if (date) statut = "fait";
     else if (ordre < ordreFait) statut = "sautee";
     else if (!courantPris && !e.fields.Optionnelle) { statut = "courant"; courantPris = true; }
     return { libelle: e.fields.Libelle || "?", date, statut };

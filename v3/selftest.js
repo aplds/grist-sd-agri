@@ -1,7 +1,7 @@
 // Recette automatisée du modèle v3 (phases 1 et 2).
 //
 // Crée un jeu d'essai complet (sections usagers et enseignants-chercheurs,
-// membres, séance, cinq affaires dont deux examinées à la même séance,
+// membres, séance, sept affaires dont deux examinées à la même séance,
 // commissions par affaire, actes internes d'installation, décisions),
 // vérifie que les formules dérivées tiennent leurs promesses — machine à
 // états, prochaine action, échéances lues dans Catalogues, quorum par
@@ -168,6 +168,35 @@ export async function selfTest(api) {
       Signe_president: membres[0], Signe_secretaire: secretaire,
     });
 
+    // Affaire F : renvoi d'examen (lecture chronologique) — l'examen a eu
+    // lieu en séance puis été renvoyé : l'état est « Renvoi d'examen » et
+    // la prochaine action reboucle vers l'étape Examen (Retour_vers).
+    const affaireF = await post("Affaires", {
+      Numero: "TST-2026-006", Section: section, Procedure: "Ordinaire",
+      Poursuivi: poursuivi, Auteur_poursuites: "Dirigeant",
+      Categorie_faits: catPlagiat, Resume_faits: "Renvoi d'examen (test)",
+      Date_enregistrement: day(-30),
+    });
+    await post("Actes", { Affaire: affaireF, Type: "Saisine", Date: day(-30), Objet: "Saisine (test)" });
+    await post("Actes", { Affaire: affaireF, Type: "Séance", Date: day(-5), Objet: "Examen au fond, renvoi demandé (test)" });
+    await post("Actes", { Affaire: affaireF, Type: "Renvoi d'examen", Date: day(-4), Objet: "Renvoi de l'examen (test)" });
+
+    // Affaire G : proposition simplifiée refusée (R. 811-40) — l'affaire
+    // bascule en procédure ordinaire, l'acte de retombée ramène l'état à
+    // « Reprise en voie ordinaire », le prochain geste est la saisine.
+    const affaireG = await post("Affaires", {
+      Numero: "TST-2026-007", Section: section, Procedure: "Simplifiée (R. 811-40)",
+      Poursuivi: poursuivi, Auteur_poursuites: "Dirigeant",
+      Categorie_faits: catPlagiat, Resume_faits: "Retombée en voie ordinaire (test)",
+      Date_enregistrement: day(-10),
+    });
+    await post("Actes", { Affaire: affaireG, Type: "Signalement", Date: day(-10), Objet: "Signalement (test)" });
+    await post("Actes", { Affaire: affaireG, Type: "Proposition simplifiée", Date: day(-9), Objet: "Proposition de sanction (test)" });
+    await post("Actes", { Affaire: affaireG, Type: "Entretien simplifié", Date: day(-5), Objet: "Entretien (test)" });
+    await post("Actes", { Affaire: affaireG, Type: "Réponse à la proposition", Date: day(-3), Objet: "Sanction refusée (test)" });
+    await api.patch("/tables/Affaires/records", { records: [{ id: affaireG, fields: { Procedure: "Ordinaire" } }] });
+    await post("Actes", { Affaire: affaireG, Type: "Retombée en voie ordinaire", Date: day(-2), Objet: "Retombée en voie ordinaire (test)" });
+
     // ---------- voie enseignants-chercheurs (moteur, phase 2) ----------
     const sectionEC = await post("Sections", {
       Structure: "Section disciplinaire des enseignants-chercheurs (test)",
@@ -271,6 +300,17 @@ export async function selfTest(api) {
     check("Affaire E — archivée automatiquement (délai d'appel écoulé)", fe.Archivee === true, true, fe.Archivee);
     check("Affaire B — non archivée (délai d'appel en cours)", fb.Archivee === false, false, fb.Archivee);
     check("Affaire A — non archivée (pas de décision notifiée)", fa.Archivee === false, false, fa.Archivee);
+
+    // ---------- renvoi et retombée (lecture chronologique) ----------
+    const ff = await getRecord("Affaires", affaireF);
+    check("Affaire F — état dérivé (renvoi d'examen)", ff.Etat === "Renvoi d'examen", "Renvoi d'examen", ff.Etat);
+    check("Affaire F — prochaine action (retour vers l'étape Examen)",
+      ff.Prochaine_action === "Enregistrer : Séance (Examen)", "Enregistrer : Séance (Examen)", ff.Prochaine_action);
+    const fg = await getRecord("Affaires", affaireG);
+    check("Affaire G — voie recalculée après bascule", fg.Voie_procedure === "Usagers — Ordinaire", "Usagers — Ordinaire", fg.Voie_procedure);
+    check("Affaire G — état dérivé (retombée en voie ordinaire)", fg.Etat === "Reprise en voie ordinaire", "Reprise en voie ordinaire", fg.Etat);
+    check("Affaire G — prochaine action (saisine à enregistrer)",
+      fg.Prochaine_action === "Enregistrer : Saisine (Saisine)", "Enregistrer : Saisine (Saisine)", fg.Prochaine_action);
 
     // ---------- moteur procédural (phase 2) ----------
 
@@ -405,7 +445,7 @@ export async function selfTest(api) {
       erreurIA && erreurIA.includes("injoignable"), "message « injoignable »", erreurIA);
 
     const etapes = (await api.get("/tables/Etapes/records")).records;
-    check("Configuration — étapes des trois voies (11 + 8 + 11)", etapes.length === 30, 30, etapes.length);
+    check("Configuration — étapes des trois voies (14 + 8 + 13)", etapes.length === 35, 35, etapes.length);
     const docsActes = (await api.get("/tables/Documents_actes/records")).records;
     check("Configuration — inventaire des écrits (33 + 8 + 26)", docsActes.length === 67, 67, docsActes.length);
 
