@@ -357,7 +357,7 @@ function libelleCollege(cle) {
 }
 
 function phraseComposition(liste) {
-  const parties = (liste || []).map((m) => m.n + " " + libelleCollege(cleCollegeAttendu(m.label) || m.label));
+  const parties = (liste || []).map((m) => libelleCollege(cleCollegeAttendu(m.label) || m.label) + " (" + m.n + ")");
   if (parties.length <= 1) return parties.join("");
   return parties.slice(0, -1).join(", ") + " et " + parties.slice(-1)[0];
 }

@@ -421,10 +421,8 @@ export function renderDocument(cont, ctx) {
           inpPalette,
           zonePalette),
         h("p", { class: "muted petit", style: "margin:0" },
-          "Le document se règle à gauche et se rédige à droite, directement dans la page : " +
-          "cliquez dans le texte pour le modifier, la barre d'outils met en forme " +
-          "(gras, italique, listes, alignement), les raccourcis du clavier fonctionnent, " +
-          "l'assistant au coin de la feuille relit ou conseille.")),
+          "Le document se règle à gauche, se rédige à droite dans la page. " +
+          "La barre d'outils met en forme, l'assistant au coin de la feuille relit ou conseille.")),
       h("div", { class: "doc-zone" },
         barre,
         h("div", { class: "doc-feuille" }, page),

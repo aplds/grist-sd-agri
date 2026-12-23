@@ -1318,7 +1318,7 @@ function carteSuivi(affaire, ctx) {
   const carte = h("section", { class: "carte", id: "espace-mis-en-cause" });
   carte.append(h("h3", { class: "titre-bloc" }, "Suivi en ligne"));
   carte.append(h("p", { class: "muted petit" },
-    "Suivi en ligne des personnes concernées (mis en cause, victimes) et accès génériques (administration, membres de la section). Sans compte : la validation génère un lien à transmettre, enregistre l'habilitation côté privé, puis copie les seules données communicables vers la zone publique, en un seul groupe d'actions contrôlé et journalisé."));
+    "Suivi en ligne des personnes concernées (mis en cause, victimes) et accès génériques (administration, membres de la section). Sans compte : la validation génère le lien à transmettre et publie les seules données communicables, en un seul geste journalisé."));
 
   // Personnes déjà connues du dossier : le mis en cause (colonne
   // Poursuivi, renseignée à la saisine) figure d'office — ligne
@@ -1592,7 +1592,7 @@ function modaleLien(affaire, jeton, ctx) {
   const lien = lienSuivi(ctx, jeton);
   const corps = h("div", {},
     h("p", { style: "margin-top:0" },
-      "Lien personnel, en lecture seule, valable tant que le suivi est actif. Le transmettre à la personne concernée par un canal sûr : il ouvre son espace sans compte."),
+      "Lien personnel en lecture seule, valable tant que le suivi est actif. À transmettre par un canal sûr : la personne concernée ouvre son espace sans compte."),
     lien
       ? h("div", {},
           h("input", { readonly: true, value: lien, id: "champ-lien-suivi", style: "width:100%", onclick: (ev) => ev.target.select() }),
@@ -1612,14 +1612,14 @@ function activeSuivi(affaire, ligne, acces, ctx) {
     h("div", {},
       h("p", { style: "margin-top:0" },
         (ligne.generique
-          ? "Accès " + ligne.generique + " de l'affaire " + (affaire.fields.Numero || "") + " : un lien générique (jeton opaque non devinable) sera généré, à transmettre aux destinataires concernés."
+          ? "Accès " + ligne.generique + " de l'affaire " + (affaire.fields.Numero || "") + " : un lien générique en lecture seule, à transmettre aux destinataires concernés."
           : (ligne.fields.Qualite || "La personne") + " suivra l'affaire " + (affaire.fields.Numero || "") +
-        " sans compte : un lien personnel (jeton opaque non devinable) sera généré et affiché pour lui être transmis.") +
+        " sans compte : un lien personnel en lecture seule lui sera transmis.") +
         " L'espace est en lecture seule."),
       champLibelle("Courriel de contact (facultatif)", inpMail),
       champLibelle("Date d'expiration (facultatif)", inpExpiration),
       h("p", { class: "muted petit" },
-        "La validation enregistre l'habilitation côté privé, copie les événements et documents communicables vers la zone publique, puis affiche le lien à transmettre.")),
+        "La validation enregistre l'habilitation, publie les données communicables et affiche le lien.")),
     [{
       libelle: (acces ? "Réactiver" : "Activer") + " le suivi",
       fait: async () => {
@@ -2075,7 +2075,7 @@ function carteDepots(affaire, ctx) {
   const carte = h("section", { class: "carte", id: "carte-depots" });
   carte.append(h("h3", { class: "titre-bloc" }, "Dépôts en ligne"));
   carte.append(h("p", { class: "muted petit" },
-    "Pièces déposées depuis l'espace public par les personnes concernées (mis en cause, victime, administration). Chaque dépôt reste en quarantaine : rien n'est communiqué au dossier ni publié tant que vous ne l'avez pas décidé."));
+    "Pièces reçues depuis l'espace public. Chaque dépôt reste en quarantaine : rien ne rejoint le dossier sans votre geste."));
   if (!depots.length) {
     carte.append(h("p", { class: "vide" }, "Aucun dépôt pour cette affaire."));
     return carte;
@@ -2222,7 +2222,7 @@ function carteRecours(affaire, ctx) {
   if (!recours.length) {
     carte.append(h("p", { class: "muted petit" }, recourables.length
       ? "Aucun recours formé. La décision qui prononce une sanction (ou l'abandon des poursuites) peut être déférée au CNESER ou au juge administratif."
-      : "Aucun recours ouvert : ni un classement, ni une relaxe, ni une décision interlocutoire ne se contestent."));
+      : "Aucun recours ouvert : classement, relaxe et décision interlocutoire ne se contestent pas."));
   } else {
     carte.append(h("table", { class: "tableau" },
       h("thead", {}, h("tr", {},
@@ -2387,7 +2387,7 @@ function carteCommission(affaire, ctx) {
   if (!seances.length) {
     carte.append(blocCompositionPrevue(affaire, ctx));
     carte.append(h("p", { class: "vide" },
-      "Aucune séance d'examen : programmer la séance reprend la composition prévue et ouvre la composition effective."));
+      "Aucune séance d'examen : sa programmation reprend la composition prévue et règle la composition effective."));
     if (role.ecriture) {
       carte.append(h("button", {
         class: "btn btn-secondaire btn-petit", id: "btn-seance-examen",
@@ -2430,7 +2430,7 @@ function blocCompositionPrevue(affaire, ctx) {
       ? h("span", { class: "muted petit" }, "source : " + lignes[0].fields.Source) : null));
   if (!lignes.length) {
     bloc.append(h("p", { class: "muted petit", style: "margin:0.2rem 0" },
-      "Aucune composition prévue : elle se règle à l'enregistrement de l'affaire, ou ci-dessous."));
+      "La composition se règle à l'enregistrement de l'affaire ou ci-dessous."));
   } else {
     bloc.append(h("table", { class: "tableau" },
       h("thead", {}, h("tr", {},
