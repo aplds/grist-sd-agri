@@ -670,7 +670,10 @@ async function deposePiece(g, fichier, precision) {
   formulaire.append("upload", fichier);
   const repF = await fetch(origine + "/api/s/" + encodeURIComponent(cle) + "/attachments", {
     method: "POST",
-    credentials: "include",
+    // Sans session : Grist refuse les requêtes crédentiaillées venant d'un
+    // domaine non appairé (page publique hébergée hors instance) ; le share
+    // autorise par sa clé, l'habilitation porte sur le jeton d'URL.
+    credentials: "omit",
     headers: { "X-Requested-With": "XMLHttpRequest" },
     body: formulaire,
   });
@@ -690,7 +693,9 @@ async function deposePiece(g, fichier, precision) {
   if (precision) champs.Commentaire = precision;
   const repL = await fetch(origine + "/api/s/" + encodeURIComponent(cle) + "/tables/Depots/records?jeton_=" + encodeURIComponent(jeton), {
     method: "POST",
-    credentials: "include",
+    // Sans session, même raison que l'envoi du fichier : le share autorise
+    // par sa clé, le jeton d'URL porte l'habilitation.
+    credentials: "omit",
     headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
     body: JSON.stringify({ records: [{ fields: champs }] }),
   });
