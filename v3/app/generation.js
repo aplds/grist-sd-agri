@@ -190,6 +190,16 @@ export function rendVariables(html, variables) {
 // donnee (nom, date, numero), la palette en montre la valeur, un clic la
 // depose dans le texte a la position du curseur. Les valeurs vides ou non
 // resolues ne sont pas proposees : la palette ne propose que du reel.
+// La palette depose la valeur en texte (pas en HTML) dans la page
+// editable : les entites d'echappement de rendBalises (echap) y
+// apparaitraient litteralement (un apostrophe devenant &#39;). On
+// redecode cote affichage et insertion.
+function decodeEntites(s) {
+  return String(s ?? "").replace(/&(amp|lt|gt|quot|#39);/g, (e) => (
+    { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" }[e]
+  ));
+}
+
 export function paletteVariables(store, affaireId, trameId, libres = {}) {
   const ctx = contexte(store, affaireId, trameId, libres);
   if (!ctx) return [];
@@ -207,6 +217,7 @@ export function paletteVariables(store, affaireId, trameId, libres = {}) {
     { label: "Adresse du poursuivi", texte: v.mec_adresse },
     { label: "Désignation du poursuivi", texte: v.poursuivi_e },
     { label: "Date de saisine", texte: v.date_de_saisine },
+    { label: "Résumé des faits reprochés", texte: valeur("{{Affaire}}.Resume_faits") },
     { label: "Date du jour", texte: v.date_formatee },
     { label: "Ville", texte: v.ville },
     { label: "Section disciplinaire", texte: valeur("{{Affaire_Section}}.Formule_complete") },
@@ -229,7 +240,7 @@ export function paletteVariables(store, affaireId, trameId, libres = {}) {
     { label: "Secrétariat (adresse)", texte: v.sec_rue },
     { label: "Secrétariat (courriel)", texte: v.mail_sd },
     { label: "Établissement", texte: v.structure_nom_complet },
-  ].filter((x) => x.texte);
+  ].map((x) => ({ ...x, texte: decodeEntites(x.texte) })).filter((x) => x.texte);
 }
 
 // Les balises qu'une trame peut porter, proposées par l'éditeur de trames
@@ -238,6 +249,7 @@ export function paletteVariables(store, affaireId, trameId, libres = {}) {
 export const BALISES_TRAME = [
   { label: "Numéro de l'affaire", balise: "{{Affaire}}.Numero" },
   { label: "Motif de la saisine", balise: "{{Affaire}}.Motif" },
+  { label: "Résumé des faits reprochés", balise: "{{Affaire}}.Resume_faits" },
   { label: "Prénom du poursuivi", balise: "{{Affaire}}.Poursuivi.Prenom" },
   { label: "Nom du poursuivi", balise: "{{Affaire}}.Poursuivi.NOM" },
   { label: "Numéro INE du poursuivi", balise: "{{Affaire}}.Poursuivi.INE" },
@@ -364,10 +376,28 @@ function auteurDocument(store, section, trame, ctx) {
   return { nom: president ? nomComplet(president.fields) : "", formule: formulePresidence("de la section disciplinaire") };
 }
 
-function destinataireDocument(store, section, affaire, trame, etab) {
+function destinataireDocument(store, section, affaire, trame, etab, libres) {
   const d = trame.fields.Destinataire || "";
   const p = store.personne(affaire.fields.Poursuivi);
   const president = store.parId("Membres", section.fields.President);
+  if (d === "Victime" || d === "Témoin") {
+    // La victime ou le témoin vit dans Affaire_Personnes (liens personne
+    // par qualité), pas sur la fiche de l'affaire : la lettre le retrouve
+    // par sa qualité ; le plus récent l'emporte si plusieurs existent.
+    const liens = (store.table("Affaire_Personnes") || [])
+      .filter((x) => x.fields.Affaire === affaire.id && x.fields.Qualite === d && x.fields.Personne);
+    const v = liens.length ? store.personne(liens[liens.length - 1].fields.Personne) : null;
+    return v ? {
+      formule: civiliteLongue(v.fields.Civilite),
+      nom: ((v.fields.Prenom || "") + " " + (v.fields.NOM || "")).trim(),
+      adresse: [v.fields.Adresse, v.fields.Code_postal, v.fields.Ville].filter(Boolean).join(", "),
+    } : { formule: "", nom: "", adresse: "" };
+  }
+  if (d === "Destinataire libre") {
+    // Le nom est saisi à la génération (champ libre L_Destinataire) :
+    // justificatif d'absence, courrier sans destinataire type...
+    return { formule: "", nom: (libres && libres.L_Destinataire) || "", adresse: "" };
+  }
   if (d === "Mis en cause" && p) {
     return { formule: civiliteLongue(p.fields.Civilite), nom: ((p.fields.Prenom || "") + " " + (p.fields.NOM || "")).trim(),
       adresse: [p.fields.Adresse, p.fields.Code_postal, p.fields.Ville].filter(Boolean).join(", ") };
@@ -404,6 +434,10 @@ export const CHAMPS_LIBRES = {
   Champ_libre: { label: "Compléments / considérants libres", type: "texte" },
   Date_libre: { label: "Date à écrire dans le document", type: "date" },
   Date_butoir_instruction: { label: "Date butoir d'instruction", type: "date" },
+  // Personne désignée au moment d'écrire le document (remplaçant d'un
+  // membre, personne dont le justificatif atteste la présence...) : les
+  // trames la notent {{L_Destinataire}} ou la destinent « libre ».
+  L_Destinataire: { label: "Personne désignée (remplaçant, destinataire libre)", type: "texte" },
 };
 
 export function contexte(store, affaireId, trameId, libres = {}, opts = {}) {
@@ -416,7 +450,11 @@ export function contexte(store, affaireId, trameId, libres = {}, opts = {}) {
 
   // Séance d'examen : celle de l'acte « Séance » le plus récent de l'affaire.
   const actesSeance = store.actes(affaireId).filter((a) => a.fields.Type === "Séance" && a.fields.Seance);
-  const seance = actesSeance.length ? store.seance(actesSeance[0].fields.Seance) : null;
+  // Dernière séance enregistrée (lecture chronologique) : la convocation
+  // suit la séance à venir, le renvoi ou le justificatif la séance tenue ;
+  // après une reprise en voie ordinaire, la première séance resterait
+  // celle, passée, de l'ancienne phase.
+  const seance = actesSeance.length ? store.seance(actesSeance[actesSeance.length - 1].fields.Seance) : null;
   const participationsAffaire = store.table("Participations").filter((p) => p.fields.Affaire === affaireId);
   const rapporteurP = participationsAffaire.find((p) => p.fields.Role === "Rapporteur");
   const rapporteur = rapporteurP ? store.parId("Membres", rapporteurP.fields.Membre) : null;
@@ -436,11 +474,13 @@ export function contexte(store, affaireId, trameId, libres = {}, opts = {}) {
   const decisions = store.decisions(affaireId).slice().sort((a, b) =>
     String(b.fields.Date_prononcement || b.fields.Date_seance || "").localeCompare(String(a.fields.Date_prononcement || a.fields.Date_seance || "")));
   const decision = decisions[0] || null;
-  const acteSaisine = store.actes(affaireId).filter((a) => a.fields.Type === "Saisine").shift();
+  // Dernière saisine : une reprise en voie ordinaire ouvre une nouvelle
+  // saisine, les visas qui datent la poursuite suivent la phase en cours.
+  const acteSaisine = store.actes(affaireId).filter((a) => a.fields.Type === "Saisine").pop();
   const secretaire = secreteDeSection(store, section);
 
   const auteur = auteurDocument(store, section, trame, { rapporteur, vp: !!opts.vp });
-  const destinataire = destinataireDocument(store, section, affaire, trame, etab);
+  const destinataire = destinataireDocument(store, section, affaire, trame, etab, libres);
   const feminin = genreFeminin(poursuivi);
   const agri = /agri/i.test(String(etab.Tutelle || ""));
   const dSaisine = acteSaisine ? acteSaisine.fields.Date : null;
@@ -456,19 +496,36 @@ export function contexte(store, affaireId, trameId, libres = {}, opts = {}) {
     Affaire_Date_de_saisine: dSaisine,
     Affaire_Date_de_naissance: poursuivi ? poursuivi.fields.Date_naissance : null,
     Affaire_Heure_de_passage: seance ? seance.fields.Heure : null,
-    L_Destinataire: null,
+    L_Destinataire: libres.L_Destinataire || null,
     Champ_libre: libres.Champ_libre || null,
     Date_libre: libres.Date_libre || null,
     Date_butoir_instruction: libres.Date_butoir_instruction || null,
   };
 
+  // L'adresse du secrétariat arrive souvent complète (rue + code postal +
+  // ville) : la feuille de style imprime {sec_rue} puis {sec_ville}, et la
+  // lettre se date de la ville du secrétariat, pas du siège de
+  // l'établissement (Paris) quand la section siège ailleurs (Rennes).
+  const adrSec = String(section.fields.Adresse_secreteriat || "").trim();
+  let secRue = adrSec || etab.Adresse || "";
+  let secVille = [etab.Code_postal, etab.Ville].filter(Boolean).join(" ");
+  let ville = etab.Ville || "";
+  const mSec = adrSec.match(/^(.*?)[,\s]*(\d{4,5}\s+\S.*)$/);
+  if (mSec) {
+    secRue = mSec[1].replace(/[,\s]+$/, "");
+    secVille = mSec[2];
+    ville = (mSec[2].match(/^\d{4,5}\s+(.+)$/) || [])[1] || ville;
+  }
+
   const variables = {
-    ville: etab.Ville || "",
+    ville,
     date_formatee: dateLongue(new Date().toISOString().slice(0, 10)),
     nature_section: String(section.fields.Type || "").toUpperCase(),
     mail_sd: section.fields.Email || "",
-    sec_rue: section.fields.Adresse_secreteriat || etab.Adresse || "",
-    sec_ville: [etab.Code_postal, etab.Ville].filter(Boolean).join(" "),
+    sec_rue: secRue,
+    sec_ville: secVille,
+    // Personne désignée à la génération (remplaçant, destinataire libre).
+    L_Destinataire: libres.L_Destinataire || "",
     formule_destinataire: destinataire.formule,
     destinataire: destinataire.nom,
     adresse: destinataire.adresse,

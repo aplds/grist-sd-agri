@@ -180,7 +180,14 @@ export function renderDocument(cont, ctx) {
   const majChampsLibres = () => {
     zoneLibres.replaceChildren();
     const trame = store.parId("Trames", Number(sel.value));
-    for (const cle of balisesLibres(String((trame && trame.fields.Template_contenu) || ""))) {
+    const clesLibres = balisesLibres(String((trame && trame.fields.Template_contenu) || ""));
+    // Les trames à destinataire libre (justificatif d'absence...) écrivent
+    // le nom désigné dans les variables du destinataire : le champ à saisir
+    // doit apparaître même si la balise n'est pas dans le corps.
+    if (trame && trame.fields.Destinataire === "Destinataire libre" && !clesLibres.includes("L_Destinataire")) {
+      clesLibres.push("L_Destinataire");
+    }
+    for (const cle of clesLibres) {
       const spec = CHAMPS_LIBRES[cle];
       const inp = spec.type === "date"
         ? h("input", { type: "date", value: aujourdhui() })
