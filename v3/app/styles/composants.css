@@ -710,26 +710,83 @@ button.agenda-num-lien:hover { color: var(--brand); }
   -webkit-box-decoration-break: clone;
 }
 
-/* ---- Pipeline des affaires : quatre colonnes d'état ---- */
-.pipeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-items: start; }
-.pipeline-col { background: var(--bg-alt); border: 1px solid var(--border); border-radius: var(--rayon-m); border-top: 3px solid var(--border-strong); min-height: 200px; }
-.pipeline-col.liseré-neutre { border-top-color: var(--ink-muted); }
-.pipeline-col.liseré-bleu { border-top-color: var(--info); }
-.pipeline-col.liseré-orange { border-top-color: var(--warning); }
-.pipeline-col.liseré-vert { border-top-color: var(--success); }
-.pipeline-tete { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 12px 6px; }
-.pipeline-nom { font-weight: 700; font-size: var(--t-sm); }
-.pipeline-nombre { font-size: var(--t-sm); color: var(--ink-muted); }
-.pipeline-corps { padding: 0 8px 10px; display: grid; gap: 8px; }
-.pipeline-carte { background: var(--bg); border: 1px solid var(--border); border-radius: var(--rayon-s); padding: 8px 12px; }
-.pipeline-carte-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.pipeline-carte-nom { font-weight: 600; font-size: var(--t-sm); }
-.pipeline-carte-action { margin: 4px 0 0; font-size: var(--t-xs); color: var(--ink-2); }
-.pipeline-carte-sous { margin: 2px 0 0; font-size: var(--t-xs); color: var(--ink-muted); }
-.pipeline-carte .badge { margin-top: 8px; }
-.pipeline-vide { margin: 6px 4px; font-size: var(--t-xs); color: var(--ink-muted); }
-@media (max-width: 1100px) { .pipeline { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 640px) { .pipeline { grid-template-columns: 1fr; } }
+/* ---- Vue Affaires : la file et l'aperçu (un tiers / deux tiers) ---- */
+
+.accueil-deux-colonnes { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; margin-top: 16px; }
+@media (max-width: 1100px) { .accueil-deux-colonnes { grid-template-columns: 1fr; } }
+
+.accueil-file { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.file-affaires { background: var(--bg); border: 1px solid var(--border); border-radius: var(--rayon-m); box-shadow: var(--ombre-carte); }
+.file-affaires-tete { display: flex; justify-content: space-between; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: var(--t-xs); color: var(--ink-muted); }
+.file-affaires-vide { margin: 12px 16px; font-size: var(--t-sm); color: var(--ink-muted); }
+.file-affaires-pied { padding: 8px 16px; border-top: 1px solid var(--border); font-size: var(--t-xs); color: var(--ink-muted); }
+
+.rangee-affaire {
+  display: block;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  font: inherit;
+  color: inherit;
+  transition: background 0.15s ease;
+}
+.rangee-affaire:last-child { border-bottom: none; }
+.rangee-affaire:hover { background: var(--bg-alt); }
+.rangee-affaire:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.rangee-affaire.selectionnee { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
+.rangee-affaire-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.rangee-affaire-nom { font-weight: 600; font-size: var(--t-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rangee-affaire-tete .badge { flex-shrink: 0; }
+.rangee-affaire-sous { margin: 2px 0 0; font-size: var(--t-xs); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rangee-affaire-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+
+.apercu { background: var(--bg); border: 1px solid var(--border); border-radius: var(--rayon-m); box-shadow: var(--ombre-carte); padding: 16px; min-width: 0; }
+.apercu-vide { display: flex; align-items: center; justify-content: center; min-height: 200px; }
+.apercu-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.apercu-identite { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.apercu-numero { font-size: var(--t-xl); font-weight: 700; color: var(--ink); }
+.apercu-nom { margin: 4px 0 0; font-size: var(--t-md); font-weight: 600; color: var(--ink); }
+.apercu .carte { box-shadow: none; }
+.apercu-lignes { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: var(--t-sm); }
+.apercu-lignes dt { color: var(--ink-muted); }
+.apercu-lignes dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.apercu-faits-categorie { margin: 0 0 4px; font-size: var(--t-sm); font-weight: 600; color: var(--ink-2); }
+.apercu-faits-texte { margin: 0; font-size: var(--t-sm); }
+.apercu-geste { margin: 0; font-size: var(--t-md); font-weight: 600; }
+.apercu-geste-sous { margin: 8px 0 0; font-size: var(--t-xs); }
+
+.frise { display: flex; align-items: flex-start; }
+.frise-etape { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.frise-ligne { display: flex; align-items: center; width: 100%; }
+.frise-segment { flex: 1; height: 2px; background: var(--border); }
+.frise-segment.passe { background: var(--brand); }
+.frise-segment.cache { background: transparent; }
+.frise-point {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--bg-contrast);
+  box-sizing: border-box;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.frise-point.fait { background: var(--brand); border-color: var(--brand); }
+.frise-point.sautee { background: var(--border-strong); border-color: var(--border-strong); }
+.frise-point.courant { background: var(--bg); border-color: var(--brand); }
+.frise-coeur { width: 6px; height: 6px; border-radius: 50%; background: var(--texte-inv); }
+.frise-texte { margin-top: 8px; text-align: center; width: 100%; }
+.frise-libelle { display: block; font-size: var(--t-xs); font-weight: 500; color: var(--ink); padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frise-libelle.discret { color: var(--ink-muted); font-weight: 400; }
+.frise-date { display: block; font-size: var(--t-xs); color: var(--ink-muted); }
+
 
 /* ---- Contrôles de régularité (carte Régularité de la fiche affaire) ---- */
 .controles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
