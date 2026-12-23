@@ -91,10 +91,36 @@ export function rattacheIdentite(store, email) {
   return { secretaire: sec || null, membre: mem || null };
 }
 
-export function themeCourant() { return localStorage.getItem(CLE_THEME) || "clair"; }
+// Apparence de l'outil. Sans réglage personnel (CLE_THEME vide), le back
+// office suit l'apparence envoyée par Grist (noteThemeGrist) ; hors Grist
+// (démo, file://), il suit le réglage système. Un réglage personnel
+// (Clair/Sombre, choisi sur son identité) prime sur tout.
+let apparenceGrist = null; // "light" | "dark" | null (rien reçu)
+
+export function noteThemeGrist(appearance) {
+  apparenceGrist = appearance === "dark" ? "dark" : appearance === "light" ? "light" : null;
+  appliqueTheme();
+}
+
+export function prefTheme() {
+  try { return localStorage.getItem(CLE_THEME) || ""; } catch (e) { return ""; }
+}
+
+export function themeCourant() {
+  const pref = prefTheme();
+  if (pref === "sombre" || pref === "clair") return pref;
+  if (apparenceGrist) return apparenceGrist === "dark" ? "sombre" : "clair";
+  try { return window.matchMedia("(prefers-color-scheme: dark)").matches ? "sombre" : "clair"; }
+  catch (e) { return "clair"; }
+}
+
 export function appliqueTheme() { document.documentElement.dataset.theme = themeCourant() === "sombre" ? "sombre" : "clair"; }
-export function basculeTheme() {
-  localStorage.setItem(CLE_THEME, themeCourant() === "sombre" ? "clair" : "sombre");
+
+export function regleTheme(valeur) {
+  try {
+    if (valeur === "sombre" || valeur === "clair") localStorage.setItem(CLE_THEME, valeur);
+    else localStorage.removeItem(CLE_THEME);
+  } catch (e) { /* stockage indisponible : le réglage tient le temps de la page */ }
   appliqueTheme();
 }
 
