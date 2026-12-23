@@ -1146,6 +1146,10 @@ export const TABLES = [
       col("Nom_affaire", "Nom de l'affaire", { type: "Text" }),
       col("Section", "Section compétente", { type: "Text" }),
       col("Email_section", "Courriel de la section", { type: "Text" }),
+      // Motif des poursuites de l'en-tête public : libellé du catalogue
+      // « Motif » et résumé des faits, copiés à la publication.
+      col("Motif_affaire", "Motif des poursuites", { type: "Text" }),
+      col("Resume_affaire", "Motif (description)", { type: "Text" }),
     ],
   },
   {

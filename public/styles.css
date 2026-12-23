@@ -154,6 +154,8 @@ body {
 .en-tete-affaire .nom-affaire { margin: 2px 0 0; font-size: 16px; font-weight: 600; color: var(--ink); }
 .en-tete-affaire .section-affaire { margin: 2px 0 0; }
 .en-tete-affaire .etape-courante { margin: 10px 0 0; font-size: var(--t-base); }
+.en-tete-affaire .motif-affaire { margin: 10px 0 0; font-size: var(--t-base); }
+.en-tete-affaire .motif-detail { margin: 4px 0 0; }
 .entete-actions { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
 
 /* ---- stepper ---- */
