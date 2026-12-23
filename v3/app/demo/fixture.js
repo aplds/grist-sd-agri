@@ -215,8 +215,46 @@ export function demo() {
       { id: 1, fields: { Nom: "Note-de-defense.pdf", Jeton: "demo-jeton", Numero: "IAV-2026-001", Qualite: "Mis en cause", Date: jour(-1), Statut: "À examiner", Fichier: ["L", 9004] } },
       { id: 2, fields: { Nom: "Mémoire-annexe.pdf", Jeton: "demo-jeton-admin", Numero: "IAV-2026-002", Qualite: "Administration", Date: jour(-220), Statut: "Communiquée", Fichier: ["L", 9002] } },
     ],
+    // Module vote du délibéré (scrutin en cours, données fictives) :
+    // affaire IAV-2026-003, formation présente de cinq membres, trois
+    // sanctions par sévérité décroissante. La question 1 est réglée sans
+    // majorité (rejet : 2 pour, 2 contre, 1 abstention), la question 2
+    // est courante (3 bulletins sur 5).
+    Vote_Seances: [
+      { id: 1, fields: { Dossier: 3, Date_Seance: jour(0), Ouvert: true, Sel_Seance: "sel-demo-scrutin", Presents: 5, Question_Courante: 2, Sanction_retenue: "", Resultat: "", PV_Genere: false } },
+    ],
+    Vote_Membres: [
+      { id: 1, fields: { Seance: 1, Membre: 1, Role: "Président", Present: true } },
+      { id: 2, fields: { Seance: 1, Membre: 2, Role: "Rapporteur", Present: true } },
+      { id: 3, fields: { Seance: 1, Membre: 3, Role: "Membre", Present: true } },
+      { id: 4, fields: { Seance: 1, Membre: 4, Role: "Membre", Present: true } },
+      { id: 5, fields: { Seance: 1, Membre: 5, Role: "Membre", Present: true } },
+    ],
+    Vote_Questions: [
+      { id: 1, fields: { Seance: 1, Libelle: "Exclusion définitive de l'établissement", Severite: 1, Type: "Sanction", Bulletins: 5 } },
+      { id: 2, fields: { Seance: 1, Libelle: "Exclusion de l'établissement pour deux ans", Severite: 2, Type: "Sanction", Bulletins: 3 } },
+      { id: 3, fields: { Seance: 1, Libelle: "Avertissement", Severite: 3, Type: "Sanction", Bulletins: 0 } },
+    ],
+    Vote_Liens: [
+      { id: 1, fields: { Seance: 1, Membre: 1, Jeton: "demo-lien-vote-1", Empreinte: "emp-demo-1", Present: true, Actif: true, Ouverte: true, Question_id: 2, Question_texte: "Exclusion de l'établissement pour deux ans", Sel: "sel-demo-scrutin", Cloturee: false, Debouche: "", A_vote: true } },
+      { id: 2, fields: { Seance: 1, Membre: 2, Jeton: "demo-lien-vote-2", Empreinte: "emp-demo-2", Present: true, Actif: true, Ouverte: true, Question_id: 2, Question_texte: "Exclusion de l'établissement pour deux ans", Sel: "sel-demo-scrutin", Cloturee: false, Debouche: "", A_vote: true } },
+      { id: 3, fields: { Seance: 1, Membre: 3, Jeton: "demo-lien-vote-3", Empreinte: "emp-demo-3", Present: true, Actif: true, Ouverte: true, Question_id: 2, Question_texte: "Exclusion de l'établissement pour deux ans", Sel: "sel-demo-scrutin", Cloturee: false, Debouche: "", A_vote: true } },
+      { id: 4, fields: { Seance: 1, Membre: 4, Jeton: "demo-lien-vote-4", Empreinte: "emp-demo-4", Present: true, Actif: true, Ouverte: true, Question_id: 2, Question_texte: "Exclusion de l'établissement pour deux ans", Sel: "sel-demo-scrutin", Cloturee: false, Debouche: "", A_vote: false } },
+      { id: 5, fields: { Seance: 1, Membre: 5, Jeton: "demo-lien-vote-5", Empreinte: "emp-demo-5", Present: true, Actif: true, Ouverte: true, Question_id: 2, Question_texte: "Exclusion de l'établissement pour deux ans", Sel: "sel-demo-scrutin", Cloturee: false, Debouche: "", A_vote: false } },
+    ],
+    Votes: [
+      { id: 1, fields: { Question: 1, Choix: "Pour", Empreinte: "emp-demo-1", Horodatage: jourHeure(0, 10, 12), Doublon: false } },
+      { id: 2, fields: { Question: 1, Choix: "Contre", Empreinte: "emp-demo-2", Horodatage: jourHeure(0, 10, 13), Doublon: false } },
+      { id: 3, fields: { Question: 1, Choix: "Contre", Empreinte: "emp-demo-3", Horodatage: jourHeure(0, 10, 13), Doublon: false } },
+      { id: 4, fields: { Question: 1, Choix: "Pour", Empreinte: "emp-demo-4", Horodatage: jourHeure(0, 10, 14), Doublon: false } },
+      { id: 5, fields: { Question: 1, Choix: "Abstention", Empreinte: "emp-demo-5", Horodatage: jourHeure(0, 10, 15), Doublon: false } },
+      { id: 6, fields: { Question: 2, Choix: "Pour", Empreinte: "emp-demo-1", Horodatage: jourHeure(0, 10, 22), Doublon: false } },
+      { id: 7, fields: { Question: 2, Choix: "Contre", Empreinte: "emp-demo-2", Horodatage: jourHeure(0, 10, 23), Doublon: false } },
+      { id: 8, fields: { Question: 2, Choix: "Pour", Empreinte: "emp-demo-3", Horodatage: jourHeure(0, 10, 24), Doublon: false } },
+    ],
     Parametres: [
       { id: 1, fields: { Cle: "depot_partage", Valeur: "demo-partage" } },
+      { id: 2, fields: { Cle: "votes_partage", Valeur: "demo-partage-vote" } },
     ],
     Pub_Habilitations: [],
     Pub_Evenements: [],
@@ -228,6 +266,8 @@ export function demo() {
       { id: 4, fields: { Cle: "aide", Valeur: "Cet espace présente l'avancement de la procédure disciplinaire vous concernant. Il est en lecture seule : pour toute question, contactez le secrétariat." } },
       { id: 5, fields: { Cle: "nom", Valeur: "Cérès" } },
       { id: 6, fields: { Cle: "mention", Valeur: "Consultation du dossier" } },
+      { id: 7, fields: { Cle: "page_vote", Valeur: "7" } },
+      { id: 8, fields: { Cle: "votes_partage", Valeur: "demo-partage-vote" } },
     ],
     Decisions: [
       { id: 1, fields: { Affaire: 2, Nature: "Sanction", Sanction: 2, Sursis: false, Date_seance: jour(-5), Date_prononcement: jour(-5), Date_notification: jour(-3), Fin_delai_appel: mois(2), Effacement_prevu: mois(36), Signe_president: 1, Signe_secretaire: 1 } },
