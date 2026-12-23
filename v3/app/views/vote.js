@@ -589,7 +589,7 @@ async function clotureScrutin(scrutin, lignesResultat, retenue, presents, ctx) {
     Date_piece: aujourdhui(),
     Fichier: ["L", copie],
     Fournie_par: "Secrétariat",
-    Audience: ["Membre de la section"],
+    Audience: ["L", "Membre de la section"],
   });
   await ctx.recharge();
   annonce("Scrutin clôturé : PV établi et classé au dossier.");
