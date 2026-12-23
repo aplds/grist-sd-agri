@@ -1769,6 +1769,11 @@ async function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qu
     Nom_affaire: [designationAuteur(affaire.fields.Auteur_poursuites || ""), nomPoursuivi].filter(Boolean).join(" c/ "),
     Section: section ? section.fields.Structure || "" : "",
     Email_section: section ? section.fields.Email || "" : "",
+    // Motif des poursuites de l'en-tête public : libellé du catalogue
+    // « Motif » et résumé des faits, copiés comme le reste de la zone.
+    Motif_affaire: (affaire.fields.Categorie_faits
+      ? store.champ("Catalogues", affaire.fields.Categorie_faits, "Libelle") : "") || "",
+    Resume_affaire: affaire.fields.Resume_faits || "",
     // Carte 142 : l'expiration accompagne la ligne publique (valeur figée).
     DateExpiration: expiration || null,
   };
@@ -1928,10 +1933,16 @@ export async function resynchroniseSuivisActifs(affaire, ctx) {
       return attendu === existant;
     };
     const hab = (await ctx.api.list("Pub_Habilitations")).find((r) => r.fields.Cle_habilitation === cle);
-    const etapeOk = hab && hab.fields.Actif === true &&
-      String(hab.fields.Etape || "") === String(affaire.fields.Etat || "");
+    // L'en-tête public porte aussi le motif des poursuites : un libellé
+    // ou un résumé modifié dans l'affaire déclenche la republication.
+    const motifVoulu = (affaire.fields.Categorie_faits
+      ? store.champ("Catalogues", affaire.fields.Categorie_faits, "Libelle") : "") || "";
+    const habOk = hab && hab.fields.Actif === true &&
+      String(hab.fields.Etape || "") === String(affaire.fields.Etat || "") &&
+      String(hab.fields.Motif_affaire || "") === String(motifVoulu) &&
+      String(hab.fields.Resume_affaire || "") === String(affaire.fields.Resume_faits || "");
     if (await pareil("Pub_Evenements", voulu.evts, CLES_LIGNE_EVT) &&
-        await pareil("Pub_Documents", voulu.docs, CLES_LIGNE_DOC) && etapeOk) {
+        await pareil("Pub_Documents", voulu.docs, CLES_LIGNE_DOC) && habOk) {
       // Lignes identiques : reste la validité des fichiers publiés, gérée
       // à part car la comparaison ignore le champ Fichier (identifiants
       // neufs à chaque publication).

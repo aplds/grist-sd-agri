@@ -140,7 +140,7 @@ function jour(n) {
 // démonstration (Jean PLOUFFE, IAV Valmont). Aucune donnée réelle.
 const FIXTURE = {
   habilitations: [
-    { Cle_habilitation: "S2-P1", Email_compte: "jean.plouffe@iav-valmont.fr", Qualite: "Mis en cause", Actif: true, Numero_affaire: "IAV-2026-002", Prenom: "Jean", NOM: "PLOUFFE", Etape: "Notifiée", Nom_affaire: "Directrice générale c/ PLOUFFE", Section: "Section disciplinaire des usagers", Email_section: "usagers.discipline@iav-valmont.fr" },
+    { Cle_habilitation: "S2-P1", Email_compte: "jean.plouffe@iav-valmont.fr", Qualite: "Mis en cause", Actif: true, Numero_affaire: "IAV-2026-002", Prenom: "Jean", NOM: "PLOUFFE", Etape: "Notifiée", Nom_affaire: "Directrice générale c/ PLOUFFE", Section: "Section disciplinaire des usagers", Email_section: "usagers.discipline@iav-valmont.fr", Motif_affaire: "Plagiat", Resume_affaire: "Fraude à l'examen de biologie." },
   ],
   evenements: [
     { Cle_habilitation: "S2-P1", Type: "etape", Ordre: 1, Titre: "Pré-saisine", Date: null, Etape: "Pré-saisine", Detail: "" },
@@ -804,7 +804,8 @@ function rendContenu() {
 
 // En-tête de l'affaire : numéro d'affaire, nom de l'affaire (qualité de
 // la personne ayant engagé les poursuites c/ nom de la personne
-// poursuivie) et section compétente. Le bouton « Envoyer une pièce »
+// poursuivie), section compétente et motif des poursuites (libellé du
+// catalogue, résumé des faits, publiés avec l'en-tête). Le bouton « Envoyer une pièce »
 // ouvre le sous-menu d'envoi (dépôt par share, quarantaine au
 // secrétariat) : visible seulement pour les qualités qui déposent et
 // quand le dépôt en ligne est activé. La carte porte aussi le bloc des
@@ -852,6 +853,13 @@ function enTeteAffaire(g, evenements) {
         h("p", { class: "numero", text: "Affaire " + (g.hab.Numero_affaire || "") }),
         g.hab.Nom_affaire ? h("p", { class: "nom-affaire", text: g.hab.Nom_affaire }) : null,
         g.hab.Section ? h("p", { class: "muted section-affaire", text: g.hab.Section }) : null,
+        g.hab.Motif_affaire
+          ? h("p", { class: "motif-affaire" },
+              "Motif des poursuites : ", h("strong", { text: g.hab.Motif_affaire }))
+          : null,
+        g.hab.Resume_affaire
+          ? h("p", { class: "muted motif-detail", text: g.hab.Resume_affaire })
+          : null,
         g.hab.Etape
           ? h("p", { class: "etape-courante" },
               "Étape actuelle : ", h("strong", { text: g.hab.Etape }))
