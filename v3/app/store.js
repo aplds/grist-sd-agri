@@ -13,6 +13,7 @@ const TABLES = [
   "Jonctions", "Affaire_Personnes", "Suivi_Acces", "Suivi_Journal", "Parametres",
   "Depots",
   "Pub_Habilitations", "Pub_Evenements", "Pub_Documents", "Pub_Parametres",
+  "Vote_Seances", "Vote_Membres", "Vote_Questions", "Vote_Liens", "Votes",
 ];
 
 const COLONNES_DATE = new Set([
@@ -20,6 +21,7 @@ const COLONNES_DATE = new Set([
   "Date_naissance", "Date_piece", "Date_seance", "Date_prononcement",
   "Date_notification", "Date_d_introduction", "Mandat_debut", "Mandat_fin",
   "Date_enregistrement", "Date_activation", "Date_retrait",
+  "Date_Seance", "Purge_Le",
 ]);
 
 const isoDate = (epoch) => new Date(epoch * 1000).toISOString().slice(0, 10);

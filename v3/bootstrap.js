@@ -54,6 +54,9 @@ export const SEEDS = [
     { Cle: "mention_synthese", Valeur: "Cette synthèse ne remplace pas les courriers officiels : seules les notifications écrites font foi." },
     { Cle: "aide", Valeur: "Cet espace présente l'avancement de la procédure disciplinaire vous concernant. Il est en lecture seule : pour toute question ou modification de vos coordonnées, contactez le secrétariat." },
     { Cle: "page_suivi", Valeur: "" },
+    // Module vote : numéro de la page Grist qui porte le widget du scrutin
+    // (public/vote.html), pour composer les liens de vote des membres.
+    { Cle: "page_vote", Valeur: "" },
   ], key: "Cle" },
 ];
 
