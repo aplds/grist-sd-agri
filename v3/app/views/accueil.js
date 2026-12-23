@@ -5,11 +5,8 @@
 // nom et INE ; les filtres d'état reprennent les quatre familles de
 // l'ancien pipeline. Les affaires archivées restent dans Archives.
 
-import { h, badgeEtat, badgeEcheance, fmtDate, joursRestes } from "../ui.js";
-import { roleActif, moiSecretaire, vueAccueil, setVueAccueil } from "../roles.js";
-import { butoirInstruction } from "../controles.js";
-import { suitProcedureR811_40 } from "../procedure.js";
-import { barresHTML } from "../graphes.js";
+import { h, badgeEtat, fmtDate, joursRestes } from "../ui.js";
+import { roleActif, moiSecretaire } from "../roles.js";
 import { boutonExportListe } from "../exports.js";
 import { icone } from "../icons.js";
 
@@ -120,19 +117,7 @@ export function renderAccueil(cont, ctx) {
   cont.append(h("div", { class: "page-head" },
     h("div", {},
       h("h1", {}, "Affaires"),
-      h("p", { class: "muted" }, "La file du périmètre à gauche, l'aperçu de l'affaire choisie à droite.")),
-    h("div", { class: "page-head-actions" },
-      h("div", { class: "segmente", role: "group", "aria-label": "Lecture des affaires" },
-        h("button", {
-          class: "btn btn-petit " + (vueAccueil() === "pipeline" ? "actif" : "btn-secondaire"),
-          onclick: () => { setVueAccueil("pipeline"); ctx.rend(); },
-        }, "File des affaires"),
-        h("button", {
-          class: "btn btn-petit " + (vueAccueil() === "tableau" ? "actif" : "btn-secondaire"),
-          onclick: () => { setVueAccueil("tableau"); ctx.rend(); },
-        }, "Tableau de bord")))));
-
-  if (vueAccueil() === "tableau") { renderTableauBord(cont, ctx); return; }
+      h("p", { class: "muted" }, "La file du périmètre à gauche, l'aperçu de l'affaire choisie à droite."))));
 
   const champ = h("input", {
     type: "search", id: "affaires-recherche",
@@ -379,104 +364,3 @@ function friseAffaire(a, ctx) {
 }
 
 function ouvre(a, ctx) { ctx.navigue("#/affaire/" + a.id); }
-
-/* ---- Tableau de bord : la synthèse du périmètre, d'un coup d'œil ---- */
-
-function comptePar(entrees) {
-  const comptes = {};
-  for (const e of entrees) comptes[e] = (comptes[e] || 0) + 1;
-  return Object.entries(comptes).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), "fr"));
-}
-
-function renderTableauBord(cont, ctx) {
-  const { store } = ctx;
-  const sections = ctx.sectionsVisibles;
-  const ids = sections.map((s) => s.id);
-  const toutes = actives(store, sections);
-  const annee = new Date().getFullYear();
-  const aujourdhui = new Date().toISOString().slice(0, 10);
-
-  const aInstruire = toutes.filter((a) => familleColonne(a) === "instruire");
-  const aNotifier = toutes.filter((a) => familleColonne(a) === "notifier");
-  const seancesAVenir = store.seances()
-    .filter((s) => ids.includes(s.fields.Section) && s.fields.Date && String(s.fields.Date).slice(0, 10) >= aujourdhui)
-    .sort((a, b) => String(a.fields.Date).localeCompare(String(b.fields.Date)));
-  const decisionsAnnee = store.table("Decisions").filter((d) =>
-    String(d.fields.Date_prononcement || d.fields.Date_notification || "").startsWith(String(annee)));
-
-  // Clôtures d'instruction : la date butoir approche (J–15) ou est
-  // dépassée. La procédure simplifiée R. 811-40 n'a pas de terme
-  // d'instruction à afficher ici.
-  const clotures = [];
-  for (const a of toutes) {
-    if (suitProcedureR811_40(a.fields)) continue;
-    const b = butoirInstruction(store, a);
-    if (b && b.jours !== null && b.jours <= 15) clotures.push({ affaire: a, butoir: b });
-  }
-  clotures.sort((a, b) => a.butoir.jours - b.butoir.jours);
-
-  // Délai moyen du jugement : de l'enregistrement au prononcé, sur
-  // toutes les décisions du document qui portent les deux dates.
-  const delais = [];
-  for (const d of store.table("Decisions")) {
-    const aff = d.fields.Affaire ? store.parId("Affaires", d.fields.Affaire) : null;
-    const dep = aff && aff.fields.Date_enregistrement;
-    if (dep && d.fields.Date_prononcement) {
-      delais.push(Math.round((new Date(d.fields.Date_prononcement) - new Date(dep)) / 86400000));
-    }
-  }
-  const delaiMoyen = delais.length ? Math.round(delais.reduce((s, x) => s + x, 0) / delais.length) : null;
-
-  // Indicateurs : ce qui se clique ouvre la vue qui permet d'agir.
-  const versPipeline = (libelle, nombre, sous) => h("button", {
-    class: "tdb-indicateur",
-    onclick: () => { setVueAccueil("pipeline"); ctx.rend(); },
-  },
-    h("span", { class: "tdb-nombre mono" }, String(nombre)),
-    h("span", { class: "tdb-libelle" }, libelle),
-    sous ? h("span", { class: "tdb-sous" }, sous) : null);
-  const indicateur = (libelle, nombre, sous, href) => {
-    const corps = [
-      h("span", { class: "tdb-nombre mono" }, String(nombre)),
-      h("span", { class: "tdb-libelle" }, libelle),
-      sous ? h("span", { class: "tdb-sous" }, sous) : null];
-    return href
-      ? h("a", { class: "tdb-indicateur", href }, ...corps)
-      : h("div", { class: "tdb-indicateur" }, ...corps);
-  };
-  cont.append(h("div", { class: "tdb-indicateurs", id: "tdb-indicateurs" },
-    versPipeline("Affaires suivies", toutes.length, "actives dans le périmètre"),
-    versPipeline("À instruire", aInstruire.length, "saisine, rapport, instruction"),
-    versPipeline("À notifier", aNotifier.length, "décision rendue à notifier"),
-    indicateur("Séances à venir", seancesAVenir.length, "programmées", "#/seances"),
-    roleActif().parametres
-      ? indicateur("Décisions rendues", decisionsAnnee.length, "en " + annee, "#/parametres/decisions")
-      : indicateur("Décisions rendues", decisionsAnnee.length, "en " + annee),
-    versPipeline("Clôtures d'instruction", clotures.length, "terme à quinze jours ou dépassé"),
-    indicateur("Délai moyen", delaiMoyen === null ? "—" : delaiMoyen + " j", "de l'enregistrement au prononcé")));
-
-  const panneauClotures = h("section", { class: "carte", id: "panneau-clotures" },
-    h("h3", { class: "titre-bloc" }, "Clôtures d'instruction"),
-    clotures.length
-      ? h("ul", { class: "liste-nue" }, ...clotures.map(({ affaire, butoir }) => h("li", {},
-          h("a", { href: "#/affaire/" + affaire.id }, affaire.fields.Numero || "Affaire"),
-          " ", badgeEcheance(butoir.butoir),
-          butoir.prolongee ? h("span", { class: "muted petit" }, " (prolongée)") : null)))
-      : h("p", { class: "vide" }, "Aucune instruction à clore dans les quinze jours."));
-
-  const panneauSeances = h("section", { class: "carte", id: "panneau-prochaines-seances" },
-    h("h3", { class: "titre-bloc" }, "Prochaines séances"),
-    seancesAVenir.length
-      ? h("ul", { class: "liste-nue" }, ...seancesAVenir.slice(0, 5).map((s) => h("li", {},
-          h("a", { href: "#/seance/" + s.id }, fmtDate(s.fields.Date)),
-          " — " + (s.fields.Type || "Séance") + " · " + store.structureSection(s.fields.Section))))
-      : h("p", { class: "vide" }, "Aucune séance à venir."));
-
-  cont.append(h("div", { class: "agenda-panneaux" }, panneauClotures, panneauSeances));
-
-  const parEtat = comptePar(toutes.map((a) => a.fields.Etat || "—"));
-  cont.append(h("section", { class: "carte", id: "panneau-etats" },
-    h("h3", { class: "titre-bloc" }, "Répartition par état"),
-    barresHTML(parEtat.map(([k, n]) => ({ label: k, valeur: n })), "barres-etats")));
-}
-
