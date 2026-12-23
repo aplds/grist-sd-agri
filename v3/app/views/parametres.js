@@ -1336,6 +1336,7 @@ const CHAMPS_ETAB = [
   ["Logo", "Logo (chemin ou URL)"],
   ["Dirigeant", "Dirigeant (nom)"],
   ["Qualite_dirigeant", "Qualité du dirigeant"],
+  ["Civilite_dirigeant", "Civilité du dirigeant (Mme / M.)"],
 ];
 
 function pageEtablissement(ctx) {
@@ -1375,6 +1376,7 @@ function pageEtablissement(ctx) {
       champLibelle("Logo (chemin ou URL)", controles.Logo),
       champLibelle("Dirigeant (nom)", controles.Dirigeant),
       champLibelle("Qualité du dirigeant", controles.Qualite_dirigeant),
+      champLibelle("Civilité du dirigeant (Mme / M.)", controles.Civilite_dirigeant),
       champLibelle("En-tête des documents", selEntete),
       h("p", { class: "muted petit", style: "margin:0" },
         "« Logo et nom de létablissement » : le logo et la dénomination en tête des documents ; " +
