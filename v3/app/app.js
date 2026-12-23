@@ -13,6 +13,7 @@ import {
   rattacheIdentite, identiteGrist,
 } from "./roles.js";
 import { logoCeres } from "./logo.js";
+import { passeEcheancier } from "./echeancier.js";
 import { renderAccueil } from "./views/accueil.js";
 import { renderAffaire } from "./views/affaire.js";
 import { renderNouvelleAffaire } from "./views/nouvelle-affaire.js";
@@ -96,6 +97,19 @@ async function main() {
   window.addEventListener("hashchange", rend);
   rend();
 
+  // Cycle de vie des liens (carte 142) : la passe d'échéancier joue à
+  // l'ouverture puis à chaque cycle de rechargement — dépublication des
+  // suivis expirés, purge des scrutins à l'échéance (echeancier.js).
+  // Elle ne fait rien sans rôle d'écriture (la gate vit dans la passe)
+  // et se rejoue sans casse : ce qui est déjà fait ne se refait pas.
+  const passe = async () => {
+    if (!await passeEcheancier(ctx).catch(() => false)) return false;
+    await store.charge().catch(() => {});
+    return true;
+  };
+  if (DEMO) window.__SD_PASSE = passe; // poignée de recette, démo seule
+  passe().then((agie) => { if (agie) rend(); }).catch(() => {});
+
   if (!DEMO) {
     // Qui suis-je : l'adresse du compte Grist se lit du document (ping
     // sur Parametres, voir api.js) puis se rattache d'elle-même aux tables —
@@ -105,7 +119,7 @@ async function main() {
       if (email) { rattacheIdentite(store, email); rend(); }
     }).catch(() => {});
     setInterval(async () => {
-      try { await store.charge(); rend(); } catch (e) {
+      try { await store.charge(); await passe(); rend(); } catch (e) {
         // Le rechargement a échoué mais les données affichées sont
         // conservées (store.charge ne vide rien) : on le dit au pied
         // plutôt que d'avaler l'erreur en silence, le prochain cycle

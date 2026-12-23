@@ -134,12 +134,6 @@ export function setVueSeances(v) { localStorage.setItem(CLE_VUE_SEANCES, v === "
 export function vueAgendaMode() { return localStorage.getItem(CLE_VUE_AGENDA) || "mois"; }
 export function setVueAgendaMode(v) { localStorage.setItem(CLE_VUE_AGENDA, v === "semaine" ? "semaine" : "mois"); }
 
-// Vue de l'onglet Affaires : le pipeline du greffe (défaut) ou le
-// tableau de bord de synthèse.
-const CLE_VUE_ACCUEIL = "sd-vue-accueil";
-export function vueAccueil() { return localStorage.getItem(CLE_VUE_ACCUEIL) || "pipeline"; }
-export function setVueAccueil(v) { localStorage.setItem(CLE_VUE_ACCUEIL, v === "tableau" ? "tableau" : "pipeline"); }
-
 export function sectionsChoisies() {
   try { return JSON.parse(localStorage.getItem(CLE_SECTIONS) || "null"); } catch { return null; }
 }

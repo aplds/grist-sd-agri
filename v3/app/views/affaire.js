@@ -1491,11 +1491,13 @@ export function etatSuivi(acces) {
   return d && String(d).slice(0, 10) < aujourdhui() ? "expire" : "actif";
 }
 
-// Carte 142 : dépublication d'un suivi expiré. L'instance Grist de
-// production n'expose aucune fonction de date à ses règles d'accès
-// (TODAY et NOW y sont inconnues), l'expiration ne peut donc pas y
-// être évaluée à chaque requête publique : elle est matérialisée ici,
-// au prochain passage d'administration. Les lignes publiques de la
+// Carte 142 : dépublication d'un suivi expiré. Les règles d'accès du
+// document n'ont pas de fonction de date, mais elles lisent les colonnes
+// formules : la clause « not rec.Expire » (colonne autonome de schema.js)
+// retranche déjà la ligne expirée à chaque requête publique (filet). La
+// dépublication reste nécessaire au ménage visible — la passe
+// d'échéancier (echeancier.js) la joue au chargement du widget.
+// Les lignes publiques de la
 // clé disparaissent et l'en-tête est neutralisé ; l'habilitation
 // privée reste telle quelle (l'état « expiré » se lit dans la vue
 // Partages, la prolongation reste possible). Renvoie true si des

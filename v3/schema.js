@@ -1112,9 +1112,14 @@ export const TABLES = [
     ],
   },
 
-  // 25-28. Tables Pub_ : la zone de publication. Aucune formule, aucune
-  // référence : des valeurs scalaires copiées par le widget au moment de la
-  // validation, jamais reliées aux tables privées. Les ACL sont la vraie
+  // 25-28. Tables Pub_ : la zone de publication. Des valeurs scalaires
+  // copiées par le widget au moment de la validation, jamais reliées aux
+  // tables privées. Seule exception (carte 142) : la colonne formule
+  // « Expire », autonome (date copiée + TODAY()), sans la moindre
+  // référence privée : les règles d'accès n'ont pas de fonction de date
+  // mais lisent les colonnes formules (constat éprouvé sur grist-core
+  // 1.7.23), et c'est ce filet qui retranche un lien expiré même si la
+  // dépublication n'a pas encore joué. Les ACL sont la vraie
   // frontière (le widget n'est jamais une frontière de sécurité), en
   // logique whitelist : tout est interdit par défaut aux non-Owner/Editor,
   // puis chaque ligne des tables de données n'est lisible que par le lien
@@ -1145,6 +1150,13 @@ export const TABLES = [
       // Carte 142 : la date d'expiration du lien est copiée ici à la
       // publication (valeur scalaire figée, comme le reste de la zone).
       col("DateExpiration", "Date d'expiration", { type: "Date" }),
+      // Filet d'expiration (carte 142) : comparaison stricte, cohérente
+      // avec etatSuivi (affaire.js) : le lien meurt le lendemain de sa
+      // date d'expiration. Vide = jamais expiré (garde absolue). Les
+      // règles d'accès portent « and not rec.Expire ».
+      fml("Expire", "Lien expiré (filet ACL)", "Bool", `
+        return bool($DateExpiration and str($DateExpiration) < TODAY().isoformat())
+      `),
       // En-tête de la vue publique : nom de l'affaire (qualité de l'auteur
       // des poursuites c/ nom de la personne poursuivie), section
       // compétente et courriel de contact de cette section (mail dynamique
@@ -1288,6 +1300,15 @@ export const TABLES = [
       col("Empreinte", "Empreinte attendue (SHA-256 jeton + sel)", { type: "Text" }),
       col("Present", "Présent", { type: "Bool" }),
       col("Actif", "Actif", { type: "Bool" }),
+      // Filet de purge (carte 142) : l'échéance vit sur le scrutin, le
+      // lookup vit ici ; la règle d'accès ne fait que lire
+      // « and not rec.Expire ». Strict : l'accès du membre coupe le
+      // lendemain de l'échéance ; la passe du widget (echeancier.js)
+      // purge le jour même ou à la première ouverture suivante.
+      // Purge_Le vide = le lien ne meurt jamais par le filet.
+      fml("Expire", "Lien expiré (filet ACL)", "Bool", `
+        return bool($Seance and $Seance.Purge_Le and str($Seance.Purge_Le) < TODAY().isoformat())
+      `),
       // Le PV est recopié dans chaque lien actif à la clôture (même pièce,
       // référence partagée) : le téléchargement passe par la cellule publiée
       // du membre (tableId/colId/rowId + jeton du lien), comme les fichiers
