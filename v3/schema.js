@@ -176,6 +176,11 @@ export const AUDIENCES_PUB = ["Mis en cause", "Victime", "Administration", "Memb
 // ecartement). La communication copie la piece dans Pieces avec son
 // audience ; l ecartement laisse la ligne en quarantaine definitive.
 export const STATUTS_DEPOT = ["À examiner", "Communiquée", "Écartée"];
+// Module vote du délibéré : choix du bulletin (scrutin secret) et nature
+// des questions mises au vote (sanctions par sévérité décroissante,
+// questions annexes : révocation du sursis, confusion...).
+export const CHOIX_VOTE = ["Pour", "Contre", "Abstention"];
+export const TYPES_QUESTION_VOTE = ["Sanction", "Question annexe"];
 // Défaut retenu : tout sauf la victime, qui ne voit que ce qui lui est
 // explicitement destiné (pièce par pièce, document par document).
 export const AUDIENCES_DEFAUT = ["Mis en cause", "Administration", "Membre de la section"];
@@ -297,6 +302,7 @@ export const TABLES = [
       col("Entete_documents", "En-tête des documents", { type: "Choice", widgetOptions: choice(ENTETES_DOCUMENT) }),
       col("Dirigeant", "Dirigeant (nom)", { type: "Text" }),
       col("Qualite_dirigeant", "Qualité du dirigeant", { type: "Text" }),
+      col("Civilite_dirigeant", "Civilité du dirigeant", { type: "Choice", widgetOptions: choice(["Mme", "M."]) }),
     ],
     seed: [{}], // une ligne vide, prête à renseigner
   },
@@ -1187,6 +1193,156 @@ export const TABLES = [
     columns: [
       col("Cle", "Clé", { type: "Text" }),
       col("Valeur", "Valeur", { type: "Text" }),
+    ],
+  },
+
+  // 29-33. Module vote du délibéré (scrutin secret, R. 811-38 du code de
+  // l'éducation, applicable par renvoi du R. 812-24-1 du code rural) :
+  // cinq tables closes sur elles-mêmes, sans formule ni référence vers la
+  // zone de publication. Le membre de la formation vote depuis une page
+  // dédiée (public/vote.html) ouverte par un lien personnel à jeton, comme
+  // l'espace de suivi : l'ACL ne laisse à chaque lien que SA ligne de
+  // Vote_Liens (colonnes formules exposées au membre), jamais les tables
+  // voisines. Le bulletin part par un share Grist publié sur la table
+  // Votes (création seule, jamais de lecture) ; le share ne filtre pas par
+  // jeton (les shares contournent les règles d'accès du document), d'où
+  // l'empreinte SHA-256(jeton + sel de séance) portée par chaque bulletin,
+  // vérifiée à la clôture, et la détection des doublons. L'avancement du
+  // scrutin (question courante) est une formule du document, jamais du
+  // code de la page : la plus forte sanction (Sévérité 1) ayant réuni la
+  // majorité des présents est prononcée, l'abstention défavorise, sans
+  // majorité la question suivante est mise au vote.
+  {
+    id: "Vote_Seances",
+    columns: [
+      ref("Dossier", "Affaire", "Affaires", "Numero"),
+      col("Date_Seance", "Date du délibéré", { type: "Date" }),
+      col("Ouvert", "Scrutin ouvert", { type: "Bool" }),
+      col("Sel_Seance", "Sel du scrutin", { type: "Text" }),
+      fml("Presents", "Votants prévus (liens actifs)", "Int", `
+        return len([l for l in Vote_Liens.lookupRecords(Seance=$id) if l.Actif])
+      `),
+      fml("Question_Courante", "Question courante (n° de ligne)", "Int", `
+        # Première question non réglée, par sévérité croissante (1 = la
+        # plus forte). Réglée : adoptée (strictement plus de la moitié des
+        # présents votant pour) ou tous les bulletins déposés. Une adoption
+        # arrête le scrutin : plus aucune question n'est courante.
+        questions = Vote_Questions.lookupRecords(Seance=$id)
+        if not questions:
+          return None
+        presents = len([l for l in Vote_Liens.lookupRecords(Seance=$id) if l.Actif])
+        for q in sorted(questions, key=lambda x: (x.Severite or 99, x.id)):
+          bulletins = Votes.lookupRecords(Question=q.id)
+          pour = len([b for b in bulletins if b.Choix == "Pour"])
+          if presents and pour * 2 > presents:
+            return None
+          if len(bulletins) < presents:
+            return q.id
+        return None
+      `),
+      fml("Sanction_retenue", "Sanction retenue", "Text", `
+        # La plus forte sanction adoptée ; vide si aucune ne réunit la
+        # majorité des présents (rejet) ou si le scrutin n'a pas abouti.
+        presents = len([l for l in Vote_Liens.lookupRecords(Seance=$id) if l.Actif])
+        if not presents:
+          return ""
+        for q in sorted(Vote_Questions.lookupRecords(Seance=$id), key=lambda x: (x.Severite or 99, x.id)):
+          pour = len([b for b in Votes.lookupRecords(Question=q.id) if b.Choix == "Pour"])
+          if pour * 2 > presents:
+            return q.Libelle
+        return ""
+      `),
+      col("Resultat", "Résultat (texte du PV)", { type: "Text" }),
+      col("PV", "PV de vote (PDF)", { type: "Attachments" }),
+      col("PV_Genere", "PV généré", { type: "Bool" }),
+      col("Purge_Le", "Purge des bulletins au plus tard le", { type: "Date" }),
+    ],
+  },
+  {
+    id: "Vote_Membres",
+    columns: [
+      ref("Seance", "Scrutin", "Vote_Seances", "Date_Seance"),
+      ref("Membre", "Membre", "Membres", "NOM"),
+      col("Role", "Rôle", { type: "Choice", widgetOptions: choice(ROLES_PARTICIPATION) }),
+      col("Present", "Présent", { type: "Bool" }),
+    ],
+  },
+  {
+    id: "Vote_Questions",
+    columns: [
+      ref("Seance", "Scrutin", "Vote_Seances", "Date_Seance"),
+      col("Libelle", "Sanction ou question mise au vote", { type: "Text" }),
+      col("Severite", "Sévérité (1 = la plus forte)", { type: "Int" }),
+      col("Type", "Type", { type: "Choice", widgetOptions: choice(TYPES_QUESTION_VOTE) }),
+      fml("Bulletins", "Bulletins déposés", "Int", `
+        return len(Votes.lookupRecords(Question=$id))
+      `),
+    ],
+  },
+  {
+    id: "Vote_Liens",
+    columns: [
+      ref("Seance", "Scrutin", "Vote_Seances", "Date_Seance"),
+      ref("Membre", "Membre", "Membres", "NOM"),
+      col("Jeton", "Jeton du lien de vote", { type: "Text" }),
+      col("Empreinte", "Empreinte attendue (SHA-256 jeton + sel)", { type: "Text" }),
+      col("Present", "Présent", { type: "Bool" }),
+      col("Actif", "Actif", { type: "Bool" }),
+      // Le PV est recopié dans chaque lien actif à la clôture (même pièce,
+      // référence partagée) : le téléchargement passe par la cellule publiée
+      // du membre (tableId/colId/rowId + jeton du lien), comme les fichiers
+      // de l'espace de suivi.
+      col("PV", "PV de vote (PDF, copie pour le lien)", { type: "Attachments" }),
+      fml("A_vote", "A voté (question courante)", "Bool", `
+        # Vrai dès qu'un bulletin porte l'empreinte attendue de ce lien sur
+        # la question courante : le vote est one-shot par question, la page
+        # le vérifie avant d'afficher le formulaire du bulletin.
+        q = $Seance.Question_Courante if $Seance else None
+        if not q or not $Empreinte:
+          return False
+        return any(b.Empreinte == $Empreinte for b in Votes.lookupRecords(Question=q))
+      `),
+      fml("Ouverte", "Scrutin ouvert", "Bool", `
+        return bool($Seance and $Seance.Ouvert)
+      `),
+      fml("Question_id", "Question courante (n°)", "Int", `
+        return $Seance.Question_Courante if $Seance else None
+      `),
+      fml("Question_texte", "Question courante", "Text", `
+        q = $Seance.Question_Courante if $Seance else None
+        if not q:
+          return ""
+        for r in Vote_Questions.lookupRecords(Seance=$Seance):
+          if r.id == q:
+            return r.Libelle
+        return ""
+      `),
+      fml("Sel", "Sel du scrutin", "Text", `
+        return $Seance.Sel_Seance if $Seance else ""
+      `),
+      fml("Cloturee", "Scrutin clôturé", "Bool", `
+        return bool($Seance and not $Seance.Ouvert)
+      `),
+      fml("Debouche", "Résultat du scrutin", "Text", `
+        return $Seance.Sanction_retenue if $Seance else ""
+      `),
+    ],
+  },
+  {
+    id: "Votes",
+    columns: [
+      ref("Question", "Question", "Vote_Questions", "Libelle"),
+      col("Choix", "Choix", { type: "Choice", widgetOptions: choice(CHOIX_VOTE) }),
+      col("Empreinte", "Empreinte (SHA-256 jeton + sel)", { type: "Text" }),
+      col("Horodatage", "Déposé le", { type: "DateTime" }),
+      fml("Doublon", "Doublon", "Bool", `
+        # Deux bulletins de même empreinte sur la MÊME question : le lien
+        # a voté deux fois (ou un bulletin forgé recopie une empreinte lue
+        # ailleurs). Un lien vote à chaque question mise au vote : seules
+        # les répétitions sur une même question comptent. La clôture
+        # refuse de valider un scrutin qui en compte.
+        return bool($Empreinte) and len(Votes.lookupRecords(Empreinte=$Empreinte, Question=$Question)) > 1
+      `),
     ],
   },
 ];
