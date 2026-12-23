@@ -793,8 +793,8 @@ function rendContenu() {
       h("label", { class: "petit muted", for: null, text: "Dossier :" }), sel));
   }
   const g = groupe(etat.cle);
-  // En-tête de l'affaire (numéro, nom, section, envoi d'une pièce) qui porte
-  // aussi les évènements à venir, puis deux colonnes : Chronologie, Dossier.
+  // En-tête de l'affaire (numéro, nom, section, envoi d'une pièce) avec les
+  // évènements à venir à droite, puis deux colonnes : Chronologie, Dossier.
   // Sur mobile, les colonnes s'empilent (styles.css).
   cont.append(enTeteAffaire(g, blocEvenements(g)));
   cont.append(h("div", { class: "page-unique" },
@@ -808,7 +808,8 @@ function rendContenu() {
 // ouvre le sous-menu d'envoi (dépôt par share, quarantaine au
 // secrétariat) : visible seulement pour les qualités qui déposent et
 // quand le dépôt en ligne est activé. La carte porte aussi le bloc des
-// évènements (à venir et tenus), fusionné avec l'affaire.
+// évènements (à venir et tenus), à droite de l'identité : partage
+// horizontal de la carte, empilé sur mobile (styles.css).
 function enTeteAffaire(g, evenements) {
   const panneau = sousMenuDepot(g);
   let btn = null;
@@ -846,7 +847,7 @@ function enTeteAffaire(g, evenements) {
     });
   }
   return h("section", { class: "carte en-tete-affaire", id: "en-tete-affaire" },
-    h("div", { class: "entete-rang" },
+    h("div", { class: "entete-gauche" },
       h("div", { class: "entete-texte" },
         h("p", { class: "numero", text: "Affaire " + (g.hab.Numero_affaire || "") }),
         g.hab.Nom_affaire ? h("p", { class: "nom-affaire", text: g.hab.Nom_affaire }) : null,
@@ -860,7 +861,7 @@ function enTeteAffaire(g, evenements) {
 }
 
 // (L'ancienne synthèse à onglets a laissé place à la page unique :
-// en-tête de l'affaire portant les évènements, puis deux colonnes,
+// en-tête de l'affaire avec les évènements à droite, puis deux colonnes,
 // Chronologie, Dossier. L'étape courante reste affichée par l'en-tête.)
 
 function blocChronologie(g) {
