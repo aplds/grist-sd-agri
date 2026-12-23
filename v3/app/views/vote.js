@@ -27,6 +27,17 @@ function genereJeton() {
   return jeton.split("+").join("-").split("/").join("_");
 }
 
+// Échéance de purge par défaut d'un scrutin : six mois après le délibéré
+// (carte rétention). Le jour déborde sans casse (31 décembre + six mois
+// tombe un 30 juin).
+function plusSixMois(iso) {
+  const [a, m, j] = String(iso || "").split("-").map(Number);
+  if (!a || !m || !j) return "";
+  const d = new Date(a, m - 1 + 6, j);
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+
 // Empreinte du bulletin : SHA-256(jeton + sel de séance), en hexa minuscule.
 // Le membre la calcule dans sa page (WebCrypto) ; le secrétariat la
 // précalcule ici à la génération du lien, la formule A_vote du document
@@ -130,21 +141,33 @@ function rangeeDelibere(s, ctx) {
 // reste que la date du délibéré à régler.
 function modaleNouveauDelibere(affaire, ctx) {
   const inpDate = h("input", { type: "date", value: aujourdhui(), id: "champ-date-delibere" });
+  // Carte 142 : l'échéance de purge se règle dès la création du scrutin
+  // (six mois après le délibéré par défaut, recalculée si la date change).
+  // À l'échéance, la passe d'échéancier vide les bulletins et ferme les
+  // liens ; le filet ACL (not rec.Expire) coupe l'accès dès le lendemain.
+  const inpPurge = h("input", { type: "date", value: plusSixMois(aujourdhui()), id: "champ-purge-delibere" });
+  inpDate.addEventListener("input", () => {
+    if (inpDate.value) inpPurge.value = plusSixMois(inpDate.value);
+  });
   modal("Nouveau délibéré",
     h("div", {},
       h("p", { style: "margin-top:0" },
         "Scrutin secret de l'affaire n° " + (affaire.fields.Numero || affaire.id) +
         " : les sanctions mises au vote se règlent ensuite, de la plus forte (sévérité 1) à la plus légère."),
       h("div", { style: "margin:var(--es-3) 0" },
-        h("label", { for: "champ-date-delibere" }, "Date du délibéré"), inpDate)),
+        h("label", { for: "champ-date-delibere" }, "Date du délibéré"), inpDate),
+      h("div", { style: "margin:var(--es-3) 0" },
+        h("label", { for: "champ-purge-delibere" }, "Purge des bulletins au plus tard le"), inpPurge)),
     [{
       libelle: "Créer le délibéré",
       fait: async () => {
         if (!inpDate.value) throw new Error("Régler la date du délibéré.");
-        const id = await ctx.api.create("Vote_Seances", {
+        const champs = {
           Dossier: affaire.id, Date_Seance: inpDate.value,
           Ouvert: false, Sel_Seance: genereJeton(),
-        });
+        };
+        if (inpPurge.value) champs.Purge_Le = inpPurge.value;
+        const id = await ctx.api.create("Vote_Seances", champs);
         await ctx.recharge();
         ctx.navigue("#/vote/" + id);
       },
@@ -585,8 +608,9 @@ async function clotureScrutin(scrutin, lignesResultat, retenue, presents, ctx) {
   annonce("Scrutin clôturé : PV établi et classé au dossier.");
 }
 
-// PV établi : résultat, téléchargement, purge RGPD suggérée (six mois,
-// carte rétention : les bulletins et le scrutin partent à la corbeille,
+// PV établi : résultat, téléchargement, purge RGPD (carte rétention :
+// l'échéance se règle dès la création du scrutin, la passe d'échéancier
+// — echeancier.js — vide les bulletins et ferme les liens à l'échéance ;
 // le secrétaire archive la décision signée hors outil).
 function cartePV(scrutin, affaire, ctx) {
   const { store } = ctx;
@@ -600,5 +624,9 @@ function cartePV(scrutin, affaire, ctx) {
       "Le PV est joint à chaque lien de vote actif (téléchargeable par les membres) et classé au dossier de l'affaire" +
       (pieces.length ? " (pièce n° " + (pieces[0].fields.Numero_bordereau || "") + ", audience « Membre de la section »)." : ".")),
     h("p", { class: "muted petit", style: "margin:0" },
-      "Purge RGPD suggérée : régler « Purge des bulletins au plus tard le » (six mois après le délibéré), puis vider les bulletins et le scrutin à l'échéance ; la décision signée, elle, s'archive hors outil."));
+      scrutin.fields.Purge_Le
+        ? "Purge RGPD réglée : les bulletins seront vidés et les liens de vote fermés au " +
+          fmtDate(scrutin.fields.Purge_Le) +
+          " par la passe d'échéancier (geste journalisé) ; l'accès du membre est déjà coupé par les règles dès le lendemain. La décision signée, elle, s'archive hors outil."
+        : "Purge RGPD suggérée : régler « Purge des bulletins au plus tard le » (six mois après le délibéré) ; à l'échéance, la passe d'échéancier vide les bulletins et ferme les liens de vote. La décision signée, elle, s'archive hors outil."));
 }

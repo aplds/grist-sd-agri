@@ -220,11 +220,18 @@ widget principal : elle peut évoluer sans risque pour lui.
 La sécurité repose sur des ACL en liste blanche, jamais sur la page
 elle-même : tout est interdit par défaut aux non-propriétaires et
 non-éditeurs, puis ouvert explicitement, table par table, par la formule
-`user.LinkKey.jeton == rec.Jeton and rec.Actif` ; les colonnes techniques
+`user.LinkKey.jeton == rec.Jeton and rec.Actif and not rec.Expire` ;
+les colonnes techniques
 sont interdites (courriel de contact partout, jeton sauf sur `Pub_Documents`
 où il doit rester lisible : l'URL de téléchargement d'un fichier publié
 porte le jeton du lien personnel, que le lecteur tient déjà) et les tables
-`Pub_` ne portent aucune formule ni référence vers les tables privées. La qualité
+`Pub_` ne portent aucune référence vers les tables privées : leur seule
+formule, `Expire`, autonome (date copiée à la publication + `TODAY()`), est
+le filet d'expiration (carte 142) ; les règles d'accès n'ont pas de fonction
+de date mais lisent les colonnes formules, et la clause `not rec.Expire`
+retranche un lien expiré à la première ouverture du document, même si la
+dépublication n'a pas encore joué (la colonne `Expire` reste interdite au
+lien, comme les colonnes techniques). La qualité
 reste lisible par le lien personnel : c'est le rôle de la personne dans
 l'affaire (« Mis en cause », « Victime »...), affiché dans le bandeau de son
 espace. La page affiche ce rôle, livre un aperçu intégré des PDF publiés
@@ -265,8 +272,9 @@ ACL en frontière, share pour l'unique écriture.
    ```
    +R  Vote_Liens  si  user.LinkKey.jeton != "" and
                      user.LinkKey.jeton == rec.Jeton and rec.Actif
+                     and not rec.Expire
    -R  Vote_Liens:Empreinte, Vote_Liens:Membre, Vote_Liens:Seance,
-       Vote_Liens:Present, Vote_Liens:Actif
+       Vote_Liens:Present, Vote_Liens:Actif, Vote_Liens:Expire
        (pour les non-propriétaires et non-éditeurs)
    -R  Vote_Liens:Jeton pour les non-propriétaires et non-éditeurs,
        sauf au porteur du jeton de la ligne : l'iframe du widget ne
@@ -296,6 +304,24 @@ ACL en frontière, share pour l'unique écriture.
    disponible : fiche de l'affaire du widget principal avec `?demo=1`
    (carte Délibéré, puis page du délibéré), page membre avec `?demo=1`
    (états réglables par `?etat=`).
+6. **Cycle de vie des liens (carte 142)** : rien n'expire tout seul dans un
+   document Grist fermé (le cœur open source n'a pas d'actions planifiées
+   par document), le cycle de vie des liens se joue donc en deux étages :
+   le **filet** : les règles de lecture portent `and not rec.Expire`,
+   colonnes formules autonomes (`Pub_Habilitations.Expire` sur la date
+   d'expiration du suivi, `Vote_Liens.Expire` sur l'échéance de purge du
+   scrutin) ; recalculées à chaque ouverture du document, elles coupent
+   l'accès du lien expiré à la première ouverture suivant l'échéance,
+   même sans passage du secrétariat ; la **passe** : à l'ouverture du
+   widget puis à chaque cycle (20 s), la passe d'échéancier
+   (`v3/app/echeancier.js`) dépublie les suivis expirés (retrait des
+   lignes publiques, en-tête neutralisé) et purge les scrutins à
+   l'échéance « Purge des bulletins au plus tard le » (réglée dès la
+   création du scrutin, six mois après le délibéré par défaut) :
+   bulletins retirés, sel du scrutin vidé, liens de vote fermés. Elle ne
+   joue que si le rôle actif porte l'écriture, reste idempotente (ce qui
+   est fait ne se refait pas) et journalise chaque geste dans
+   `Suivi_Journal` (`expiration`, `purge-vote`).
 
 ## Utilisation
 
