@@ -129,6 +129,14 @@ function panneau(titre, texte, ...corps) {
     ...corps);
 }
 
+// Les colonnes listes de Grist se lisent avec le marqueur L suivi des ids à plat
+// (["L", 1, 2]). Une cellule abîmée (texte d'exception du sandbox) ne donne
+// jamais un tableau : elle est ignorée, la page ne casse plus.
+function idsListe(v) {
+  if (Array.isArray(v) && v[0] === "L" && Array.isArray(v[1])) return v[1].filter((x) => typeof x === "number");
+  return Array.isArray(v) ? v.filter((x) => typeof x === "number") : [];
+}
+
 function listeReglage(entrees) {
   if (!entrees.length) return h("p", { class: "muted petit" }, "Aucune ligne pour l'instant.");
   return h("ul", { class: "liste-reglage" }, ...entrees.map((e) =>
@@ -600,10 +608,12 @@ function pageDestinataires(ctx) {
     btn,
     listeReglage(store.table("Destinataires")
       .filter((d) => d.fields.Nom_complet || d.fields.Qualite) // coquilles vidées : masquées
-      .map((d) => ({
+      .map((d) => {
+        const sectionsDest = idsListe(d.fields.Sections);
+        return {
         principal: (d.fields.Qualite ? d.fields.Qualite + " " : "") + (d.fields.Nom_complet || "—"),
-        secondaire: (d.fields.Sections || []).length
-          ? (d.fields.Sections || []).map((id) => store.structureSection(id)).join(", ")
+        secondaire: sectionsDest.length
+          ? sectionsDest.map((id) => store.structureSection(id)).join(", ")
           : "Toutes sections",
         actions: [
           h("button", {
@@ -625,7 +635,8 @@ function pageDestinataires(ctx) {
             vidage: { Qualite: "", Nom_complet: "", Adresse: "", Formule_de_politesse: "", Signature: "", Sections: null },
           }),
         ],
-      }))));
+        };
+      })));
 }
 
 // ---- Section : commissions et formations de jugement ----
@@ -2224,8 +2235,7 @@ function forme(ctx, titre, specs, opts, fait) {
       if (sp.type === "checkbox") {
         if (v0 !== undefined && v0 !== null) c.checked = !!v0;
       } else if (sp.type === "checkboxes") {
-        let ids = Array.isArray(v0) ? v0.filter((x) => typeof x === "number") : [];
-        if (Array.isArray(v0) && v0[0] === "L" && Array.isArray(v0[1])) ids = v0[1];
+        let ids = idsListe(v0);
         for (const i of c.querySelectorAll("input")) i.checked = ids.includes(Number(i.value));
       } else if (sp.type === "select") {
         if (v0 !== undefined && v0 !== null) c.value = String(v0);
@@ -2260,7 +2270,9 @@ function forme(ctx, titre, specs, opts, fait) {
         const c = controles[sp.cle];
         if (sp.type === "checkboxes") {
           const ids = [...c.querySelectorAll("input:checked")].map((i) => Number(i.value));
-          valeurs[sp.cle] = ids.length ? ["L", ids] : null;
+          // À plat : ["L", 1, 2]. Une liste imbriquée (["L", [1, 2]]) fait
+          // lever le sandbox, qui grave son exception EN TEXTE dans la cellule.
+          valeurs[sp.cle] = ids.length ? ["L", ...ids] : null;
         } else if (sp.type === "checkbox") {
           valeurs[sp.cle] = c.checked;
         } else {
