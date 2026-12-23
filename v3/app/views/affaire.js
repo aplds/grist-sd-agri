@@ -14,6 +14,7 @@ import { verifieTaille, fmtTaille, LIMITE_PIECE_MO } from "../api.js";
 import { construitZip } from "../zip.js";
 import { controlesRegularite, controlesEnDefaut, LIBELLE_STATUT_CONTROLE, CLASSE_STATUT_CONTROLE, butoirInstruction } from "../controles.js";
 import { ouvreAtelier } from "../atelier.js";
+import { carteDelibere } from "./vote.js";
 import { suitProcedureR811_40 } from "../procedure.js";
 
 export function renderAffaire(cont, ctx) {
@@ -73,6 +74,10 @@ export function renderAffaire(cont, ctx) {
   // Jonction : plusieurs affaires jugées par une même décision, l'affaire
   // de tête portant la décision commune. Réversible à tout moment.
   colonneGauche.append(carteJonction(affaire, ctx));
+
+  // Délibéré : le scrutin secret des sanctions (R. 811-38, par renvoi
+  // du R. 812-24-1 du code rural), intégré à la fiche de l'affaire.
+  colonneGauche.append(carteDelibere(affaire, ctx));
 
   if (role.documents === true) {
     const carteDecisions = h("section", { class: "carte", id: "carte-decisions" },

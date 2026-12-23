@@ -236,8 +236,9 @@ téléchargeables et prévisualisables comme en production.
 ### Scrutin du délibéré (vote des membres)
 
 Le scrutin secret du délibéré (R. 811-38 du code de l'éducation, applicable
-par renvoi du R. 812-24-1 du code rural) se conduit depuis la vue **Vote**
-du widget principal et une page dédiée du membre (`public/vote.html`),
+par renvoi du R. 812-24-1 du code rural) se conduit depuis la carte
+**Délibéré** de la fiche de l'affaire (sans onglet dédié de la navigation)
+et une page dédiée du membre (`public/vote.html`),
 sur la même mécanique que l'espace de suivi : lien personnel à jeton,
 ACL en frontière, share pour l'unique écriture.
 
@@ -282,7 +283,7 @@ ACL en frontière, share pour l'unique écriture.
    lien : le scrutin ne révèle jamais les décomptes en cours.
 5. **Conduite** : le secrétaire prépare le scrutin par affaire (sanctions
    par sévérité décroissante, composition présente), génère les liens,
-   envoie un mail par membre présent (bouton de la vue Vote), ouvre puis
+   envoie un mail par membre présent (bouton de la carte Délibéré), ouvre puis
    clôture. Les membres votent (pour, contre, abstention : l'abstention
    compte contre l'adoption) ; la première sanction qui réunit la
    majorité des présents est prononcée, la question suivante se pose
@@ -292,8 +293,9 @@ ACL en frontière, share pour l'unique écriture.
    signé est établi, joint à chaque lien actif et classé au dossier de
    l'affaire (audience « Membre de la section » seulement, jamais publié
    dans la zone publique). Une démonstration fictive du scrutin est
-   disponible : vue Vote du widget principal avec `?demo=1`, page membre
-   avec `?demo=1` (états réglables par `?etat=`).
+   disponible : fiche de l'affaire du widget principal avec `?demo=1`
+   (carte Délibéré, puis page du délibéré), page membre avec `?demo=1`
+   (états réglables par `?etat=`).
 
 ## Utilisation
 
