@@ -22,6 +22,38 @@
   --radius-carte: 12px;
   --t-base: 15px;
   --t-petit: 13px;
+  --brand-hover: #1212ff;
+  --texte-inv: #ffffff;
+  color-scheme: light;
+}
+
+/* Thème sombre : suit le réglage du système de la personne concernée,
+   avec les jetons validés du back office (référentiel Scribae).
+   L'épi de Cérès suit l'encre du thème (noir en clair, blanc en sombre) ;
+   un logo d'établissement s'appuie sur sa version sombre (réglage
+   « logo_sombre »). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand: #8f92ff;
+    --brand-hover: #a3a6ff;
+    --brand-soft: #262a44;
+    --ink: #e9ebf1;
+    --ink-2: #c3c8d4;
+    --ink-muted: #9aa0af;
+    --border: #343a46;
+    --border-strong: #5d6472;
+    --bg: #1b1e26;
+    --bg-alt: #14161d;
+    --bg-page: #14161d;
+    --success: #7fd8a3;
+    --success-bg: #1e3b2b;
+    --info: #9dbcff;
+    --info-bg: #1f2b49;
+    --texte-inv: #14161d;
+    --ombre-carte: 0 2px 10px rgba(0, 0, 0, 0.3);
+    --ombre-carte-forte: 0 10px 30px rgba(0, 0, 0, 0.45);
+    color-scheme: dark;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -64,7 +96,9 @@ body {
   margin: 0; font-size: 18px; font-weight: 700; color: var(--ink);
 }
 .bandeau .sous-titre { margin: 0; font-size: var(--t-petit); color: var(--ink-muted); }
-.bandeau .logo { color: var(--brand); flex: none; }
+.bandeau .logo { color: var(--ink); flex: none; }
+.bandeau .logo-img { height: 34px; width: auto; max-width: 180px; object-fit: contain; }
+.pied .logo-img { height: 18px; width: auto; }
 .bandeau .badges { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 .bandeau .actions-aide { display: flex; gap: 8px; }
 
@@ -209,11 +243,11 @@ body {
 /* ---- boutons ---- */
 .btn {
   appearance: none; cursor: pointer; font: inherit; font-size: var(--t-petit); font-weight: 600;
-  border: 1px solid var(--brand); background: var(--brand); color: #ffffff;
+  border: 1px solid var(--brand); background: var(--brand); color: var(--texte-inv);
   border-radius: 8px; padding: 7px 14px;
   display: inline-flex; align-items: center; gap: 7px;
 }
-.btn:hover { background: #1212a1; }
+.btn:hover { background: var(--brand-hover); }
 .btn-secondaire { background: var(--bg); color: var(--brand); }
 .btn-secondaire:hover { background: var(--brand-soft); }
 .btn-icone { padding: 7px; }
@@ -270,7 +304,7 @@ body {
 /* ---- toast ---- */
 .toast {
   position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
-  background: var(--ink); color: #ffffff; font-size: var(--t-petit); font-weight: 600;
+  background: var(--ink); color: var(--texte-inv); font-size: var(--t-petit); font-weight: 600;
   padding: 9px 18px; border-radius: 999px; box-shadow: var(--ombre-carte-forte); z-index: 60;
 }
 

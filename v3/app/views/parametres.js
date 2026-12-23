@@ -8,6 +8,7 @@
 
 import { h, modal, alerte, annonce, champLibelle, fmtDate, aujourdhui } from "../ui.js";
 import { icone } from "../icons.js";
+import { logoCeres } from "../logo.js";
 import { moiId, setMoi, moiSecretaire, setMoiSecretaire, identiteGrist, roleActif } from "../roles.js";
 import {
   CLE_DUREE_PERSONNEL, CLE_DUREE_USAGER, DUREES_DEFAUT,
@@ -45,6 +46,7 @@ const SOUS_PAGES = [
   { id: "etablissement", label: "Établissement", groupe: "Outil" },
   { id: "assistant", label: "Assistant IA", groupe: "Outil" },
   { id: "depots", label: "Dépôts en ligne", groupe: "Outil" },
+  { id: "espace-public", label: "Espace public", groupe: "Outil" },
   { id: "partages", label: "Partages", groupe: "Outil" },
   { id: "roles-grist", label: "Rôles Grist", groupe: "Outil" },
   { id: "stats", label: "Rapport d'activité", groupe: "Outil" },
@@ -77,6 +79,7 @@ const PAGES = {
   etablissement: pageEtablissement,
   assistant: pageAssistant,
   depots: pageDepots,
+  "espace-public": pageEspacePublic,
   partages: pagePartages,
   "roles-grist": pageRolesGrist,
   stats: pageStats,
@@ -1676,6 +1679,93 @@ function pageDepots(ctx) {
       h("div", { style: "display:flex;gap:0.5rem;flex-wrap:wrap" }, bouton, boutonOff),
       zoneEtat,
       zoneOrphelins));
+}
+
+// ---- Outil : espace public (bandeau de la vue des personnes concernées) ----
+
+// Le bandeau de la vue publique se règle ici, dans Pub_Parametres (la seule
+// table que la vue lit) : nom affiché (clé « nom », « Cérès » par défaut),
+// mention sous le nom (clé « mention », « Consultation du dossier » par
+// défaut), logo (clé « logo ») et sa version pour thème sombre (clé
+// « logo_sombre »). Sans logo, la vue publique trace l'épi de Cérès à
+// l'encre du thème : noir en clair, blanc en sombre.
+function pageEspacePublic(ctx) {
+  const { store } = ctx;
+  const peutEcrire = roleActif().ecriture;
+  const lecture = (cle) => {
+    const l = store.table("Pub_Parametres").find((p) => p.fields.Cle === cle);
+    return l ? String(l.fields.Valeur || "") : "";
+  };
+  const inpNom = h("input", { type: "text", value: lecture("nom"), placeholder: "Cérès", style: "width:100%" });
+  const inpMention = h("input", { type: "text", value: lecture("mention"), placeholder: "Consultation du dossier", style: "width:100%" });
+  const inpLogo = h("input", { type: "text", value: lecture("logo"), placeholder: "Adresse du fichier (URL) — vide : épi de Cérès", style: "width:100%" });
+  const inpLogoSombre = h("input", { type: "text", value: lecture("logo_sombre"), placeholder: "Adresse du logo pour thème sombre (facultatif)", style: "width:100%" });
+  // Aperçu : le bandeau tel que la vue publique le rendra, en thème clair
+  // puis en thème sombre (la version sombre du logo y prend la place).
+  const apercuBandeau = (sombre) => {
+    const fond = h("div", {
+      style: "display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:8px;border:1px solid " +
+        (sombre ? "#343a46" : "#dddddd") + ";background:" + (sombre ? "#1b1e26" : "#ffffff") +
+        ";color:" + (sombre ? "#e9ebf1" : "#161616"),
+    });
+    const custom = inpLogo.value.trim();
+    const sombreCustom = inpLogoSombre.value.trim();
+    let marque;
+    if (custom) {
+      marque = h("img", { src: sombre && sombreCustom ? sombreCustom : custom, alt: "", style: "height:34px;width:auto;max-width:180px;object-fit:contain" });
+    } else {
+      marque = logoCeres(34);
+      marque.style.color = sombre ? "#e9ebf1" : "#161616";
+    }
+    const nom = inpNom.value.trim() || "Cérès";
+    const mention = inpMention.value.trim() || "Consultation du dossier";
+    fond.append(marque,
+      h("div", {},
+        h("p", { style: "margin:0;font-weight:700" }, nom),
+        h("p", { style: "margin:0;font-size:13px" }, mention)));
+    return fond;
+  };
+  const zoneClair = h("div");
+  const zoneSombre = h("div");
+  const majApercu = () => {
+    zoneClair.replaceChildren(apercuBandeau(false));
+    zoneSombre.replaceChildren(apercuBandeau(true));
+  };
+  [inpNom, inpMention, inpLogo, inpLogoSombre].forEach((i) => i.addEventListener("input", majApercu));
+  majApercu();
+  const zoneEtat = h("p", { class: "muted petit", role: "status" });
+  const bouton = h("button", {
+    class: "btn btn-petit",
+    disabled: !peutEcrire || null,
+    title: peutEcrire ? null : "Action réservée au secrétariat (rôle en lecture)",
+    onclick: async () => {
+      try {
+        await ecritParametrePublic(ctx, "nom", inpNom.value.trim());
+        await ecritParametrePublic(ctx, "mention", inpMention.value.trim());
+        await ecritParametrePublic(ctx, "logo", inpLogo.value.trim());
+        await ecritParametrePublic(ctx, "logo_sombre", inpLogoSombre.value.trim());
+        await ctx.recharge();
+        zoneEtat.textContent = "Bandeau enregistré : la vue publique l'affiche à sa prochaine ouverture.";
+        annonce("Espace public enregistré.");
+      } catch (e) {
+        alerte(document.body, String(e.message || e));
+      }
+    },
+  }, icone("check"), "Enregistrer");
+  return panneau("Espace public",
+    "Le bandeau de l'espace en ligne des personnes concernées : nom affiché, mention, logo et sa version pour thème sombre. Les réglages vivent dans Pub_Parametres, que la vue publique lit seule ; sans réglage, elle affiche « Cérès », la mention « Consultation du dossier » et l'épi de Cérès à l'encre du thème (noir en clair, blanc en sombre).",
+    h("div", { style: "display:grid;gap:0.5rem;max-width:36rem" },
+      champLibelle("Nom affiché", inpNom),
+      champLibelle("Mention sous le nom", inpMention),
+      champLibelle("Logo (adresse du fichier)", inpLogo),
+      champLibelle("Logo pour thème sombre (facultatif)", inpLogoSombre),
+      bouton,
+      zoneEtat),
+    h("h2", { class: "titre-bloc", style: "margin-top:1rem" }, "Aperçu du bandeau"),
+    h("p", { class: "muted petit", style: "margin:0" }, "Thème clair"),
+    zoneClair,
+    h("p", { class: "muted petit", style: "margin:0.75rem 0 0" }, "Thème sombre"),
+    zoneSombre);
 }
 
 
