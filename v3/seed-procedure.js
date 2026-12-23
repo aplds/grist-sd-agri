@@ -40,84 +40,98 @@ export const CONDITIONS_DOC = [
 ];
 
 // ---------- Machine à états ----------
-// Une ligne par étape : l'état d'une affaire est le libellé de la dernière
-// étape dont l'acte déclencheur est enregistré ; l'étape initiale sert
-// d'état par défaut quand aucun acte n'existe encore. Les étapes marquées
-// optionnelles (l'appel) sont sautées par « prochaine action ».
+// Une ligne par étape : l'état d'une affaire est le libellé de l'étape
+// déclenchée par le DERNIER acte daté (lecture chronologique, schema.js) ;
+// l'étape initiale sert d'état par défaut quand aucun acte n'existe encore.
+// Les étapes marquées optionnelles (l'appel, le supplément, le renvoi)
+// sont sautées par « prochaine action » — sauf le renvoi, qui boucle vers
+// l'étape visée par son retour (colonne Retour_vers : nouvel examen).
+// Les ordres vont de dix en dix : la place entre les étapes permet
+// d'insérer sans renuméroter (la colonne Ordre est entière).
 
 const ETAPES_USAGERS_ORDINAIRE = [
-  ["Pré-saisine", "Signalement", 1, false,
+  ["Pré-saisine", "Signalement", 10, false,
     "Signalement ou PV de fraude reçu ; l'affaire n'est pas encore portée devant la section. R. 811-12, R. 812-24-2."],
-  ["Poursuite décidée", "Décision de poursuite", 2, false,
+  ["Poursuite décidée", "Décision de poursuite", 20, false,
     "R. 811-25 : décision du dirigeant (ou du ministre, ou du directeur d'école interne, R. 812-24-7)."],
-  ["Saisine", "Saisine", 3, false,
+  ["Reprise en voie ordinaire", "Retombée en voie ordinaire", 25, true,
+    "R. 811-40 : refus, silence ou rejet d'homologation de la proposition simplifiée — l'affaire, basculée en procédure ordinaire, reprend à la saisine de la section."],
+  ["Saisine", "Saisine", 30, false,
     "R. 811-26 : lettre de saisine au président de la section (nom, adresse, qualité, faits) et pièces justificatives."],
-  ["Communication", "Communication", 4, false,
+  ["Communication", "Communication", 40, false,
     "R. 811-27 : copie de la saisine au poursuivi (et aux responsables légaux si mineur), au dirigeant et au ministre ; information des victimes si faits 3° ou 4°."],
-  ["Instruction", "Désignation du rapporteur", 5, false,
+  ["Instruction", "Désignation du rapporteur", 50, false,
     "R. 812-24-6 : rapporteur et rapporteur adjoint désignés au sein de la commission par son président (R. 811-28 écarté par la transposition). Instruction dans les deux mois (R. 811-29)."],
-  ["Examen", "Séance", 6, false,
+  ["Examen", "Séance", 60, false,
     "R. 811-30 à R. 811-33 : convocation quinze jours au moins avant, quorum, lecture du rapport, observations, témoins, supplément d'instruction éventuel (un mois)."],
-  ["Délibéré", "Délibéré", 7, false,
+  ["Supplément d'instruction", "Supplément d'instruction", 65, true,
+    "R. 811-32 : supplément d'instruction ordonné avant de juger (un mois au plus) ; l'examen reprend à son terme."],
+  ["Renvoi d'examen", "Renvoi d'examen", 66, true,
+    "Renvoi de l'examen (absence justifiée du poursuivi, complément utile) : la procédure revient à l'étape Examen.", "Examen"],
+  ["Délibéré", "Délibéré", 70, false,
     "R. 811-38 : scrutin secret, la sanction la plus forte mise aux voix la première ; seuls les membres ayant assisté à toute la séance délibèrent, en présence du secrétaire."],
-  ["Décision rendue", "Décision", 8, false,
+  ["Décision rendue", "Décision", 80, false,
     "R. 811-13-1, R. 811-39 : décision motivée, signée du président de séance et du secrétaire ; nullités éventuelles."],
-  ["Notifiée", "Notification", 9, false,
+  ["Notifiée", "Notification", 90, false,
     "R. 811-39 : notification à date certaine, voies et délais de recours, affichage anonyme ; information des victimes (faits 3° ou 4°)."],
-  ["Appel", "Transmission au greffe", 10, true,
+  ["Appel", "Transmission au greffe", 100, true,
     "Si appel : information écrite des personnes et transmission du dossier au greffe (R. 712-44 transposé). Dernier geste tracé, l'appel lui-même est hors périmètre."],
-  ["Terminée", "Clôture", 11, false,
+  ["Terminée", "Clôture", 110, false,
     "Fin de suivi : délai d'appel de deux mois écoulé (R. 712-43 transposé) ou dossier transmis."],
 ];
 
 const ETAPES_USAGERS_SIMPLIFIEE = [
-  ["Pré-saisine", "Signalement", 1, false,
+  ["Pré-saisine", "Signalement", 10, false,
     "Signalement ou PV de fraude reçu. R. 811-12, R. 812-24-2."],
-  ["Proposition", "Proposition simplifiée", 2, false,
+  ["Proposition", "Proposition simplifiée", 20, false,
     "R. 811-40 : convocation à l'entretien (huit jours au moins), entretien avec un membre du collège des usagers, proposition de sanction."],
-  ["Entretien", "Entretien simplifié", 3, false,
+  ["Entretien", "Entretien simplifié", 30, false,
     "R. 811-40 : entretien ; le membre du collège des usagers assistant n'est pas éligible à la commission statuant sur la proposition."],
-  ["Réponse", "Réponse à la proposition", 4, false,
-    "Quinze jours pour accepter. Refus, silence ou rejet d'homologation : retombée vers la procédure ordinaire (basculer la procédure de l'affaire sur « Ordinaire »)."],
-  ["Homologation", "Décision", 5, false,
+  ["Réponse", "Réponse à la proposition", 40, false,
+    "Quinze jours pour accepter. Refus, silence ou rejet d'homologation : retombée vers la procédure ordinaire — basculer la procédure de l'affaire sur « Ordinaire », le bouton de la fiche enregistre l'acte « Retombée en voie ordinaire »."],
+  ["Homologation", "Décision", 50, false,
     "R. 811-40 : la commission statue sur la proposition (homologation ou refus, insusceptible de recours)."],
-  ["Notifiée", "Notification", 6, false,
+  ["Notifiée", "Notification", 60, false,
     "Notification de la décision d'homologation, voies et délais de recours."],
-  ["Appel", "Transmission au greffe", 7, true,
+  ["Appel", "Transmission au greffe", 70, true,
     "Si appel : transmission du dossier au greffe (R. 712-44 transposé)."],
-  ["Terminée", "Clôture", 8, false,
+  ["Terminée", "Clôture", 80, false,
     "Fin de suivi : délai d'appel de deux mois écoulé (R. 712-43 transposé)."],
 ];
 
 const ETAPES_EC_ORDINAIRE = [
-  ["Enregistrée", "Décision de poursuite", 1, false,
+  ["Enregistrée", "Décision de poursuite", 10, false,
     "R. 712-29 : poursuites du dirigeant ; ministre si le dirigeant est poursuivi ; engagement d'office du ministre après un mois de défaillance."],
-  ["Saisine", "Saisine", 2, false,
+  ["Saisine", "Saisine", 20, false,
     "R. 712-30 : lettre de saisine au président de la section et pièces recensées dans un bordereau récapitulatif."],
-  ["Communication", "Communication", 3, false,
+  ["Communication", "Communication", 30, false,
     "R. 712-31 : copie au poursuivi, au dirigeant et au ministre ; échange des mémoires entre parties ; information des personnes lésées (violence, racisme, discrimination, haine)."],
-  ["Instruction", "Commission d'instruction", 4, false,
+  ["Instruction", "Commission d'instruction", 40, false,
     "R. 812-24-16 : commission d'instruction de deux membres dont le rapporteur ; rapport dans le délai fixé par le président (quatre mois au plus, R. 712-33)."],
-  ["Rapport reçu", "Rapport d'instruction", 5, false,
+  ["Rapport reçu", "Rapport d'instruction", 50, false,
     "R. 712-33 : rapport transmis quinze jours francs avant l'audience ; clôture de l'instruction trois jours francs avant l'audience à défaut de décision."],
-  ["Audience", "Séance", 6, false,
+  ["Audience", "Séance", 60, false,
     "R. 712-34 à R. 712-37 : audience non publique, convocation quinze jours au moins avant, lecture du rapport, observations, témoins, supplément d'instruction éventuel (un mois)."],
-  ["Délibéré", "Délibéré", 7, false,
+  ["Supplément d'instruction", "Supplément d'instruction", 65, true,
+    "R. 712-37 : supplément d'instruction ordonné avant de juger (un mois au plus) ; l'audience reprend à son terme."],
+  ["Renvoi d'examen", "Renvoi d'examen", 66, true,
+    "Renvoi de l'audience (absence justifiée du poursuivi) : la procédure revient à l'étape Audience.", "Audience"],
+  ["Délibéré", "Délibéré", 70, false,
     "R. 712-38, R. 712-40 : scrutin secret, la sanction la plus forte mise aux voix la première ; nul ne délibère s'il n'a assisté à toute l'audience ; le secrétaire assiste."],
-  ["Décision rendue", "Décision", 8, false,
+  ["Décision rendue", "Décision", 80, false,
     "R. 712-41 : décision motivée aux mentions enrichies (audience non publique, visas, personnes entendues, noms des membres du délibéré), signée du président et du secrétaire."],
-  ["Notifiée", "Notification", 9, false,
+  ["Notifiée", "Notification", 90, false,
     "R. 712-41 : notification par LRAR, voies et délais de recours, affichage anonyme sur l'intranet."],
-  ["Appel", "Transmission au greffe", 10, true,
+  ["Appel", "Transmission au greffe", 100, true,
     "Si appel : information écrite des personnes et transmission du dossier au greffe du CNESERAAV (R. 712-44). L'appel est suspensif, sauf exécution immédiate décidée par la section (R. 712-45)."],
-  ["Terminée", "Clôture", 11, false,
+  ["Terminée", "Clôture", 110, false,
     "Fin de suivi : délai d'appel de deux mois écoulé (R. 712-43)."],
 ];
 
 export function seedEtapes() {
   const rows = [];
   const pousse = (voie, etapes) => {
-    for (const [libelle, declencheur, ordre, optionnelle, desc] of etapes) {
+    for (const [libelle, declencheur, ordre, optionnelle, desc, retour] of etapes) {
       rows.push({
         Voie: voie,
         Cle: voie + "/" + ordre,
@@ -125,6 +139,7 @@ export function seedEtapes() {
         Acte_declencheur: declencheur,
         Ordre: ordre,
         Optionnelle: optionnelle,
+        Retour_vers: retour || null,
         Description: desc,
       });
     }
@@ -210,7 +225,7 @@ const DOCS_USAGERS = [
   ["Audition", "Convocation des témoins", "",
     "Président de la commission", "Témoins",
     "", "Frais à la charge de l'établissement d'origine en cas de renvoi", "Si audition de témoins", "R. 811-33", 45],
-  ["Séance", "Renvoi d'examen de l'affaire (absence du poursuivi)", "Renvoi d'examen de l'affaire",
+  ["Renvoi d'examen", "Renvoi d'examen de l'affaire (absence du poursuivi)", "Renvoi d'examen de l'affaire",
     "La commission de discipline", "Poursuivi",
     "", "", "Si absence du poursuivi", "R. 811-31", 46],
   ["Supplément d'instruction", "Supplément d'instruction", "Supplément d'instruction",
@@ -321,7 +336,7 @@ const DOCS_EC = [
   ["Convocation", "Convocation des parties à l'audience", "",
     "Président de la section", "Poursuivi, auteur des poursuites",
     "Date certaine", "15 jours au moins avant", "Toujours", "R. 712-35", 47],
-  ["Séance", "Renvoi d'examen de l'affaire (absence justifiée)", "Renvoi d'examen de l'affaire — enseignants-chercheurs",
+  ["Renvoi d'examen", "Renvoi d'examen de l'affaire (absence justifiée)", "Renvoi d'examen de l'affaire — enseignants-chercheurs",
     "La formation de jugement", "Poursuivi",
     "", "", "Si absence justifiée du poursuivi", "R. 712-35", 48],
   ["Supplément d'instruction", "Supplément d'instruction", "Supplément d'instruction",

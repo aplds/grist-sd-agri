@@ -21,10 +21,13 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
 - **File des affaires** par section, triée par prochaine échéance ; le
   secrétaire déclaré titulaire d'affaires (Paramètres, Attribution) ne voit
   que les siennes. Filtres d'état en un clic, recherche par numéro, nom ou
-  INE. L'état d'une affaire n'est jamais saisi à la main, il découle des
-  actes.
+  INE. L'état d'une affaire n'est jamais saisi à la main, il découle du
+  dernier acte daté : un renvoi d'examen, un supplément d'instruction ou
+  une retombée en voie ordinaire (R. 811-40) ramènent la procédure à
+  l'étape visée, et la prochaine action suit.
 - **Nouvelle affaire** : une vue entière enregistre l'affaire (numéro
-  automatique, personne poursuivie existante ou nouvelle avec son INE et sa
+  automatique selon le gabarit de l'établissement, personne poursuivie
+  existante ou nouvelle avec son INE et sa
   date de naissance, victime éventuelle choisie dans l'annuaire et rattachée
   d'office), crée l'acte de saisine et, si un fichier est fourni,
   le range dans le dossier Saisine ; la fiche s'ouvre aussitôt.
@@ -81,8 +84,9 @@ seule, avec des données d'exemple, dans n'importe quel navigateur.
   d'écriture groupés (tous les membres, président, vice-président,
   secrétariat) ; secrétaires, attribution des affaires, personnes (répertoire
   avec recherche plein texte et coordonnées complètes), destinataires ; Bibliothèque : suivi des décisions, trames ;
-  Outil : établissement, assistant IA, statistiques, données, import,
-  profil). Chaque ligne des listes s'édite (crayon) et se supprime
+  Outil : établissement (dont le gabarit de numérotation des affaires,
+  avec aperçu du prochain numéro), assistant IA, statistiques, données,
+  import, profil). Chaque ligne des listes s'édite (crayon) et se supprime
   (corbeille, confirmation avec détail des liens emportés).
   Les destinataires et le
   profil sont à la main de tous les secrétaires, le reste des

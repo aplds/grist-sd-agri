@@ -92,6 +92,8 @@ const MOTIFS = [
 
 // Délais et seuils du plan v3 (section 2.6). La phase 2 y puise ; rien en dur.
 const PARAMETRES = [
+  ["Format de numérotation des affaires", "format_numero", "Numérotation", "{PREFIXE}-{AAAA}-{NNN}",
+    "Gabarit du numéro des nouvelles affaires. Jetons : {PREFIXE} l'acronyme de l'établissement, {AA} l'année sur deux chiffres, {AAAA} l'année complète, {N} la séquence sans zéro de tête, {NN} sur deux chiffres, {NNN} sur trois chiffres. La séquence reprend toujours le plus grand numéro de l'année en cours, jamais un numéro libre."],
   ["Prescription de l'action disciplinaire (personnels)", "prescription_annees", "Prescription", "3",
     "Durée au-delà de laquelle l'action disciplinaire est prescrite pour un personnel, à compter de la date de connaissance des faits (code général de la fonction publique, art. L. 532-2). Ne concerne pas les usagers. Valeur en années."],
   ["Délai minimal avant la séance", "delai_convocation_jours", "Délais", "15",

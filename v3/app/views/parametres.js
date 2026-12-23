@@ -27,6 +27,7 @@ import { numeroerActes, registreActes, COLONNES_REGISTRE } from "../registre.js"
 import { boutonExportListe } from "../exports.js";
 import { pageImportTableur } from "../import-tableur.js";
 import { actif, journal, videJournal, serveur, setServeur, diagnostique, effaceEtat, sauveEtat } from "../autonome.js";
+import { formatNumero, prochainNumero, normaliseFormatNumero } from "../numero.js";
 import { anneauSVG, camembertSVG, colonnesSVG, barresHTML, legendeHTML } from "../graphes.js";
 
 const STYLE_CHAMP_IA = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:0.2rem;box-sizing:border-box";
@@ -1349,6 +1350,18 @@ function pageEtablissement(ctx) {
     controles[cle] = h("input", { type: "text", value: String((etab && etab.fields[cle]) || ""), style: STYLE_CHAMP_IA, autocomplete: "off" });
   }
   const inpTutelle = h("input", { type: "text", value: String((etab && etab.fields.Tutelle) || "Ministère chargé de l'agriculture"), disabled: true, style: STYLE_CHAMP_IA });
+  // Gabarit de numérotation (Catalogues, Paramètre format_numero) :
+  // l'aperçu « Prochain numéro » se recalcule à la frappe, sur le gabarit
+  // comme sur l'acronyme.
+  const inpFormat = h("input", { type: "text", value: formatNumero(store), style: STYLE_CHAMP_IA, autocomplete: "off" });
+  const apercuNumero = h("p", { class: "muted petit", style: "margin:0" }, "");
+  const majApercuNumero = () => {
+    apercuNumero.textContent = "Prochain numéro : " + prochainNumero(store.affaires(),
+      normaliseFormatNumero(inpFormat.value), controles.Acronyme.value.trim(), String(new Date().getFullYear()));
+  };
+  inpFormat.addEventListener("input", majApercuNumero);
+  controles.Acronyme.addEventListener("input", majApercuNumero);
+  majApercuNumero();
   const selEntete = h("select", { style: STYLE_CHAMP_IA },
     ...ENTETES_DOCUMENT.map((m) => h("option", { value: m, selected: (etab && etab.fields.Entete_documents) === m || null }, m)));
   const btn = h("button", { class: "btn btn-petit", style: "margin-top:0.6rem", onclick: async () => {
@@ -1357,6 +1370,17 @@ function pageEtablissement(ctx) {
       for (const [cle] of CHAMPS_ETAB) valeurs[cle] = controles[cle].value.trim();
       if (!etab) await ctx.api.create("Etablissement", valeurs);
       else await ctx.api.update("Etablissement", etab.id, valeurs);
+      // Le gabarit vit dans Catalogues (Paramètre format_numero) : ligne
+      // mise à jour si elle existe, créée sinon (document amorcé avant
+      // le paramètre).
+      const ligneFormat = store.table("Catalogues")
+        .find((r) => r.fields.Categorie === "Paramètre" && r.fields.Cle === "format_numero");
+      const valeurFormat = normaliseFormatNumero(inpFormat.value);
+      if (ligneFormat) await ctx.api.update("Catalogues", ligneFormat.id, { Valeur: valeurFormat });
+      else await ctx.api.create("Catalogues", {
+        Categorie: "Paramètre", Libelle: "Format de numérotation des affaires",
+        Groupe: "Numérotation", Cle: "format_numero", Valeur: valeurFormat,
+      });
       await ctx.recharge();
       annonce("Établissement enregistré.");
     } catch (e) {
@@ -1368,6 +1392,8 @@ function pageEtablissement(ctx) {
     h("div", { style: "display:grid;gap:0.7rem" },
       champLibelle("Dénomination", controles.Denomination),
       champLibelle("Acronyme (numérotation des affaires)", controles.Acronyme),
+      champLibelle("Gabarit des numéros d'affaires", inpFormat),
+      apercuNumero,
       champLibelle("Tutelle (verrouillée)", inpTutelle),
       champLibelle("Adresse", controles.Adresse),
       champLibelle("Code postal", controles.Code_postal),
@@ -1577,7 +1603,7 @@ function pageDonnees(ctx) {
   let panneauMaj = null;
   if (!DEMO) {
     const zoneMaj = h("p", { class: "muted petit", role: "status", id: "etat-maj-schema" },
-      "Le document est comparé au schéma de l'outil : les tables et colonnes manquantes sont créées, les formules périmées sont mises à jour, les données existantes ne sont jamais modifiées.");
+      "Le document est comparé au schéma de l'outil : les tables, colonnes, étapes et paramètres manquants sont créés, les formules et listes périmées sont mises à jour ; seuls les ordres des étapes (configuration) sont recalés, les affaires ne sont jamais modifiées.");
     const btnMaj = h("button", {
       class: "btn btn-secondaire btn-petit", id: "btn-maj-schema",
       onclick: async () => {
@@ -1590,6 +1616,8 @@ function pageDonnees(ctx) {
           if (rapport.createdTables.length) parties.push("tables créées : " + rapport.createdTables.join(", "));
           if (rapport.addedColumns.length) parties.push("colonnes ajoutées : " + rapport.addedColumns.join(", "));
           if (rapport.updatedFormulas && rapport.updatedFormulas.length) parties.push("formules mises à jour : " + rapport.updatedFormulas.join(", "));
+          if (rapport.addedRows && rapport.addedRows.length) parties.push("lignes de configuration ajoutées : " + rapport.addedRows.join(", "));
+          if (rapport.rescaledEtapes) parties.push("ordres des étapes recalés : " + rapport.rescaledEtapes);
           if (rapport.errors && rapport.errors.length) parties.push("erreurs : " + rapport.errors.join(" ; "));
           zoneMaj.textContent = parties.length ? "Document mis à jour — " + parties.join(" · ") : "Document déjà à jour : rien à créer.";
           annonce("Document mis à jour.");
@@ -1602,7 +1630,7 @@ function pageDonnees(ctx) {
       },
     }, icone("rafraichir"), "Mettre le document à jour");
     panneauMaj = panneau("Mise à jour du document",
-      "Après une évolution de l'outil, un document plus ancien peut manquer de tables ou de colonnes (l'assistant IA échoue alors à l'enregistrement), ou porter des formules périmées. La mise à jour crée ce qui manque et rafraîchit les formules : aucune donnée existante n'est modifiée ni supprimée, et la relancer ne recrée rien.",
+      "Après une évolution de l'outil, un document plus ancien peut manquer de tables, de colonnes, d'étapes ou de paramètres (l'assistant IA échoue alors à l'enregistrement), ou porter des formules et des listes périmées. La mise à jour crée ce qui manque et rafraîchit les formules ; seuls les ordres des étapes, données de configuration, sont recalés : aucune affaire n'est modifiée ni supprimée, et la relancer ne recrée rien.",
       h("div", { style: "display:flex;gap:var(--es-2);align-items:center;flex-wrap:wrap" }, btnMaj),
       zoneMaj);
   }

@@ -313,6 +313,14 @@ function confirmeBasculeOrdinaire(affaire, ctx) {
       // Voie_procedure est une colonne formule : le document la recalcule
       // depuis Section et Procedure, on n'écrit que la procédure.
       await ctx.api.update("Affaires", affaire.id, { Procedure: "Ordinaire" });
+      // L'acte daté porte la retombée : sans lui, l'état resterait figé sur
+      // la dernière étape de la voie simplifiée (lecture chronologique).
+      await ctx.api.create("Actes", {
+        Affaire: affaire.id,
+        Type: "Retombée en voie ordinaire",
+        Date: aujourdhui(),
+        Objet: "Refus, rejet ou silence sur l'homologation : retombée en voie ordinaire (R. 811-40).",
+      });
       await ctx.recharge();
       annonce("Affaire basculée dans la voie ordinaire.");
     },

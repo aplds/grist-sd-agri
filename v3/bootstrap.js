@@ -61,7 +61,7 @@ export const SEEDS = [
 ];
 
 export async function bootstrapDoc(api, log = () => {}) {
-  const report = { createdTables: [], addedColumns: [], updatedFormulas: [], seeded: {}, errors: [] };
+  const report = { createdTables: [], addedColumns: [], updatedFormulas: [], seeded: {}, addedRows: [], rescaledEtapes: 0, errors: [] };
   const { structure, references, formules } = passes();
 
   // 1. État existant.
@@ -147,6 +147,36 @@ export async function bootstrapDoc(api, log = () => {}) {
   }
   if (report.updatedFormulas.length) log("formules mises à jour : " + report.updatedFormulas.join(", "));
 
+  // 3ter. Listes de choix périmées : comme les formules, les listes
+  //       (choices des colonnes Choice) ne sont écrites qu'à la création.
+  //       Un document amorcé avant une évolution garde donc ses anciens
+  //       états et types d'actes : chaque liste du schéma est comparée,
+  //       la colonne du document est alignée si elle diffère.
+  for (const t of TABLES) {
+    let docCols;
+    try { docCols = (await api.get("/tables/" + t.id + "/columns")).columns; }
+    catch { continue; }
+    for (const col of t.columns) {
+      let veut;
+      try { veut = JSON.parse(col.fields.widgetOptions || "{}").choices; } catch { continue; }
+      if (!veut) continue;
+      const docCol = docCols.find((c) => c.id === col.id);
+      if (!docCol) continue;
+      let actuel = {};
+      try { actuel = JSON.parse((docCol.fields && docCol.fields.widgetOptions) || "{}"); } catch { /* illisible : on réécrit */ }
+      if (JSON.stringify(actuel.choices) === JSON.stringify(veut)) continue;
+      const action = ["ModifyColumn", t.id, col.id, { widgetOptions: JSON.stringify({ ...actuel, choices: veut }) }];
+      try {
+        if (typeof api.applique === "function") await api.applique([action]);
+        else await api.post("/apply", [action]);
+        report.updatedFormulas.push(t.id + "." + col.id + " (liste)");
+      } catch (e) {
+        report.errors.push("liste non mise à jour : " + t.id + "." + col.id +
+          " (" + String((e && e.message) || e).slice(0, 120) + ")");
+      }
+    }
+  }
+
   // 4. Données de départ. Idempotent : une table déjà remplie est ignorée
   //    (reprise sur document initialisé).
   const index = {}; // table -> Map(valeur de la clé -> rowId)
@@ -168,6 +198,53 @@ export async function bootstrapDoc(api, log = () => {}) {
     index[seed.table] = buildIndex(seed, fresh);
     report.seeded[seed.table] = created.length + " lignes";
     log("seed " + seed.table + " : " + created.length);
+  }
+
+  // 5. Étapes et paramètres : données de configuration qui évoluent
+  //    avec l'outil, mais que la passe 4 ignore sur un document déjà
+  //    rempli. Les ordres de l'ancienne échelle (1, 2, 3...) sont recalés
+  //    de dix en dix (10, 20, 30...) ; puis les étapes et paramètres
+  //    manquants sont ajoutés. Aucune ligne existante n'est modifiée
+  //    au-delà de l'ordre et de la clé, aucune affaire n'est touchée.
+  try {
+    const etapesDoc = (await api.get("/tables/Etapes/records")).records;
+    if (etapesDoc.some((r) => (r.fields.Ordre || 0) > 0 && (r.fields.Ordre || 0) < 10)) {
+      const aRecaler = etapesDoc.filter((r) => {
+        const m = String(r.fields.Cle || "").match(/^(.*)\/(\d+)$/);
+        return m && Number(m[2]) > 0 && Number(m[2]) < 10;
+      }).map((r) => {
+        const m = String(r.fields.Cle || "").match(/^(.*)\/(\d+)$/);
+        const n = Number(m[2]) * 10;
+        return { id: r.id, fields: { Ordre: n, Cle: m[1] + "/" + n } };
+      });
+      for (let i = 0; i < aRecaler.length; i += 10) {
+        await api.patch("/tables/Etapes/records", { records: aRecaler.slice(i, i + 10) });
+      }
+      report.rescaledEtapes = aRecaler.length;
+      if (aRecaler.length) log("étapes recalées : " + aRecaler.length);
+    }
+    const clesEtapes = new Set((await api.get("/tables/Etapes/records")).records
+      .map((r) => String(r.fields.Cle || "")));
+    const etapesManquantes = seedEtapes().filter((r) => !clesEtapes.has(r.Cle));
+    if (etapesManquantes.length) {
+      for (let i = 0; i < etapesManquantes.length; i += 10) {
+        await api.post("/tables/Etapes/records", { records: etapesManquantes.slice(i, i + 10).map((r) => ({ fields: r })) });
+      }
+      report.addedRows.push(...etapesManquantes.map((r) => "Etapes/" + r.Cle));
+      log("étapes ajoutées : " + etapesManquantes.map((r) => r.Cle).join(", "));
+    }
+    const clesCatalogues = new Set((await api.get("/tables/Catalogues/records")).records
+      .map((r) => String(r.fields.Cle || "")));
+    const paramsManquants = seedCatalogues().filter((r) => r.Categorie === "Paramètre" && !clesCatalogues.has(r.Cle));
+    if (paramsManquants.length) {
+      for (let i = 0; i < paramsManquants.length; i += 10) {
+        await api.post("/tables/Catalogues/records", { records: paramsManquants.slice(i, i + 10).map((r) => ({ fields: r })) });
+      }
+      report.addedRows.push(...paramsManquants.map((r) => "Catalogues/" + r.Cle));
+      log("paramètres ajoutés : " + paramsManquants.map((r) => r.Cle).join(", "));
+    }
+  } catch (e) {
+    report.errors.push("étapes/paramètres non mis à jour : " + String((e && e.message) || e).slice(0, 120));
   }
 
   return report;

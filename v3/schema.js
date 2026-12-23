@@ -29,6 +29,7 @@ export const TYPES_ACTE = [
   "Proposition simplifiée",
   "Entretien simplifié",
   "Réponse à la proposition",
+  "Retombée en voie ordinaire",
   "Saisine",
   "Communication",
   "Échange de mémoires",
@@ -41,6 +42,7 @@ export const TYPES_ACTE = [
   "Convocation",
   "Séance",
   "Supplément d'instruction",
+  "Renvoi d'examen",
   "Audition",
   "Récusation",
   "Délibéré",
@@ -430,10 +432,13 @@ export const TABLES = [
         id: "Etat", label: "État (dérivé des actes)",
         fields: {
           type: "Choice", isFormula: true,
-          widgetOptions: choice(["Pré-saisine", "Poursuite décidée", "Enregistrée", "Saisine", "Communication", "Instruction", "Examen", "Délibéré", "Décision rendue", "Homologation", "Notifiée", "Audience", "Rapport reçu", "Appel", "Terminée"]),
+          widgetOptions: choice(["Pré-saisine", "Poursuite décidée", "Reprise en voie ordinaire", "Enregistrée", "Saisine", "Communication", "Instruction", "Examen", "Supplément d'instruction", "Renvoi d'examen", "Délibéré", "Décision rendue", "Homologation", "Notifiée", "Audience", "Rapport reçu", "Appel", "Terminée"]),
           formula: dedent(`
-        # Machine à états déclarative (phase 2) : l'état est le libellé de la
-        # dernière étape atteinte, définie dans la table Etapes (éditable) ;
+        # Machine à états déclarative (phase 2) : la lecture est
+        # CHRONOLOGIQUE — l'état est le libellé de l'étape déclenchée par
+        # le dernier acte daté ; à égalité de date, l'étape la plus haute
+        # l'emporte. Les boucles de la procédure (renvoi d'examen,
+        # retombée en voie ordinaire après bascule) sont ainsi suivies ;
         # à défaut d'acte, c'est l'état de la première étape de la voie.
         voie = $Voie_procedure
         if not voie:
@@ -441,9 +446,11 @@ export const TABLES = [
         etapes = sorted(Etapes.lookupRecords(Voie=voie), key=lambda e: e.Ordre)
         if not etapes:
           return None
-        types = set(a.Type for a in Actes.lookupRecords(Affaire=$id))
-        atteintes = [e for e in etapes if e.Acte_declencheur in types]
-        etat = atteintes[-1].Libelle if atteintes else etapes[0].Libelle
+        declencheurs = {e.Acte_declencheur: e for e in etapes}
+        actes = sorted([a for a in Actes.lookupRecords(Affaire=$id)
+                        if a.Date and a.Type in declencheurs],
+                       key=lambda a: (a.Date, declencheurs[a.Type].Ordre))
+        etat = declencheurs[actes[-1].Type].Libelle if actes else etapes[0].Libelle
         # Un recours en cours suspend le cycle : l'affaire vit son appel,
         # même après la notification de la décision.
         recours = [r for r in Recours.lookupRecords(Affaire=$id) if (r.Issue or "En cours") == "En cours"]
@@ -453,20 +460,26 @@ export const TABLES = [
       },
       fml("Prochaine_action", "Prochaine action", "Text", `
         # Le geste suivant : enregistrer l'acte déclencheur de la prochaine
-        # étape non optionnelle. « — » quand la voie est parcourue.
+        # étape non optionnelle — lecture chronologique, comme Etat. Une
+        # étape de boucle (Renvoi d'examen) ramène à l'étape visée par
+        # Retour_vers : c'est elle, le prochain geste. « — » quand la voie
+        # est parcourue.
         voie = $Voie_procedure
         if not voie:
           return None
         etapes = sorted(Etapes.lookupRecords(Voie=voie), key=lambda e: e.Ordre)
-        types = set(a.Type for a in Actes.lookupRecords(Affaire=$id))
-        derniere = None
-        for e in etapes:
-          if e.Acte_declencheur in types:
-            derniere = e
-        if derniere is None:
+        declencheurs = {e.Acte_declencheur: e for e in etapes}
+        actes = sorted([a for a in Actes.lookupRecords(Affaire=$id)
+                        if a.Date and a.Type in declencheurs],
+                       key=lambda a: (a.Date, declencheurs[a.Type].Ordre))
+        if not actes:
           suivante = etapes[0] if etapes else None
         else:
-          suivante = next((e for e in etapes if e.Ordre > derniere.Ordre and not e.Optionnelle), None)
+          derniere = declencheurs[actes[-1].Type]
+          if getattr(derniere, "Retour_vers", None):
+            suivante = next((e for e in etapes if e.Libelle == derniere.Retour_vers), None)
+          else:
+            suivante = next((e for e in etapes if e.Ordre > derniere.Ordre and not e.Optionnelle), None)
         if suivante is None:
           return "—"
         return "Enregistrer : " + (suivante.Acte_declencheur or "?") + " (" + suivante.Libelle + ")"
@@ -915,6 +928,9 @@ export const TABLES = [
       col("Acte_declencheur", "Acte déclencheur", { type: "Choice", widgetOptions: choice(TYPES_ACTE) }),
       col("Ordre", "Ordre", { type: "Int" }),
       col("Optionnelle", "Étape optionnelle", { type: "Bool" }),
+      // Boucles : une étape de renvoi ramène la procédure à l'étape visée
+      // (libellé exact) : « prochaine action » désigne alors son acte.
+      col("Retour_vers", "Retour vers (état)", { type: "Text" }),
       col("Description", "Description (fondement)", { type: "Text" }),
     ],
   },
