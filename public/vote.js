@@ -220,7 +220,11 @@ async function deposeBulletin(cle, jeton, questionId, choix, emp) {
   };
   const rep = await fetch(origine + "/api/s/" + encodeURIComponent(cle) + "/tables/Votes/records?jeton_=" + encodeURIComponent(jeton), {
     method: "POST",
-    credentials: "include",
+    // Sans session : Grist refuse les requêtes crédentiaillées venant d'un
+    // domaine non appairé (page publique hébergée hors instance) ; le share
+    // autorise par sa clé, l'habilitation porte sur le jeton d'URL, aucun
+    // cookie n'accompagne le bulletin.
+    credentials: "omit",
     headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
     body: JSON.stringify({ records: [{ fields: champs }] }),
   });
