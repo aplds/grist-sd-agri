@@ -478,6 +478,7 @@ export const CSS_DOCUMENT = [
   'body { font-family: "Segoe UI", system-ui, Arial, sans-serif; color: #161616; max-width: 21cm; margin: 0 auto; padding: 28px 22px; font-size: 11.5pt; line-height: 1.5; background: #fff; }',
   "p { margin: 0 0 10px; }",
   "table { border-collapse: collapse; } td, th { border: 1px solid #929292; padding: 4px 8px; }",
+  "p:empty::before { content: \"\\00a0\"; }",
   "p, li { orphans: 2; widows: 2; }",
   "h1, h2, h3 { break-after: avoid; }",
   "table { break-inside: avoid; }",

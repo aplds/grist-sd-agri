@@ -59,6 +59,7 @@
 }
 
 .doc-page p { margin: 0 0 10px; }
+.doc-page p:empty::before { content: "\00a0"; }
 .doc-page table { border-collapse: collapse; }
 .doc-page td, .doc-page th { border: 1px solid #929292; padding: 4px 8px; }
 /* Les blocs signature ne se coupent jamais entre deux pages. */
