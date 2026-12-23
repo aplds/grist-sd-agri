@@ -1,4 +1,4 @@
-// Vue Vote : préparation et conduite du scrutin secret du délibéré
+// Délibéré de l'affaire : préparation et conduite du scrutin secret
 // (R. 811-38 du code de l'éducation, applicable par renvoi du R. 812-24-1
 // du code rural). Le secrétaire n'a que deux gestes : ouvrir le scrutin,
 // le clôturer ; l'avancement (question courante) est une formule du
@@ -12,6 +12,7 @@
 
 import { h, annonce, modal, alerte, fmtDate, aujourdhui } from "../ui.js";
 import { icone } from "../icons.js";
+import { roleActif } from "../roles.js";
 import { pvPdf, lignePv } from "../pv.js";
 
 // Jeton opaque du lien de vote : 18 octets aléatoires en base64url
@@ -73,40 +74,48 @@ function copieTexte(texte) {
   return Promise.resolve();
 }
 
-// ---- Liste des scrutins ----
+// ---- Délibéré : carte de la fiche de l'affaire ----
 
-export function renderVotes(cont, ctx) {
-  const { store } = ctx;
-  const scrutins = [...store.table("Vote_Seances")]
-    .sort((a, b) => String(b.fields.Date_Seance || "").localeCompare(String(a.fields.Date_Seance || "")));
-  cont.append(
-    h("div", { class: "page-head" },
-      h("div", {},
-        h("h1", {}, "Vote du délibéré"),
-        h("p", { class: "muted" }, "Scrutin secret : sanctions mises au vote par sévérité décroissante, la première qui réunit la majorité des présents est prononcée.")),
-      h("button", {
-        class: "btn", id: "btn-nouveau-scrutin",
-        onclick: () => modaleNouveauScrutin(ctx),
-      }, icone("plus"), "Nouveau scrutin")));
-  if (!scrutins.length) {
-    cont.append(h("section", { class: "carte" },
-      h("p", { style: "margin:0" },
-        "Aucun scrutin pour l'instant. Un scrutin se prépare par affaire : les sanctions mises au vote, la composition présente de la formation, puis un lien de vote par membre présent.")));
-    return;
-  }
-  for (const s of scrutins) cont.append(carteScrutin(s, ctx));
+// État du scrutin : le même badge sur la carte de la fiche et la
+// page du délibéré.
+function etatScrutin(s) {
+  if (s.fields.Ouvert) return { libelle: "Délibéré", classe: "badge-orange" };
+  if (s.fields.PV_Genere) return { libelle: "Clôturé", classe: "badge-vert" };
+  return { libelle: "En préparation", classe: "badge-neutre" };
 }
 
-function carteScrutin(s, ctx) {
+// Carte Délibéré de la fiche de l'affaire : le scrutin secret vit dans
+// le dossier qu'il conclut, sans onglet dédié de la navigation. Un
+// résumé par scrutin (état, sanction retenue, votants prévus, PV), la
+// page du délibéré s'ouvre au clic ; le secrétariat peut ouvrir un
+// nouveau délibéré (second scrutin, par exemple après un appel).
+export function carteDelibere(affaire, ctx) {
   const { store } = ctx;
-  const affaire = store.parId("Affaires", s.fields.Dossier);
+  const scrutins = [...store.table("Vote_Seances")]
+    .filter((s) => s.fields.Dossier === affaire.id)
+    .sort((a, b) => String(b.fields.Date_Seance || "").localeCompare(String(a.fields.Date_Seance || "")));
+  const carte = h("section", { class: "carte", id: "carte-delibere" },
+    h("h3", { class: "titre-bloc" }, "Délibéré"),
+    h("p", { class: "muted petit", style: "margin:0.2rem 0 0.6rem" },
+      "Scrutin secret : la plus forte sanction qui réunit la majorité des présents est prononcée."));
+  if (!scrutins.length) carte.append(h("p", { class: "vide" },
+    "Aucun délibéré pour l'instant. Les sanctions mises au vote, la composition présente, puis un lien de vote par membre présent."));
+  else carte.append(...scrutins.map((s) => rangeeDelibere(s, ctx)));
+  if (roleActif().ecriture) carte.append(h("button", {
+    class: "btn btn-petit", id: "btn-nouveau-delibere",
+    onclick: () => modaleNouveauDelibere(affaire, ctx),
+  }, icone("plus"), "Nouveau délibéré"));
+  return carte;
+}
+
+// Résumé d'un scrutin dans la carte : même gabarit que l'ancienne
+// liste, cliquable vers la page du délibéré.
+function rangeeDelibere(s, ctx) {
   const etat = etatScrutin(s);
   return h("article", { class: "carte carte-cliquable", onclick: () => ctx.navigue("#/vote/" + s.id) },
     h("div", { style: "display:flex;justify-content:space-between;gap:var(--es-2);align-items:flex-start" },
       h("div", {},
-        h("p", { style: "margin:0;font-weight:600" },
-          (affaire && affaire.fields.Numero) || "affaire inconnue",
-          " — délibéré du " + fmtDate(s.fields.Date_Seance)),
+        h("p", { style: "margin:0;font-weight:600" }, "Délibéré du " + fmtDate(s.fields.Date_Seance)),
         h("p", { class: "muted petit", style: "margin:0" },
           s.fields.Sanction_retenue
             ? "Sanction retenue : " + s.fields.Sanction_retenue
@@ -117,48 +126,29 @@ function carteScrutin(s, ctx) {
       (s.fields.PV_Genere ? " — PV généré" : "")));
 }
 
-function etatScrutin(s) {
-  if (s.fields.Ouvert) return { libelle: "Délibéré", classe: "badge-orange" };
-  if (s.fields.PV_Genere) return { libelle: "Clôturé", classe: "badge-vert" };
-  return { libelle: "En préparation", classe: "badge-neutre" };
-}
-
-function modaleNouveauScrutin(ctx) {
-  const { store } = ctx;
-  const affaires = store.affaires().filter((a) => a.fields.Numero);
-  const selAffaire = h("select", {},
-    h("option", { value: "" }, "Choisir une affaire…"),
-    ...affaires.map((a) => h("option", { value: String(a.id) }, a.fields.Numero)));
-  const inpDate = h("input", { type: "date", value: aujourdhui() });
-  modal("Nouveau scrutin",
+// Création du scrutin depuis la fiche : l'affaire est connue, il ne
+// reste que la date du délibéré à régler.
+function modaleNouveauDelibere(affaire, ctx) {
+  const inpDate = h("input", { type: "date", value: aujourdhui(), id: "champ-date-delibere" });
+  modal("Nouveau délibéré",
     h("div", {},
       h("p", { style: "margin-top:0" },
-        "Le scrutin suit le délibéré d'une affaire : les sanctions mises au vote se règlent ensuite, de la plus forte (sévérité 1) à la plus légère."),
-      champLibelleRow("Affaire", selAffaire),
-      champLibelleRow("Date du délibéré", inpDate)),
+        "Scrutin secret de l'affaire n° " + (affaire.fields.Numero || affaire.id) +
+        " : les sanctions mises au vote se règlent ensuite, de la plus forte (sévérité 1) à la plus légère."),
+      h("div", { style: "margin:var(--es-3) 0" },
+        h("label", { for: "champ-date-delibere" }, "Date du délibéré"), inpDate)),
     [{
-      libelle: "Créer le scrutin",
+      libelle: "Créer le délibéré",
       fait: async () => {
-        const dossier = Number(selAffaire.value);
-        if (!dossier) throw new Error("Choisir l'affaire examinée.");
         if (!inpDate.value) throw new Error("Régler la date du délibéré.");
         const id = await ctx.api.create("Vote_Seances", {
-          Dossier: dossier, Date_Seance: inpDate.value,
+          Dossier: affaire.id, Date_Seance: inpDate.value,
           Ouvert: false, Sel_Seance: genereJeton(),
         });
         await ctx.recharge();
         ctx.navigue("#/vote/" + id);
       },
     }]);
-}
-
-// Variante locale de champLibelle : label au-dessus, marge verticale du
-// design system (la modale n'exige pas de grille).
-function champLibelleRow(libelle, controle) {
-  const id = controle.id || ("champ-vote-" + Math.random().toString(36).slice(2, 8));
-  controle.setAttribute("id", id);
-  return h("div", { style: "margin:var(--es-3) 0" },
-    h("label", { for: id }, libelle), controle);
 }
 
 // ---- Détail d'un scrutin ----
@@ -169,7 +159,7 @@ export function renderVote(cont, ctx) {
   if (!scrutin) {
     cont.append(h("section", { class: "carte" },
       h("p", { style: "margin:0" }, "Scrutin introuvable."),
-      h("button", { class: "btn btn-secondaire", onclick: () => ctx.navigue("#/vote") }, icone("retour"), "Retour aux scrutins")));
+      h("button", { class: "btn btn-secondaire", onclick: () => ctx.navigue("#/accueil") }, icone("retour"), "Retour aux affaires")));
     return;
   }
   const affaire = store.parId("Affaires", scrutin.fields.Dossier);
@@ -184,8 +174,8 @@ export function renderVote(cont, ctx) {
         h("p", { class: "muted petit", style: "margin:0" },
           h("button", {
             class: "btn btn-secondaire btn-petit",
-            onclick: () => ctx.navigue("#/vote"),
-          }, icone("retour"), "Scrutins"),
+            onclick: () => ctx.navigue("#/affaire/" + scrutin.fields.Dossier),
+          }, icone("retour"), "Fiche de l'affaire"),
           " " + (affaire ? affaire.fields.Numero : "affaire inconnue")),
         h("h1", {}, "Délibéré du " + fmtDate(scrutin.fields.Date_Seance)),
         h("p", { class: "muted" },
@@ -373,7 +363,7 @@ function carteLiens(scrutin, liens, ctx) {
             lien ? h("button", {
               class: "btn btn-secondaire btn-petit",
               onclick: () => { if (lien) copieTexte(lien); },
-            }, icone("copie"), "Copier le lien") : null,
+            }, icone("copier"), "Copier le lien") : null,
             (membre && membre.fields.Email && lien) ? h("button", {
               class: "btn btn-secondaire btn-petit",
               onclick: () => {
