@@ -110,7 +110,7 @@ export function carteDelibere(affaire, ctx) {
     h("p", { class: "muted petit", style: "margin:0.2rem 0 0.6rem" },
       "Scrutin secret : la plus forte sanction qui réunit la majorité des présents est prononcée."));
   if (!scrutins.length) carte.append(h("p", { class: "vide" },
-    "Aucun délibéré pour l'instant. Les sanctions mises au vote, la composition présente, puis un lien de vote par membre présent."));
+    "Aucun délibéré : la création met les sanctions au vote et génère un lien de vote par membre présent."));
   else carte.append(...scrutins.map((s) => rangeeDelibere(s, ctx)));
   if (roleActif().ecriture) carte.append(h("button", {
     class: "btn btn-petit", id: "btn-nouveau-delibere",
@@ -523,7 +523,7 @@ function modaleCloture(scrutin, ctx) {
   }
   const corps = h("div", {},
     h("p", { style: "margin-top:0" },
-      "La clôture fige le scrutin, calcule les décomptes, établit le procès-verbal (non signé, diffusion restreinte aux membres et au secrétariat), le joint à chaque lien de vote actif et le classe au dossier de l'affaire (audience « Membre de la section »)."),
+      "La clôture fige le scrutin, calcule les décomptes, établit le PV (non signé, diffusion restreinte aux membres et au secrétariat), le joint aux liens de vote actifs et le classe au dossier (audience « Membre de la section »)."),
     h("ul", { style: "margin:0;padding-left:1.2rem" },
       ...lignesResultat.map((r) => h("li", {},
         r.libelle + " : ",

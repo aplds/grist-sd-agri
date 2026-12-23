@@ -124,8 +124,8 @@ async function main() {
         // conservées (store.charge ne vide rien) : on le dit au pied
         // plutôt que d'avaler l'erreur en silence, le prochain cycle
         // réessaiera avec un jeton rafraîchi.
-        const pied = document.getElementById("pied-charge");
-        if (pied) pied.textContent = "rechargement impossible — données affichées conservées, nouvelle tentative au prochain cycle";
+        const pied = document.getElementById("pied");
+        if (pied) pied.title = "Rechargement impossible — données affichées conservées, nouvelle tentative au prochain cycle";
       }
     }, POLL_MS);
   }
@@ -219,30 +219,28 @@ function construisCoquille(racine) {
       btnNouvelle,
       h("div", { class: "bandeau-outils" }, identite, menuApparence)),
     h("main", { id: "contenu", class: "contenu" }),
-    h("footer", { class: "pied" },
-      h("span", {}, "Cérès — grist-sd-agri v3"),
-      h("button", { class: "pied-lien", id: "btn-apropos", onclick: ouvrirApropos }, "À propos"),
-      h("span", { id: "pied-charge" }, "")));
+    h("footer", { class: "pied", id: "pied" },
+      h("button", { class: "pied-lien", id: "btn-apropos", onclick: ouvrirApropos }, "Cérès v3")));
 }
 
 // Modale « À propos » : les livrables visibles du cahier des charges v3.
 function ouvrirApropos() {
   const points = [
-    "Accessibilité RGAA / WCAG 2.1 AA : onglets sémantiques, navigation clavier, annonces aria-live, contrastes vérifiés en clair comme en sombre.",
-    "Double thème clair / sombre, icônes SVG intégrées.",
-    "Dossiers : pièces au glisser-déposer, taille contrôlée, dépôts en ligne mis en quarantaine avant communication.",
-    "Génération de documents : trames filtrées par voie et public, palette des données de l'affaire, champs libres.",
-    "Vue publique de suivi des personnes concernées, par liens à jetons révocables et expirables.",
-    "Module de vote du délibéré : scrutin secret, procès-verbal automatique.",
-    "Chronologie des actes, messagerie interne du dossier, corbeille avec restauration, textes applicables embarqués.",
-    "Qualité : auto-audits qualité et design (8 contrôles chacun), intégration continue GitHub Actions, recettes automatisées du widget.",
+    "Accessibilité : navigation clavier, contrastes vérifiés en clair et en sombre.",
+    "Thème clair / sombre.",
+    "Pièces au glisser-déposer ; dépôts en ligne en quarantaine avant communication.",
+    "Documents générés depuis les trames, avec la palette des données de l'affaire.",
+    "Suivi public des personnes concernées, par liens révocables et expirables.",
+    "Vote du délibéré : scrutin secret, procès-verbal automatique.",
+    "Textes applicables embarqués, corbeille avec restauration.",
+    "Auto-audits qualité et design, intégration continue.",
   ];
   modal("À propos de Cérès",
     h("div", {},
       h("ul", { style: "margin:0;padding-left:1.1rem;display:grid;gap:0.4rem;font-size:var(--t-sm)" },
         ...points.map((p) => h("li", {}, p))),
       h("p", { class: "muted", style: "font-size:var(--t-sm);margin:0.8rem 0 0" },
-        "Widget Grist et page de démonstration hors ligne. Dépôt public : aucune donnée personnelle, aucun document de développement versionné.")));
+        "Widget Grist et page de démonstration. Dépôt public : aucune donnée personnelle.")));
 }
 // Onglet de navigation : rôle « tab », focus au clavier par flèches
 // (gauche/droite, début/fin), activation par Entrée ou clic.
@@ -303,8 +301,8 @@ function rend() {
     : route === "vote" && ctx.params.id ? "Délibéré de l'affaire"
     : noms[route] || "Affaires";
   annonce("Vue « " + libelleVue + " » affichée.");
-  const pied = document.getElementById("pied-charge");
-  if (pied) pied.textContent = "données du " + (store.chargeLe || new Date()).toLocaleTimeString("fr-FR");
+  const pied = document.getElementById("pied");
+  if (pied) pied.title = "Données du " + (store.chargeLe || new Date()).toLocaleTimeString("fr-FR");
 }
 
 // Identité du bandeau : nom du profil reconnu (« qui suis-je », lu du

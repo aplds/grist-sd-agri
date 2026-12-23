@@ -77,7 +77,7 @@ export function renderSeances(cont, ctx) {
   cont.append(h("div", { class: "page-head" },
     h("div", {},
       h("h1", {}, "Séances"),
-      h("p", { class: "muted" }, "Séances programmées et échéances des affaires : l'agenda du mois ou de la semaine, la liste, l'export d'agenda.")),
+      h("p", { class: "muted" }, "L'agenda du mois ou de la semaine, la liste des séances, l'export.")),
     h("div", { class: "page-head-actions" }, bascule, vueSeances() === "agenda" ? granulo : null, btnExport, btnIcs, btnNouvelle)));
 
   if (!seances.length && vueSeances() === "liste") {

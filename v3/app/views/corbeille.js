@@ -84,9 +84,8 @@ export function renderCorbeille(cont, ctx) {
         }, icone("restaurer"))))))));
 
   cont.append(h("p", { class: "muted petit", style: "margin-top:0.8rem" },
-    "Vider la corbeille supprime définitivement les fichiers de toutes les pièces ",
-    "non référencées du document (bordereau compris). Cette action est manuelle ",
-    "et ne se lance jamais d'elle-même."));
+    "Vider la corbeille supprime définitivement les fichiers des pièces ",
+    "non référencées du document (bordereau compris). Ce geste reste manuel."));
 }
 
 function liensFichier(p, ctx) {

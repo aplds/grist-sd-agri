@@ -130,7 +130,7 @@ export function controlesRegularite(store, affaire) {
   // 1. Prescription — ou son absence.
   if (!d.prescription.applicable) {
     out.push(controle("prescription", "Prescription", STATUTS.info,
-      "Les poursuites engagées à l'égard d'un usager ne sont pas soumises à prescription. Le délai de trois ans n'efface que certaines sanctions du dossier : " +
+      "Les poursuites contre un usager ne se prescrivent pas. Le délai de trois ans n'efface que certaines sanctions : " +
       d.effacement.sanctions.toLowerCase() + "."));
   } else {
     out.push(controle("prescription", "Prescription", STATUTS.info,
@@ -318,7 +318,7 @@ export function controlesRegularite(store, affaire) {
   const convocation = convocations.length ? convocations[convocations.length - 1] : null;
   if (!seanceExam) {
     out.push(controle("convocation", "Convocation", STATUTS.info,
-      "Aucune séance n'est encore planifiée : la convocation se dattera lorsqu'elle le sera."));
+      "Aucune séance planifiée : la convocation se datera de celle-ci."));
   } else if (!convocation) {
     out.push(controle("convocation", "Convocation", STATUTS.manquant,
       "L'affaire est inscrite à la séance du " + fmtDate(seanceExam.fields.Date) + ", mais aucune convocation n'est datée."));
