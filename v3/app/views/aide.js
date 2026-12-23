@@ -23,7 +23,7 @@ const GUIDE = [
     id: "prise", titre: "Prise en main", icone: "accueil",
     blocs: [
       { t: "L'écran", p: [
-        "Le bandeau porte la marque, les onglets (Affaires, Séances, Archives, Corbeille, Textes, Paramètres, Aide), le bouton Nouvelle affaire, le thème clair ou sombre et le bouton Rafraîchir, qui relit les données du document Grist.",
+        "Le bandeau tient sur une ligne : la marque, les onglets (Affaires, Séances, Archives, Corbeille, Textes, Paramètres, Aide), le bouton Nouvelle affaire et votre identité. L'apparence suit Grist par défaut ; cliquez sur votre nom pour la régler (suivre Grist, clair ou sombre), réglage personnel gardé par votre navigateur. Les données du document se relisent toutes les vingt secondes : il n'y a plus de bouton Rafraîchir.",
       ] },
       { t: "Enregistrement immédiat", p: [
         "Tout ce qui se saisit s'enregistre dès la validation du champ : il n'y a pas de bouton Enregistrer, et rien ne se perd en changeant d'onglet.",

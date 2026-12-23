@@ -9,7 +9,7 @@ import { Store } from "./store.js";
 import { h, annonce } from "./ui.js";
 import { icone } from "./icons.js";
 import {
-  roleActif, appliqueTheme, basculeTheme, themeCourant, sectionsVisibles, moiId,
+  roleActif, appliqueTheme, prefTheme, regleTheme, noteThemeGrist, sectionsVisibles, moiId,
   rattacheIdentite, identiteGrist,
 } from "./roles.js";
 import { logoCeres } from "./logo.js";
@@ -36,6 +36,14 @@ window.addEventListener("error", (e) => window.__sdErreurs.push(String(e.message
 
 async function main() {
   appliqueTheme();
+  // Sans réglage personnel, l'apparence suit le système en direct
+  // (l'ancien bouton Sombre du bandeau disparaît ; sous Grist, c'est
+  // noteThemeGrist, branché plus loin, qui mène).
+  try {
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (!prefTheme()) appliqueTheme();
+    });
+  } catch (e) { /* rien */ }
   brancheSelectsRecherche();
   const racine = document.getElementById("app");
 
@@ -59,6 +67,9 @@ async function main() {
     window.__SD_API = api;
   } else {
     api = new ApiGrist();
+    // Grist annonce son apparence (clair/sombre) : sans réglage
+    // personnel, l'outil la suit, comme le reste du document.
+    if (globalThis.grist?.onThemeChange) globalThis.grist.onThemeChange((t) => noteThemeGrist(t?.appearance));
     try {
       await api.boot();
     } catch (e) {
@@ -108,33 +119,69 @@ async function main() {
 function construisCoquille(racine) {
   racine.replaceChildren();
 
-  // ---- Outils du bandeau : thème, rafraîchissement ----
-  // Plus de sélecteur de rôle ni de périmètre : l'identité et les droits
-  // viennent du compte Grist (rattacheIdentite au chargement), pas d'un
-  // choix à la main dans l'interface.
-  const btnTheme = h("button", {
-    class: "btn btn-secondaire btn-petit", id: "btn-theme", title: "Thème clair ou sombre",
-    "aria-pressed": themeCourant() === "sombre" ? "true" : "false",
-    onclick: () => { basculeTheme(); rend(); },
-  }, icone(themeCourant() === "sombre" ? "soleil" : "lune"), themeCourant() === "sombre" ? "Clair" : "Sombre");
+  // ---- Réglages personnels : l'apparence vit sur l'identité ----
+  // Le bouton Sombre disparaît du bandeau : par défaut l'outil suit
+  // l'apparence de Grist (noteThemeGrist) et chacun règle la sienne en
+  // cliquant sur son nom. Le bouton Rafraîchir disparaît aussi : les
+  // données se relisent toutes les 20 secondes (POLL_MS dans main()).
+  const libelleApparence = (v) =>
+    v === "suivre" ? (DEMO ? "Suivre le système" : "Suivre Grist") :
+    v === "clair" ? "Clair" : "Sombre";
+  const majPopApparence = () => {
+    for (const b of menuApparence.querySelectorAll(".bandeau-pop-item")) {
+      const v = b.dataset.valeur;
+      const actif = v === "suivre" ? !prefTheme() : prefTheme() === v;
+      b.setAttribute("aria-checked", actif ? "true" : "false");
+      b.querySelector(".bandeau-pop-check").replaceChildren(actif ? icone("check", 14) : "");
+    }
+  };
+  const menuApparence = h("div", {
+    class: "bandeau-pop", id: "pop-apparence", role: "menu", "aria-label": "Apparence", hidden: "",
+  },
+    h("p", { class: "bandeau-pop-titre" }, "Apparence"),
+    ...["suivre", "clair", "sombre"].map((v) => h("button", {
+      class: "bandeau-pop-item", type: "button", role: "menuitemradio", "data-valeur": v,
+      "aria-checked": "false",
+      onclick: () => { regleTheme(v === "suivre" ? "" : v); majPopApparence(); },
+    }, h("span", { class: "bandeau-pop-check" }), libelleApparence(v))));
+  majPopApparence();
 
-  const btnRafraichit = h("button", {
-    class: "btn btn-secondaire btn-petit", id: "btn-rafraichit", title: "Recharger les données du document Grist",
-    onclick: () => ctx.recharge(),
-  }, icone("rafraichir"), "Rafraîchir");
-
-  // Marque : l'outil porte toujours son identité propre (Cérès) ; le logo
-  // de l'établissement reste réservé à l'entête des documents générés.
-  // Le logo est inline (currentColor) pour suivre le thème sombre.
-  const marque = h("div", { class: "bandeau-marque" },
-    logoCeres(34),
-    h("div", { class: "bandeau-titre" },
-      h("span", { class: "bandeau-nom" }, "Cérès"),
-      h("small", { class: "bandeau-sous" }, "Gestion des sections disciplinaires")));
+  // Marque : l'outil porte toujours son identité propre (Cérès), sur
+  // une seule ligne avec le reste du bandeau ; le logo de l'établissement
+  // reste réservé à l'entête des documents générés. Le logo est inline
+  // (currentColor) pour suivre le thème sombre.
+  const marque = h("div", { class: "bandeau-marque", title: "Cérès, gestion des sections disciplinaires" },
+    logoCeres(22),
+    h("span", { class: "bandeau-nom" }, "Cérès"));
 
   // Identité : qui suis-je (profil déclaré) et sous quel rôle — toujours
-  // visible, même quand le sélecteur de rôle est masqué (mode widget).
-  const identite = h("span", { class: "bandeau-identite", id: "bandeau-identite" });
+  // visible. Cliquer dessus ouvre les réglages personnels (apparence).
+  const identite = h("button", {
+    class: "bandeau-identite", id: "bandeau-identite", type: "button",
+    title: "Réglages personnels", "aria-haspopup": "menu", "aria-expanded": "false",
+    "aria-controls": "pop-apparence",
+  });
+  const fermePop = () => {
+    menuApparence.hidden = true;
+    identite.setAttribute("aria-expanded", "false");
+    document.removeEventListener("keydown", echapPop, true);
+    document.removeEventListener("pointerdown", horsPop, true);
+  };
+  const echapPop = (ev) => {
+    if (ev.key === "Escape") { ev.preventDefault(); fermePop(); identite.focus(); }
+  };
+  const horsPop = (ev) => {
+    if (!menuApparence.contains(ev.target) && !identite.contains(ev.target)) fermePop();
+  };
+  identite.addEventListener("click", () => {
+    if (menuApparence.hidden) {
+      majPopApparence();
+      menuApparence.hidden = false;
+      identite.setAttribute("aria-expanded", "true");
+      document.addEventListener("keydown", echapPop, true);
+      document.addEventListener("pointerdown", horsPop, true);
+    } else fermePop();
+  });
 
   // Enregistrement d'une affaire : un geste depuis n'importe quelle vue,
   // réservé aux rôles qui écrivent (visibilité réglée dans majOnglets).
@@ -155,7 +202,7 @@ function construisCoquille(racine) {
         onglet("#/parametres", "Paramètres", "parametres", "parametres"),
         onglet("#/aide", "Aide", "aide", "doc")),
       btnNouvelle,
-      h("div", { class: "bandeau-outils" }, identite, btnTheme, btnRafraichit)),
+      h("div", { class: "bandeau-outils" }, identite, menuApparence)),
     h("main", { id: "contenu", class: "contenu" }),
     h("footer", { class: "pied" },
       h("span", {}, "Cérès — grist-sd-agri v3"),
@@ -240,6 +287,8 @@ function majIdentite() {
   if (nom) enfants.push(h("strong", {}, nom));
   enfants.push(h("span", { class: "muted" }, (nom ? " · " : "") + role.libelle));
   if (email) enfants.push(h("span", { class: "muted petit" }, " · " + email));
+  // Chevron : l'identité est aussi le bouton des réglages personnels.
+  enfants.push(h("span", { class: "bandeau-identite-chevron" }, icone("chevron", 12)));
   boite.replaceChildren(...enfants);
 }
 

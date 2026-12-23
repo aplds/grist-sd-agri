@@ -7,26 +7,60 @@
   z-index: var(--z-sticky);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
-  padding: 10px 20px;
+  padding: 8px 16px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 
-.bandeau-marque { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
-.bandeau-marque img { width: 34px; height: 34px; display: block; }
-.bandeau-titre { display: flex; flex-direction: column; line-height: 1.2; }
-.bandeau-nom { font-size: var(--t-lg); font-weight: 700; line-height: 1.2; }
-.bandeau-sous { font-size: var(--t-xs); color: var(--ink-muted); line-height: 1.3; }
+/* Marque compacte : le bandeau tient sur une ligne, le sous-titre vit
+   dans l'attribut title (retour du 23/12). */
+.bandeau-marque { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; }
+.bandeau-marque img { width: 22px; height: 22px; display: block; }
+.bandeau-nom { font-size: var(--t-md); font-weight: 700; line-height: 1.2; }
 
 .bandeau-outils {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   font-size: var(--t-sm);
 }
+
+/* Réglages personnels : menu d'apparence ancré sous l'identité. */
+.bandeau-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: var(--z-flottant);
+  min-width: 220px;
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--ombre-carte-forte);
+}
+.bandeau-pop-titre { margin: 2px 6px 6px; font-size: var(--t-xs); color: var(--ink-muted); }
+.bandeau-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  border-radius: var(--radius-bouton);
+  font: inherit;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.bandeau-pop-item:hover { background: var(--bg-alt); color: var(--ink); }
+.bandeau-pop-item[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+.bandeau-pop-check { display: inline-flex; width: 16px; }
 
 .bandeau-outils label { font-size: var(--t-xs); color: var(--ink-muted); }
 .bandeau-outils select {
@@ -103,14 +137,30 @@
 
 @media (max-width: 640px) {
   .bandeau, .onglets, .contenu, .pied { padding-left: 12px; padding-right: 12px; }
-  .bandeau-nom { font-size: var(--t-md); }
+  .bandeau-nom { font-size: var(--t-sm); }
 }
 /* Logo Cérès inline : mêmes dimensions que le logo établissement en <img>. */
-.bandeau-marque svg { width: 34px; height: 34px; display: block; }
+.bandeau-marque svg { width: 22px; height: 22px; display: block; }
 
-/* Identité : qui suis-je, sous quel rôle — visible même sans sélecteur. */
-.bandeau-identite { font-size: var(--t-xs); color: var(--ink-2); white-space: nowrap; display: inline-flex; gap: 4px; align-items: baseline; }
+/* Identité : qui suis-je, sous quel rôle — cliquer ouvre les réglages. */
+.bandeau-identite {
+  font: inherit;
+  font-size: var(--t-xs);
+  color: var(--ink-2);
+  white-space: nowrap;
+  display: inline-flex;
+  gap: 4px;
+  align-items: baseline;
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  border-radius: var(--radius-bouton);
+  cursor: pointer;
+}
+.bandeau-identite:hover { background: var(--bg-alt); color: var(--ink); }
 .bandeau-identite strong { font-weight: 600; }
+.bandeau-identite-chevron { display: inline-flex; align-self: center; color: var(--ink-muted); }
+.bandeau-identite-chevron svg { transform: rotate(90deg); }
 
 /* Impression (feuille de séance) : le papier, sans la chrome. */
 @media print {
