@@ -264,13 +264,19 @@ ACL en frontière, share pour l'unique écriture.
    ```
    +R  Vote_Liens  si  user.LinkKey.jeton != "" and
                      user.LinkKey.jeton == rec.Jeton and rec.Actif
-   -R  Vote_Liens:Jeton, Vote_Liens:Empreinte, Vote_Liens:Membre,
-       Vote_Liens:Seance, Vote_Liens:Present, Vote_Liens:Actif
+   -R  Vote_Liens:Empreinte, Vote_Liens:Membre, Vote_Liens:Seance,
+       Vote_Liens:Present, Vote_Liens:Actif
        (pour les non-propriétaires et non-éditeurs)
+   -R  Vote_Liens:Jeton pour les non-propriétaires et non-éditeurs,
+       sauf au porteur du jeton de la ligne : l'iframe du widget ne
+       reçoit pas le paramètre de l'URL, la page du scrutin relit son
+       propre jeton dans sa ligne (même schéma que le lien de suivi
+       de l'espace public)
    ```
 
-   Le membre ne lit ainsi que SA ligne, et dans cette ligne que les
-   colonnes formules qui lui sont exposées (ouverture, question courante,
+   Le membre ne lit ainsi que SA ligne, et dans cette ligne que son
+   jeton et les colonnes formules qui lui sont exposées (ouverture,
+   question courante,
    sel, vote enregistré, résultat, PV). Les tables `Vote_Seances`,
    `Vote_Membres`, `Vote_Questions` et `Votes` restent interdites au
    lien : le scrutin ne révèle jamais les décomptes en cours.

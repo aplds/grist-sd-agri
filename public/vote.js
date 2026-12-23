@@ -178,8 +178,13 @@ function parametre(cle) {
 
 // Le jeton du lien de vote, paramètre LinkKey de l'URL (jeton_) : il
 // n'apparaît jamais dans la page, l'ACL le vérifie côté serveur.
+// Intégré au widget Grist, l'iframe ne reçoit pas le paramètre de
+// l'URL : la page relit alors son propre jeton dans sa ligne de
+// Vote_Liens (l'ACL ne laisse au porteur que cette ligne, même
+// schéma que le lien de suivi de l'espace public).
+let jetonRelu = "";
 function jetonUrl() {
-  return new URLSearchParams(location.search).get("jeton_") || "";
+  return new URLSearchParams(location.search).get("jeton_") || jetonRelu;
 }
 
 /* ---------- empreinte du bulletin ---------- */
@@ -392,6 +397,13 @@ function rendu() {
   const conteneur = h("div", { class: "vote-conteneur" });
   contenu.append(conteneur);
 
+  const lignes = donnees.liens || [];
+  // Jeton relu dans sa ligne quand l'iframe ne le porte pas : l'ACL ne
+  // laisse au porteur que sa propre ligne, le Jeton lu est donc le sien.
+  if (!DEMO && !jetonUrl() && lignes.length) {
+    const l = lignes.find((x) => x.Ouverte) || lignes[0];
+    jetonRelu = String(l.Jeton || "");
+  }
   const jeton = jetonUrl();
   if (!jeton && !DEMO) {
     conteneur.append(carteEtat(
@@ -399,7 +411,6 @@ function rendu() {
       "Cette page s'ouvre par le lien personnel transmis par le secrétariat. Si vous l'avez perdu, contactez le secrétariat de la section disciplinaire."));
     return;
   }
-  const lignes = donnees.liens || [];
   if (!lignes.length) {
     conteneur.append(carteEtat(
       [ { libelle: "Lien invalide", classe: "badge-neutre" } ],
