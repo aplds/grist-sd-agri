@@ -541,11 +541,31 @@ export function balisesLibres(html) {
 // JSON, table CSV, classeur Excel — : le nom porte déjà son extension, le
 // type MIME fait foi et aucun habillage Word ne lui est ajouté. Sans lui,
 // le contenu est un document HTML et le fichier porte l'extension .doc.
+// Word, a l'ouverture d'un HTML, ignore frequemment la CSS du bloc
+// <style> : les marges entre paragraphes ne passent pas et tout se
+// colle. Elles sont donc gravees en style inline sur chaque <p> du
+// fichier .doc (10 px = 7,5 pt, la meme valeur que CSS_DOCUMENT).
+// Les <p> qui portent deja une marge ou un interligne (en-tetes de
+// feuille, signature) gardent la leur : seuls les corps nus sont
+// complementes. Les exports bruts (CSV, JSON, xlsx) ne passent pas ici.
+const MARGES_WORD = "margin-top:0cm;margin-bottom:7.5pt;margin-left:0cm;margin-right:0cm;line-height:1.5";
+function margesInlineWord(html) {
+  return String(html).replace(/<p(\s[^>]*)?>/g, (tout, attrs) => {
+    attrs = String(attrs || "");
+    const m = attrs.match(/style\s*=\s*("([^"]*)"|'([^']*)')/);
+    if (!m) return "<p" + (attrs ? " " + attrs : "") + ' style="' + MARGES_WORD + '">';
+    const valeurs = m[2] !== undefined ? m[2] : m[3];
+    if (/margin|line-height/.test(valeurs)) return tout;
+    const avant = attrs.slice(0, m.index).trim();
+    const apres = attrs.slice(m.index + m[0].length).trim();
+    return "<p" + (avant ? " " + avant : "") + ' style="' + MARGES_WORD + ";" + valeurs + '"' + (apres ? " " + apres : "") + ">";
+  });
+}
 export function telecharge(nomFichier, html, mime) {
   const nom = String(nomFichier).replace(/[\\/:*?"<>|]/g, "-");
   const blob = mime
     ? (html instanceof Blob ? html : new Blob([html], { type: mime }))
-    : new Blob(["\ufeff", String(html).replace("<!DOCTYPE html><html><head>",
+    : new Blob(["\ufeff", margesInlineWord(String(html)).replace("<!DOCTYPE html><html><head>",
       '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8">')],
       { type: "application/msword" });
   const url = URL.createObjectURL(blob);
