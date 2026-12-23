@@ -226,6 +226,8 @@ export function demo() {
       { id: 2, fields: { Cle: "courriel", Valeur: "section.disciplinaire@iav-valmont.fr" } },
       { id: 3, fields: { Cle: "mention_synthese", Valeur: "Cette synthèse ne remplace pas les courriers officiels : seules les notifications écrites font foi." } },
       { id: 4, fields: { Cle: "aide", Valeur: "Cet espace présente l'avancement de la procédure disciplinaire vous concernant. Il est en lecture seule : pour toute question, contactez le secrétariat." } },
+      { id: 5, fields: { Cle: "nom", Valeur: "Cérès" } },
+      { id: 6, fields: { Cle: "mention", Valeur: "Consultation du dossier" } },
     ],
     Decisions: [
       { id: 1, fields: { Affaire: 2, Nature: "Sanction", Sanction: 2, Sursis: false, Date_seance: jour(-5), Date_prononcement: jour(-5), Date_notification: jour(-3), Fin_delai_appel: mois(2), Effacement_prevu: mois(36), Signe_president: 1, Signe_secretaire: 1 } },

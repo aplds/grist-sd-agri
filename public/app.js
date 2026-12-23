@@ -170,6 +170,8 @@ const FIXTURE = {
     { Cle: "mention_synthese", Valeur: "Cette synthèse ne remplace pas les courriers officiels : seules les notifications écrites font foi." },
     { Cle: "aide", Valeur: "Cet espace présente l'avancement de la procédure disciplinaire vous concernant. Il est en lecture seule : pour toute question, contactez le secrétariat." },
     { Cle: "depot_partage", Valeur: "demo" },
+    { Cle: "nom", Valeur: "Cérès" },
+    { Cle: "mention", Valeur: "Consultation du dossier" },
   ],
 };
 
@@ -323,16 +325,38 @@ function modaleAide() {
 
 /* ---------- rendu : bandeau, onglets, pied ---------- */
 
+// Logo de l'espace : celui réglé dans le back office (Pub_Parametres, clé
+// « logo ») avec sa déclinaison pour thème sombre (clé « logo_sombre »),
+// ou, par défaut, l'épi de Cérès tracé à l'encre du thème : noir en thème
+// clair, blanc en thème sombre, comme le back office.
+function logoEspace(taille) {
+  const custom = parametre("logo");
+  if (custom) {
+    const sombre = parametre("logo_sombre");
+    return h("picture", { class: "logo" },
+      sombre ? h("source", { srcset: sombre, media: "(prefers-color-scheme: dark)" }) : null,
+      h("img", { class: "logo-img", src: custom, alt: "" }));
+  }
+  const logo = logoCeres(taille);
+  logo.classList.add("logo");
+  return logo;
+}
+
+// Le bandeau se règle depuis le back office (Pub_Parametres) : nom affiché
+// (clé « nom », « Cérès » par défaut) et mention sous le nom (clé
+// « mention », « Consultation du dossier » par défaut). Le titre de
+// l'onglet suit le nom.
 function rendBandeau() {
   const b = document.getElementById("bandeau");
   b.replaceChildren();
-  const logo = logoCeres(34);
-  logo.classList.add("logo");
+  const nom = parametre("nom") || "Cérès";
+  const mention = parametre("mention") || "Consultation du dossier";
+  document.title = nom + " — Espace du mis en cause";
   b.append(
-    logo,
+    logoEspace(34),
     h("div", {},
-      h("p", { class: "titre", text: "Cérès : suivi de dossier" }),
-      h("p", { class: "sous-titre", text: "Espace réservé aux personnes concernées, en lecture seule" })),
+      h("p", { class: "titre", text: nom }),
+      mention ? h("p", { class: "sous-titre", text: mention }) : null),
     h("div", { class: "badges" },
       h("span", {
         class: "badge badge-brand", id: "badge-role",
@@ -728,9 +752,10 @@ function sousMenuDepot(g) {
 
 function rendPied() {
   const p = document.getElementById("pied");
+  const nom = parametre("nom") || "Cérès";
   p.replaceChildren(
-    logoCeres(18),
-    h("span", { text: "Cérès — suivi de dossier disciplinaire. Espace en lecture seule : il ne remplace pas les courriers officiels." }));
+    logoEspace(18),
+    h("span", { text: nom + " — suivi de dossier disciplinaire. Espace en lecture seule : il ne remplace pas les courriers officiels." }));
 }
 
 /* ---------- rendu : contenu ---------- */
@@ -977,12 +1002,12 @@ function blocSeances(g) {
               s.Detail ? h("p", { class: "detail", text: s.Detail }) : null),
             h("span", { class: "date", text: fmtDate(s.Date) }))))
       : h("p", { class: "vide", text: videTexte }));
-  return h("section", { class: "carte bloc-seances", id: "carte-seance" },
-    h("h2", { text: "Séance d'examen" }),
+  return h("section", { class: "carte bloc-seances", id: "carte-evenements" },
+    h("h2", { text: "Évènements à venir" }),
     h("p", { class: "muted petit" },
-      "La séance est l'audience au cours de laquelle la section examine l'affaire. Vous avez été convoqué par courrier : les horaires et le lieu notifiés par courrier font foi."),
-    bloc("Séances à venir", futures, "Aucune séance programmée pour l'instant.", "seances-futures"),
-    bloc("Séances tenues", passees, "Aucune séance tenue pour l'instant.", "seances-passees"));
+      "Un évènement est un rendez-vous de la procédure disciplinaire : séance d'examen, entretien disciplinaire... Vous êtes convoqué par courrier : les horaires et le lieu notifiés par courrier font foi."),
+    bloc("À venir", futures, "Aucun évènement à venir pour l'instant.", "evenements-a-venir"),
+    bloc("Tenus", passees, "Aucun évènement tenu pour l'instant.", "evenements-tenus"));
 }
 
 // (Les informations personnelles et la confidentialité vivent désormais
