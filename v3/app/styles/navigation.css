@@ -128,12 +128,26 @@
 }
 
 .pied {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
   padding: 10px 20px;
   background: var(--bg);
   border-top: 1px solid var(--border);
   font-size: var(--t-xs);
   color: var(--ink-muted);
 }
+.pied-lien {
+  font: inherit;
+  color: var(--brand);
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  min-height: 24px;
+  cursor: pointer;
+}
+.pied-lien:hover { text-decoration: underline; }
 
 @media (max-width: 640px) {
   .bandeau, .onglets, .contenu, .pied { padding-left: 12px; padding-right: 12px; }

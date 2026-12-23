@@ -6,7 +6,7 @@
 
 import { ApiGrist, ApiDemo } from "./api.js";
 import { Store } from "./store.js";
-import { h, annonce } from "./ui.js";
+import { h, annonce, modal } from "./ui.js";
 import { icone } from "./icons.js";
 import {
   roleActif, appliqueTheme, prefTheme, regleTheme, noteThemeGrist, sectionsVisibles, moiId,
@@ -221,9 +221,29 @@ function construisCoquille(racine) {
     h("main", { id: "contenu", class: "contenu" }),
     h("footer", { class: "pied" },
       h("span", {}, "Cérès — grist-sd-agri v3"),
+      h("button", { class: "pied-lien", id: "btn-apropos", onclick: ouvrirApropos }, "À propos"),
       h("span", { id: "pied-charge" }, "")));
 }
 
+// Modale « À propos » : les livrables visibles du cahier des charges v3.
+function ouvrirApropos() {
+  const points = [
+    "Accessibilité RGAA / WCAG 2.1 AA : onglets sémantiques, navigation clavier, annonces aria-live, contrastes vérifiés en clair comme en sombre.",
+    "Double thème clair / sombre, icônes SVG intégrées.",
+    "Dossiers : pièces au glisser-déposer, taille contrôlée, dépôts en ligne mis en quarantaine avant communication.",
+    "Génération de documents : trames filtrées par voie et public, palette des données de l'affaire, champs libres.",
+    "Vue publique de suivi des personnes concernées, par liens à jetons révocables et expirables.",
+    "Module de vote du délibéré : scrutin secret, procès-verbal automatique.",
+    "Chronologie des actes, messagerie interne du dossier, corbeille avec restauration, textes applicables embarqués.",
+    "Qualité : auto-audits qualité et design (8 contrôles chacun), intégration continue GitHub Actions, recettes automatisées du widget.",
+  ];
+  modal("À propos de Cérès",
+    h("div", {},
+      h("ul", { style: "margin:0;padding-left:1.1rem;display:grid;gap:0.4rem;font-size:var(--t-sm)" },
+        ...points.map((p) => h("li", {}, p))),
+      h("p", { class: "muted", style: "font-size:var(--t-sm);margin:0.8rem 0 0" },
+        "Widget Grist et page de démonstration hors ligne. Dépôt public : aucune donnée personnelle, aucun document de développement versionné.")));
+}
 // Onglet de navigation : rôle « tab », focus au clavier par flèches
 // (gauche/droite, début/fin), activation par Entrée ou clic.
 function onglet(hash, libelle, cle, nomIcone) {
