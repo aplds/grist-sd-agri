@@ -148,7 +148,8 @@ body {
 .vide { color: var(--ink-muted); font-style: italic; margin: 4px 0; }
 
 /* ---- en-tête de l'affaire ---- */
-.en-tete-affaire { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.en-tete-affaire { display: grid; gap: 16px; margin-bottom: 20px; }
+.entete-rang { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .en-tete-affaire .numero { margin: 0; font-size: 20px; font-weight: 700; color: var(--brand); }
 .en-tete-affaire .nom-affaire { margin: 2px 0 0; font-size: 16px; font-weight: 600; color: var(--ink); }
 .en-tete-affaire .section-affaire { margin: 2px 0 0; }
@@ -228,8 +229,9 @@ body {
 .liste-docs .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; align-items: center; }
 
 /* ---- séances ---- */
-.bloc-seances h3 { margin-top: 16px; }
-.bloc-seances h3:first-of-type { margin-top: 0; }
+.bloc-evenements { border-top: 1px solid var(--border); padding-top: 16px; }
+.bloc-evenements h3 { margin-top: 16px; }
+.bloc-evenements h3:first-of-type { margin-top: 0; }
 
 /* ---- profil et confidentialité ---- */
 .grille-info { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -327,7 +329,7 @@ body {
 }
 
 /* ---- page unique : Chronologie, Séances, Dossier (empilées sur mobile) ---- */
-.page-unique { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 6fr); gap: 20px; align-items: start; }
+.page-unique { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; align-items: start; }
 .page-unique > div { display: grid; gap: 20px; min-width: 0; }
 .actions-doc { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
 @media (max-width: 880px) { .page-unique { grid-template-columns: 1fr; } }

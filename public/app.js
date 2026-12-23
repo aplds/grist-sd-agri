@@ -793,13 +793,12 @@ function rendContenu() {
       h("label", { class: "petit muted", for: null, text: "Dossier :" }), sel));
   }
   const g = groupe(etat.cle);
-  // En-tête de l'affaire (numéro, nom, section, envoi d'une pièce), puis
-  // trois colonnes de gauche à droite : Chronologie, Séances, Dossier.
+  // En-tête de l'affaire (numéro, nom, section, envoi d'une pièce) qui porte
+  // aussi les évènements à venir, puis deux colonnes : Chronologie, Dossier.
   // Sur mobile, les colonnes s'empilent (styles.css).
-  cont.append(enTeteAffaire(g));
+  cont.append(enTeteAffaire(g, blocEvenements(g)));
   cont.append(h("div", { class: "page-unique" },
     h("div", { class: "col-chronologie" }, blocChronologie(g)),
-    h("div", { class: "col-seances" }, blocSeances(g)),
     h("div", { class: "col-dossier" }, blocDossier(g))));
 }
 
@@ -808,8 +807,9 @@ function rendContenu() {
 // poursuivie) et section compétente. Le bouton « Envoyer une pièce »
 // ouvre le sous-menu d'envoi (dépôt par share, quarantaine au
 // secrétariat) : visible seulement pour les qualités qui déposent et
-// quand le dépôt en ligne est activé.
-function enTeteAffaire(g) {
+// quand le dépôt en ligne est activé. La carte porte aussi le bloc des
+// évènements (à venir et tenus), fusionné avec l'affaire.
+function enTeteAffaire(g, evenements) {
   const panneau = sousMenuDepot(g);
   let btn = null;
   if (panneau) {
@@ -846,20 +846,22 @@ function enTeteAffaire(g) {
     });
   }
   return h("section", { class: "carte en-tete-affaire", id: "en-tete-affaire" },
-    h("div", { class: "entete-texte" },
-      h("p", { class: "numero", text: "Affaire " + (g.hab.Numero_affaire || "") }),
-      g.hab.Nom_affaire ? h("p", { class: "nom-affaire", text: g.hab.Nom_affaire }) : null,
-      g.hab.Section ? h("p", { class: "muted section-affaire", text: g.hab.Section }) : null,
-      g.hab.Etape
-        ? h("p", { class: "etape-courante" },
-            "Étape actuelle : ", h("strong", { text: g.hab.Etape }))
-        : null),
-    panneau ? h("div", { class: "entete-actions" }, btn, panneau) : null);
+    h("div", { class: "entete-rang" },
+      h("div", { class: "entete-texte" },
+        h("p", { class: "numero", text: "Affaire " + (g.hab.Numero_affaire || "") }),
+        g.hab.Nom_affaire ? h("p", { class: "nom-affaire", text: g.hab.Nom_affaire }) : null,
+        g.hab.Section ? h("p", { class: "muted section-affaire", text: g.hab.Section }) : null,
+        g.hab.Etape
+          ? h("p", { class: "etape-courante" },
+              "Étape actuelle : ", h("strong", { text: g.hab.Etape }))
+          : null),
+      panneau ? h("div", { class: "entete-actions" }, btn, panneau) : null),
+    evenements);
 }
 
 // (L'ancienne synthèse à onglets a laissé place à la page unique :
-// en-tête de l'affaire puis trois colonnes, Chronologie, Séances,
-// Dossier. L'étape courante reste affichée par l'en-tête.)
+// en-tête de l'affaire portant les évènements, puis deux colonnes,
+// Chronologie, Dossier. L'étape courante reste affichée par l'en-tête.)
 
 function blocChronologie(g) {
   const liste = actes(g);
@@ -987,7 +989,7 @@ async function modaleApercu(d) {
   }
 }
 
-function blocSeances(g) {
+function blocEvenements(g) {
   const toutes = seances(g);
   const passees = toutes.filter((s) => s.Date && String(s.Date) <= AUJOURDHUI);
   const futures = toutes.filter((s) => !s.Date || String(s.Date) > AUJOURDHUI);
@@ -1002,7 +1004,7 @@ function blocSeances(g) {
               s.Detail ? h("p", { class: "detail", text: s.Detail }) : null),
             h("span", { class: "date", text: fmtDate(s.Date) }))))
       : h("p", { class: "vide", text: videTexte }));
-  return h("section", { class: "carte bloc-seances", id: "carte-evenements" },
+  return h("div", { class: "bloc-evenements", id: "evenements" },
     h("h2", { text: "Évènements à venir" }),
     h("p", { class: "muted petit" },
       "Un évènement est un rendez-vous de la procédure disciplinaire : séance d'examen, entretien disciplinaire... Vous êtes convoqué par courrier : les horaires et le lieu notifiés par courrier font foi."),
