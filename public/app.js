@@ -479,8 +479,14 @@ async function urlTelechargement(d) {
   try { hote = new URL(document.referrer).hostname; } catch { /* page ouverte hors iframe */ }
   const base = tok.baseUrl.replace("0.0.0.0", hote || location.hostname);
   const params = new URLSearchParams();
-  params.set("auth", tok.token);
+  // Le jeton du lien personnel suffit au serveur (contrôle de la cellule
+  // publiée via le linkKey). Le jeton d'accès du widget, lui, peut être
+  // refusé pour les attachments en page publique : l'envoyer en même
+  // temps que le jeton du lien fait échouer le téléchargement (401)
+  // même quand le lien est valide. Il ne reste qu'en repli, pour un
+  // document publié sans colonne Jeton lisible.
   if (d.Jeton) params.set("jeton_", String(d.Jeton));
+  else params.set("auth", tok.token);
   if (d.id) {
     params.set("tableId", "Pub_Documents");
     params.set("colId", "Fichier");
