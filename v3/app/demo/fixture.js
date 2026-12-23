@@ -36,7 +36,7 @@ export function demo() {
       Logo: LOGO_ETAB,
       Tutelle: "Ministère chargé de l'agriculture", Ville: "Valmont",
       Adresse: "1 place de l'Institut", Code_postal: "35000",
-      Dirigeant: "Mme la directrice générale", Qualite_dirigeant: "Directrice générale",
+      Dirigeant: "Camille FABRE", Qualite_dirigeant: "Directrice générale", Civilite_dirigeant: "Mme",
       Entete_documents: "Bloc marque Marianne + logo établissement",
     } }],
     Secretaires: [{ id: 1, fields: { Civilite: "Mme", Prenom: "Sylvie", NOM: "BERTRAND", Fonction: "Secrétaire de section" } }],

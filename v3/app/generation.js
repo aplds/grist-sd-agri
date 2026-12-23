@@ -29,8 +29,16 @@ export function echap(s) {
   ));
 }
 
+// Civilité longue : « Mme » devient « Madame », « M. » devient « Monsieur ».
+export function civiliteLongue(c) {
+  const s = String(c ?? "").trim().toLowerCase();
+  if (s === "mme" || s === "madame") return "Madame";
+  if (s === "m" || s === "m." || s === "monsieur") return "Monsieur";
+  return String(c ?? "").trim();
+}
+
 export function nomComplet(f) {
-  return ((f && f.Civilite ? f.Civilite + " " : "") + (f && f.Prenom ? f.Prenom + " " : "") + (f && f.NOM ? f.NOM : "")).trim();
+  return ((f && f.Civilite ? civiliteLongue(f.Civilite) + " " : "") + (f && f.Prenom ? f.Prenom + " " : "") + (f && f.NOM ? f.NOM : "")).trim();
 }
 
 // ---- Développement des enregistrements ----
@@ -85,7 +93,13 @@ function aliases(table, out, store) {
     out.Date_de_saisine = out.Date_enregistrement || null;
   }
   if (table === "Sections") {
-    out.Formule_complete = out.Structure || "";
+    // Appellation du président de la section, accordée au genre : les trames
+    // écrivent « {{Affaire_Section}}.Formule_complete, » et attendent
+    // « Madame la présidente », pas le nom de la structure.
+    const pres = out.President && typeof out.President === "object" ? out.President : null;
+    out.Formule_complete = pres
+      ? (genreFeminin({ fields: pres }) ? "Madame la présidente" : "Monsieur le président")
+      : (out.Structure || "");
   }
 }
 
@@ -280,7 +294,40 @@ function secreteDeSection(store, section) {
 }
 
 function genreFeminin(p) {
-  return !!(p && (p.fields.Genre === "Féminin" || p.fields.Civilite === "Mme"));
+  const g = p && p.fields ? String(p.fields.Genre || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "";
+  const c = p && p.fields ? String(p.fields.Civilite || "").trim().toLowerCase() : "";
+  return ["f", "feminin", "femme"].includes(g) || ["mme", "madame"].includes(c);
+}
+
+// Le genre du dirigeant : la civilité de la fiche Établissement (Mme / M.),
+// à défaut celui que la qualité elle-même laisse lire (directrice générale...).
+function dirigeantFeminin(etab) {
+  const c = String((etab && etab.Civilite_dirigeant) || "").trim().toLowerCase();
+  if (c === "mme" || c === "madame") return true;
+  if (c === "m" || c === "m." || c === "monsieur") return false;
+  const q = String((etab && etab.Qualite_dirigeant) || "").trim();
+  const dernier = q.split(/\s+/).filter(Boolean).pop() || "";
+  return /e$/.test(dernier) && !/(eur|if|at|et)$/i.test(dernier);
+}
+
+function premiereMinuscule(s) {
+  const t = String(s ?? "").trim();
+  return t ? t.charAt(0).toLowerCase() + t.slice(1) : "";
+}
+
+// Formules du dirigeant accordées au genre : l'émetteur signe
+// « La directrice générale », le courrier lui est adressé
+// « Madame la directrice générale ».
+function formuleDirigeantEmetteur(etab) {
+  const q = String((etab && etab.Qualite_dirigeant) || "").trim();
+  if (!q) return "Le dirigeant";
+  return (dirigeantFeminin(etab) ? "La " : "Le ") + premiereMinuscule(q);
+}
+
+function appellationDirigeant(etab) {
+  const q = String((etab && etab.Qualite_dirigeant) || "").trim();
+  if (!q) return "";
+  return (dirigeantFeminin(etab) ? "Madame la " : "Monsieur le ") + premiereMinuscule(q);
 }
 
 function auteurDocument(store, section, trame, ctx) {
@@ -309,7 +356,7 @@ function auteurDocument(store, section, trame, ctx) {
     return { nom: r ? nomComplet(r.fields) : "", formule: (r && genreFeminin(r)) ? "La rapporteuse" : "Le rapporteur" };
   }
   if (a === "Autorité ayant engagé les poursuites" || a === "Chef d'établissement") {
-    return { nom: etab.Dirigeant || "", formule: etab.Qualite_dirigeant || "Le dirigeant" };
+    return { nom: etab.Dirigeant || "", formule: formuleDirigeantEmetteur(etab) };
   }
   if (a === "Président de la commission de discipline" || a === "Formation de jugement") {
     return { nom: president ? nomComplet(president.fields) : "", formule: formulePresidence("de la formation de jugement") };
@@ -322,20 +369,31 @@ function destinataireDocument(store, section, affaire, trame, etab) {
   const p = store.personne(affaire.fields.Poursuivi);
   const president = store.parId("Membres", section.fields.President);
   if (d === "Mis en cause" && p) {
-    return { formule: p.fields.Civilite || "", nom: ((p.fields.Prenom || "") + " " + (p.fields.NOM || "")).trim(),
+    return { formule: civiliteLongue(p.fields.Civilite), nom: ((p.fields.Prenom || "") + " " + (p.fields.NOM || "")).trim(),
       adresse: [p.fields.Adresse, p.fields.Code_postal, p.fields.Ville].filter(Boolean).join(", ") };
   }
   if ((d === "Autorité ayant engagé les poursuites" || d === "Chef d'établissement")) {
-    return { formule: etab.Qualite_dirigeant || "", nom: etab.Dirigeant || "",
+    return { formule: appellationDirigeant(etab), nom: etab.Dirigeant || "",
       adresse: [etab.Adresse, etab.Code_postal, etab.Ville].filter(Boolean).join(", ") };
   }
   if (d === "Autorité de tutelle") {
-    const t = store.table("Destinataires")[0];
-    return t ? { formule: t.fields.Qualite || "", nom: t.fields.Nom_complet || "", adresse: t.fields.Adresse || "" }
+    // La tutelle : le destinataire dont la qualité désigne le ministre (table
+    // Destinataires maintenue par le secrétariat), pas le premier enregistrement
+    // venu ; la formule de politesse y est maintenue (« Madame la ministre »),
+    // la qualité sert de repli.
+    const liste = store.table("Destinataires") || [];
+    const t = liste.find((x) => /ministre/i.test(String(x.fields.Qualite || ""))) || liste[0];
+    return t ? { formule: t.fields.Formule_de_politesse || t.fields.Qualite || "", nom: t.fields.Nom_complet || "", adresse: t.fields.Adresse || "" }
       : { formule: "", nom: "", adresse: "" };
   }
   if (d === "Président de la section disciplinaire" && president) {
-    return { formule: president.fields.Civilite || "", nom: nomComplet({ ...president.fields }), adresse: section.fields.Adresse_secreteriat || "" };
+    // Appellation complète du président, accordée au genre ; le nom ne porte
+    // plus la civilité courte accolée, la formule l'annonce déjà.
+    return {
+      formule: genreFeminin(president) ? "Madame la présidente" : "Monsieur le président",
+      nom: ((president.fields.Prenom || "") + " " + (president.fields.NOM || "")).trim(),
+      adresse: section.fields.Adresse_secreteriat || "",
+    };
   }
   return { formule: "", nom: "", adresse: "" };
 }
@@ -415,7 +473,7 @@ export function contexte(store, affaireId, trameId, libres = {}, opts = {}) {
     destinataire: destinataire.nom,
     adresse: destinataire.adresse,
     mec_nom: poursuivi ? ((poursuivi.fields.Prenom || "") + " " + (poursuivi.fields.NOM || "")).trim() : "",
-    mec_formule: poursuivi ? poursuivi.fields.Civilite || "" : "",
+    mec_formule: poursuivi ? civiliteLongue(poursuivi.fields.Civilite) : "",
     mec_adresse: poursuivi ? [poursuivi.fields.Adresse, poursuivi.fields.Code_postal, poursuivi.fields.Ville].filter(Boolean).join(", ") : "",
     section_president: nomComplet((store.parId("Membres", section.fields.President) || { fields: {} }).fields),
     commission_president: nomComplet((store.parId("Membres", section.fields.President) || { fields: {} }).fields),
@@ -433,7 +491,11 @@ export function contexte(store, affaireId, trameId, libres = {}, opts = {}) {
     commission_membres: commission
       .map((p) => nomComplet((store.parId("Membres", p.fields.Membre) || { fields: {} }).fields))
       .filter(Boolean).join("<br>"),
-    autorite_poursuites: [etab.Qualite_dirigeant, etab.Dirigeant].filter(Boolean).join(" "),
+    // « la directrice générale Anne-Lucie WACK » : article accordé au genre,
+    // qualité en minuscule, puis le nom.
+    autorite_poursuites: etab.Qualite_dirigeant
+      ? [(dirigeantFeminin(etab) ? "la " : "le ") + premiereMinuscule(etab.Qualite_dirigeant), etab.Dirigeant].filter(Boolean).join(" ")
+      : String(etab.Dirigeant || ""),
     mec_appel: feminin ? "Madame" : "Monsieur",
     secretaire: secretaire ? ((secretaire.fields.Prenom || "") + " " + (secretaire.fields.NOM || "")).trim() : "",
     numero: affaire.fields.Numero || "",

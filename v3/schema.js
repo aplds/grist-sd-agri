@@ -297,6 +297,7 @@ export const TABLES = [
       col("Entete_documents", "En-tête des documents", { type: "Choice", widgetOptions: choice(ENTETES_DOCUMENT) }),
       col("Dirigeant", "Dirigeant (nom)", { type: "Text" }),
       col("Qualite_dirigeant", "Qualité du dirigeant", { type: "Text" }),
+      col("Civilite_dirigeant", "Civilité du dirigeant", { type: "Choice", widgetOptions: choice(["Mme", "M."]) }),
     ],
     seed: [{}], // une ligne vide, prête à renseigner
   },
