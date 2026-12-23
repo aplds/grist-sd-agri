@@ -305,6 +305,9 @@ function pdfDemonstration(texte) {
 export class ApiDemo {
   constructor(donnees, opts = {}) {
     this.donnees = donnees;
+    // Base plausible (inerte) : les liens de suivi et de vote se composent
+    // en démo comme en production, sans jamais pointer vers un document.
+    this.base = "https://etablissement.example.fr/o/docs/docs/DEMO";
     // Mode autonome : la démo persistante (?demo=1&autonome=1). Chaque
     // écriture part dans le stockage du navigateur et se journalise.
     this._autonome = !!(opts && opts.autonome);
@@ -365,6 +368,64 @@ export class ApiDemo {
   // Quorum (schema.js). Comme le document, le quorum ne se calcule que
   // pour les séances de collège (formation qui délibère : examen, audience,
   // délibéré) ; pour les autres types la colonne reste vide.
+  // Module vote (démo) : recalcul des colonnes formules du document —
+  // question courante par sévérité, sanction retenue, participation et
+  // vote one-shot par lien, doublons d'empreinte. Même mécanique que les
+  // formules Python de v3/schema.js, pour que la démo se conduise comme
+  // le document réel.
+  _deriveVote(idSeance) {
+    const s = this._table("Vote_Seances").find((x) => x.id === idSeance);
+    if (!s) return;
+    const liens = this._table("Vote_Liens").filter((l) => l.fields.Seance === idSeance);
+    const actifs = liens.filter((l) => l.fields.Actif !== false);
+    s.fields.Presents = actifs.length;
+    const questions = this._table("Vote_Questions")
+      .filter((q) => q.fields.Seance === idSeance)
+      .sort((a, b) => (a.fields.Severite || 99) - (b.fields.Severite || 99) || a.id - b.id);
+    const votes = this._table("Votes");
+    const bulletins = (q) => votes.filter((v) => v.fields.Question === q.id);
+    for (const q of questions) q.fields.Bulletins = bulletins(q).length;
+    const n = actifs.length;
+    let courante = null;
+    let retenue = "";
+    for (const q of questions) {
+      const bs = bulletins(q);
+      const pour = bs.filter((v) => v.fields.Choix === "Pour").length;
+      if (n && pour * 2 > n) { retenue = q.fields.Libelle || ""; break; }
+      if (bs.length < n) { courante = q; break; }
+    }
+    s.fields.Question_Courante = courante ? courante.id : null;
+    s.fields.Sanction_retenue = retenue;
+    for (const l of liens) {
+      const emp = String(l.fields.Empreinte || "");
+      l.fields.Ouverte = s.fields.Ouvert === true;
+      l.fields.Question_id = courante ? courante.id : null;
+      l.fields.Question_texte = courante ? (courante.fields.Libelle || "") : "";
+      l.fields.Sel = String(s.fields.Sel_Seance || "");
+      l.fields.Cloturee = s.fields.Ouvert !== true;
+      l.fields.Debouche = retenue;
+      l.fields.A_vote = !!(courante && emp &&
+        bulletins(courante).some((v) => String(v.fields.Empreinte || "") === emp));
+    }
+    for (const v of votes) {
+      const emp = String(v.fields.Empreinte || "");
+      v.fields.Doublon = !!emp &&
+        votes.filter((x) => x.fields.Question === v.fields.Question &&
+          String(x.fields.Empreinte || "") === emp).length > 1;
+    }
+  }
+
+  // Séance(s) de scrutin à recalculer après une écriture du module vote.
+  _deriveVoteApres(table, id, fields) {
+    if (table === "Vote_Seances") this._deriveVote(id);
+    else if (table === "Vote_Questions" || table === "Vote_Liens" || table === "Vote_Membres") {
+      if (fields && fields.Seance) this._deriveVote(fields.Seance);
+    } else if (table === "Votes") {
+      const q = this._table("Vote_Questions").find((x) => x.id === (fields && fields.Question));
+      if (q) this._deriveVote(q.fields.Seance);
+    }
+  }
+
   _deriveSeance(id) {
     const s = this._table("Seances").find((x) => x.id === id);
     if (!s) return;
@@ -554,6 +615,7 @@ export class ApiDemo {
     else if ((table === "Actes" || table === "Decisions" || table === "Recours") && fields.Affaire) {
       this._deriveAffaire(fields.Affaire);
     }
+    this._deriveVoteApres(table, id, fields);
     this._noteAutonome("création", table, "ligne " + id);
     return id;
   }
@@ -598,6 +660,7 @@ export class ApiDemo {
       const aff = (r && r.fields.Affaire) || fields.Affaire;
       if (aff) this._deriveAffaire(aff);
     }
+    this._deriveVoteApres(table, id, r ? r.fields : fields);
     this._noteAutonome("modification", table, "ligne " + id + " (" + Object.keys(fields).join(", ") + ")");
   }
 
@@ -606,7 +669,14 @@ export class ApiDemo {
     const i = t.findIndex((x) => x.id === id);
     const aff = i >= 0 ? t[i].fields.Affaire : null;
     const seance = i >= 0 ? t[i].fields.Seance : null;
+    const champsVote = i >= 0 ? { ...t[i].fields } : null;
     if (i >= 0) t.splice(i, 1);
+    if (champsVote && table === "Votes") {
+      const q = this._table("Vote_Questions").find((x) => x.id === champsVote.Question);
+      if (q) this._deriveVote(q.fields.Seance);
+    } else if (champsVote && (table === "Vote_Questions" || table === "Vote_Liens" || table === "Vote_Membres")) {
+      if (champsVote.Seance) this._deriveVote(champsVote.Seance);
+    }
     if (table === "Actes") this._resyncAffairesSeances();
     if (table === "Participations" && seance) this._deriveSeance(seance);
     if ((table === "Actes" || table === "Decisions" || table === "Recours") && aff) {

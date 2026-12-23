@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cérès — Scrutin du délibéré</title>
+<meta name="robots" content="noindex">
+<!-- CSP identique à l'espace de suivi : la page lit les tables que l'ACL
+     lui laisse (sa ligne de Vote_Liens, les paramètres publics) et joint
+     le share du scrutin pour l'unique écriture, le bulletin. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https:; style-src 'self'; script-src 'self'; connect-src 'self' blob: https: http://127.0.0.1:* http://localhost:*; frame-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="vote.css">
+</head>
+<body>
+<a class="evitement" href="#contenu">Aller au contenu principal</a>
+<header class="bandeau" id="bandeau"></header>
+<div class="barre-demo" id="barre-demo" hidden>Démonstration — toutes les données de cette page sont fictives.</div>
+<!-- Page unique du scrutin : vérification, attente, vote, bulletin
+     enregistré, clôture avec PV, lien invalide. Sans onglets. -->
+<main id="contenu" class="contenu">
+  <p class="chargement">Chargement du scrutin…</p>
+</main>
+<footer class="pied" id="pied"></footer>
+<div id="sr-live" class="sr-only" role="status" aria-live="polite"></div>
+<noscript>Ce scrutin nécessite JavaScript. Pour voter, contactez le secrétariat de la section disciplinaire.</noscript>
+<script src="vendor/grist-plugin-api.js"></script>
+<script type="module" src="vote.js"></script>
+</body>
+</html>

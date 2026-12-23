@@ -46,6 +46,7 @@ const SOUS_PAGES = [
   { id: "etablissement", label: "Établissement", groupe: "Outil" },
   { id: "assistant", label: "Assistant IA", groupe: "Outil" },
   { id: "depots", label: "Dépôts en ligne", groupe: "Outil" },
+  { id: "vote", label: "Vote du délibéré", groupe: "Outil" },
   { id: "espace-public", label: "Espace public", groupe: "Outil" },
   { id: "partages", label: "Partages", groupe: "Outil" },
   { id: "roles-grist", label: "Rôles Grist", groupe: "Outil" },
@@ -79,6 +80,7 @@ const PAGES = {
   etablissement: pageEtablissement,
   assistant: pageAssistant,
   depots: pageDepots,
+  vote: pageVote,
   "espace-public": pageEspacePublic,
   partages: pagePartages,
   "roles-grist": pageRolesGrist,
@@ -1616,6 +1618,64 @@ function pageDonnees(ctx) {
 // jamais la moindre lecture : chaque dépôt reste en quarantaine
 // jusqu'à l'examen du secrétariat (carte « Dépôts en ligne » de la
 // fiche affaire), qui décide seul de la communication au dossier.
+// ---- Outil : vote du délibéré (share sur la table Votes + page du scrutin) ----
+
+// Deux réglages activent le scrutin en ligne : la clé du share publié sur
+// la table Votes (création seule : le bulletin part, rien ne se lit) et le
+// numéro de la page Grist qui porte le widget du scrutin (public/vote.html),
+// nécessaire pour composer les liens de vote des membres. Le share ne
+// filtre pas par jeton (les shares contournent les ACL du document) : la
+// cohérence se vérifie à la clôture par l'empreinte du bulletin.
+function pageVote(ctx) {
+  const { store } = ctx;
+  const cleActuelle = store.parametre("votes_partage", "") || "";
+  const pageActuelle = (store.table("Pub_Parametres").find((r) => r.fields.Cle === "page_vote") || { fields: {} }).fields.Valeur || "";
+  const inpCle = h("input", {
+    type: "text", value: cleActuelle,
+    placeholder: "Clé du share publié sur la table Votes",
+    style: "width:100%",
+  });
+  const inpPage = h("input", {
+    type: "text", value: pageActuelle,
+    placeholder: "Ex. : 7 (numéro de la page Grist du widget de vote)",
+    style: "width:100%",
+  });
+  const zoneEtat = h("p", { class: "muted petit", role: "status" },
+    cleActuelle && pageActuelle
+      ? "Scrutin en ligne actif : les liens de vote se composent depuis la vue Vote."
+      : "Scrutin en ligne incomplet : sans les deux réglages, les membres ne peuvent pas voter.");
+  const bouton = h("button", {
+    class: "btn btn-petit",
+    onclick: async () => {
+      const brut = inpCle.value.trim();
+      const m = /forms\/([A-Za-z0-9_-]+)/.exec(brut) || /\/s\/([A-Za-z0-9_-]+)/.exec(brut);
+      const cle = brut ? (m ? m[1] : brut) : "";
+      if (cle && !/^[A-Za-z0-9_-]+$/.test(cle)) {
+        zoneEtat.textContent = "Clé incompréhensible : collez l'adresse du formulaire publié ou la clé du share telle quelle.";
+        return;
+      }
+      await ecritParametre(ctx, "votes_partage", cle);
+      await ecritParametrePublic(ctx, "votes_partage", cle);
+      const numPage = inpPage.value.replace(/[^0-9]/g, "");
+      await ecritParametrePublic(ctx, "page_vote", numPage);
+      await ctx.recharge();
+      zoneEtat.textContent = cle && numPage
+        ? "Scrutin en ligne actif : les liens de vote se composent depuis la vue Vote."
+        : "Réglage enregistré ; il manque " + (cle ? "le numéro de page" : "la clé du share") + ".";
+      annonce("Réglages du scrutin enregistrés.");
+    },
+  }, icone("check"), "Enregistrer");
+  return panneau("Vote du délibéré",
+    "Le scrutin secret du délibéré : chaque membre présent reçoit un lien personnel, vote depuis la page dédiée, et le PV non signé n'est visible que des membres et du secrétariat.",
+    h("div", { style: "display:grid;gap:var(--es-3);max-width:40rem" },
+      champLibelle("Clé du share (table Votes)", inpCle),
+      champLibelle("Page du scrutin (numéro de page Grist)", inpPage),
+      h("div", {}, bouton),
+      zoneEtat),
+    h("p", { class: "muted petit" },
+      "Publication du share : dans le document, créer la vue formulaire sur la table Votes et la publier (partage de document, section formulaire), comme pour les dépôts en ligne ; coller ensuite la clé ci-dessus. Le widget du scrutin (public/vote.html) se pose sur une page dédiée du document en accès complet, comme l'espace de suivi."));
+}
+
 function pageDepots(ctx) {
   const { store } = ctx;
   const actuelle = store.parametre("depot_partage", "") || "";

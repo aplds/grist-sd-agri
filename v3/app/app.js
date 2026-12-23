@@ -17,6 +17,7 @@ import { renderAccueil } from "./views/accueil.js";
 import { renderAffaire } from "./views/affaire.js";
 import { renderNouvelleAffaire } from "./views/nouvelle-affaire.js";
 import { renderSeances, renderSeance } from "./views/seance.js";
+import { renderVotes, renderVote } from "./views/vote.js";
 import { renderArchives } from "./views/archives.js";
 import { renderCorbeille } from "./views/corbeille.js";
 import { renderTextes } from "./views/textes.js";
@@ -196,6 +197,7 @@ function construisCoquille(racine) {
       h("nav", { class: "onglets", role: "tablist", "aria-label": "Navigation principale" },
         onglet("#/accueil", "Affaires", "accueil", "accueil"),
         onglet("#/seances", "Séances", "seances", "seances"),
+        onglet("#/vote", "Vote", "vote", "vote"),
         onglet("#/archives", "Archives", "archives", "archives"),
         onglet("#/corbeille", "Corbeille", "corbeille", "corbeille"),
         onglet("#/textes", "Textes", "textes", "textes"),
@@ -249,6 +251,8 @@ function rend() {
   ctx.params = { id: param ? Number(param) : null, second: parties[2] ? Number(parties[2]) : null };
   if (route === "affaire" && param) renderAffaire(cont, ctx);
   else if (route === "seance" && param) renderSeance(cont, ctx);
+  else if (route === "vote" && param) renderVote(cont, ctx);
+  else if (route === "vote") renderVotes(cont, ctx);
   else if (route === "document" && param) renderDocument(cont, ctx);
   else if (route === "nouvelle-affaire" && roleActif().ecriture) renderNouvelleAffaire(cont, ctx);
   else if (route === "seances") renderSeances(cont, ctx);
@@ -259,11 +263,12 @@ function rend() {
   else if (route === "aide") renderAide(cont, ctx);
   else renderAccueil(cont, ctx);
   majOnglets(route === "affaire" || route === "document" || route === "nouvelle-affaire" ? "accueil" : route || "accueil");
-  const noms = { accueil: "Affaires", seances: "Séances", archives: "Archives", corbeille: "Corbeille", textes: "Textes", parametres: "Paramètres" };
+  const noms = { accueil: "Affaires", seances: "Séances", vote: "Vote", archives: "Archives", corbeille: "Corbeille", textes: "Textes", parametres: "Paramètres" };
   const libelleVue = route === "affaire" ? "Fiche de l'affaire"
     : route === "document" ? "Éditeur de document"
     : route === "nouvelle-affaire" ? "Nouvelle affaire"
     : route === "seance" ? "Détail de la séance"
+    : route === "vote" && ctx.params.id ? "Scrutin du délibéré"
     : noms[route] || "Affaires";
   annonce("Vue « " + libelleVue + " » affichée.");
   const pied = document.getElementById("pied-charge");

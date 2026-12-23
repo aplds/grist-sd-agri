@@ -233,6 +233,62 @@ fichier et l'archive « Télécharger le dossier ». Une démonstration fictive
 est disponible avec `?demo=1` : elle génère de vrais PDF fictifs,
 téléchargeables et prévisualisables comme en production.
 
+### Scrutin du délibéré (vote des membres)
+
+Le scrutin secret du délibéré (R. 811-38 du code de l'éducation, applicable
+par renvoi du R. 812-24-1 du code rural) se conduit depuis la vue **Vote**
+du widget principal et une page dédiée du membre (`public/vote.html`),
+sur la même mécanique que l'espace de suivi : lien personnel à jeton,
+ACL en frontière, share pour l'unique écriture.
+
+1. **Tables** : la mise à jour du document (Paramètres → Outil, ou
+   « Initialiser l'établissement ») crée les cinq tables du module
+   (`Vote_Seances`, `Vote_Membres`, `Vote_Questions`, `Vote_Liens`,
+   `Votes`). L'avancement du scrutin (question courante, sanction
+   retenue, vote one-shot) est calculé par les formules du document,
+   jamais par le code des pages.
+2. **Share des bulletins** : dans le document, créer la vue formulaire sur
+   la table `Votes` et la publier (partage de document, section
+   formulaire), comme pour les dépôts ; coller la clé dans
+   Paramètres → Vote du délibéré. Le share ne donne que la création de
+   lignes `Votes`, jamais la moindre lecture.
+3. **Page du scrutin** : héberger `public/vote.html` (même dossier que la
+   vue publique), puis poser le widget sur une page dédiée du document
+   (**Ajouter au widget → Personnalisé**, accès **Complet**) et régler le
+   numéro de cette page dans Paramètres → Vote du délibéré : les liens de
+   vote des membres s'en composent (`?jeton_=…&embed=true`).
+4. **ACL** : la règle de lecture du membre, sur le modèle de la zone de
+   publication (liste blanche : tout reste interdit par défaut aux
+   non-propriétaires et non-éditeurs) :
+
+   ```
+   +R  Vote_Liens  si  user.LinkKey.jeton != "" and
+                     user.LinkKey.jeton == rec.Jeton and rec.Actif
+   -R  Vote_Liens:Jeton, Vote_Liens:Empreinte, Vote_Liens:Membre,
+       Vote_Liens:Seance, Vote_Liens:Present, Vote_Liens:Actif
+       (pour les non-propriétaires et non-éditeurs)
+   ```
+
+   Le membre ne lit ainsi que SA ligne, et dans cette ligne que les
+   colonnes formules qui lui sont exposées (ouverture, question courante,
+   sel, vote enregistré, résultat, PV). Les tables `Vote_Seances`,
+   `Vote_Membres`, `Vote_Questions` et `Votes` restent interdites au
+   lien : le scrutin ne révèle jamais les décomptes en cours.
+5. **Conduite** : le secrétaire prépare le scrutin par affaire (sanctions
+   par sévérité décroissante, composition présente), génère les liens,
+   envoie un mail par membre présent (bouton de la vue Vote), ouvre puis
+   clôture. Les membres votent (pour, contre, abstention : l'abstention
+   compte contre l'adoption) ; la première sanction qui réunit la
+   majorité des présents est prononcée, la question suivante se pose
+   automatiquement. À la clôture, la cohérence des bulletins est
+   vérifiée (chaque bulletin porte l'empreinte SHA-256 du jeton et du sel
+   de séance d'un lien actif, aucun doublon par question) ; le PV non
+   signé est établi, joint à chaque lien actif et classé au dossier de
+   l'affaire (audience « Membre de la section » seulement, jamais publié
+   dans la zone publique). Une démonstration fictive du scrutin est
+   disponible : vue Vote du widget principal avec `?demo=1`, page membre
+   avec `?demo=1` (états réglables par `?etat=`).
+
 ## Utilisation
 
 - Sans document Grist, un mode démonstration s'ouvre en ajoutant `?demo=1`
