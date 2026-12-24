@@ -329,10 +329,17 @@
   margin-top: 2px;
 }
 
-/* ---- Grille fiche affaire ---- */
-.grille-fiche { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
-.grille-fiche.simple { grid-template-columns: minmax(0, 1fr); }
-@media (max-width: 900px) { .grille-fiche { grid-template-columns: 1fr; } }
+/* ---- Fiche affaire : onglets de rubrique (maquette validée) ---- */
+.fiche-onglets { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin: 16px 0; }
+.fiche-onglet {
+  appearance: none; border: none; background: none; cursor: pointer;
+  font: inherit; font-size: var(--t-md); color: var(--ink-muted);
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 12px; border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.fiche-onglet:hover { color: var(--ink); }
+.fiche-onglet.actif { color: var(--brand); font-weight: 600; border-bottom-color: var(--brand); }
+.fiche-onglet .badge { padding: 1px 8px; }
 
 /* ---- En-tête de page (page-head Scribae) ---- */
 .page-head {
