@@ -1401,6 +1401,32 @@ export const TABLES = [
       fml("Debouche", "Résultat du scrutin", "Text", `
         return $Seance.Sanction_retenue if $Seance else ""
       `),
+      // A_vote ne porte que la question courante : quand une sanction se
+      // dégage (question courante vide), elle repasse à faux pour tout le
+      // monde. A_vote_tout couvre TOUTES les questions du scrutin et sert
+      // au badge « a voté » du secrétariat, qui sinon marquait tout le
+      // monde « pas encore voté » dès qu'une sanction se dégageait.
+      fml("A_vote_tout", "A voté (au moins une question)", "Bool", `
+        if not $Empreinte:
+          return False
+        for q in Vote_Questions.lookupRecords(Seance=$Seance):
+          if any(b.Empreinte == $Empreinte for b in Votes.lookupRecords(Question=q.id)):
+            return True
+        return False
+      `),
+      // Identité du votant et affaire, lisibles par le porteur du lien :
+      // les colonnes Membre/Seance sont masquées aux externes (ressource
+      // ACL 12), ces formules en exposent une version sûre en haut à
+      // droite de la page de vote.
+      fml("Membre_nom", "Nom du membre (lisible par le lien)", "Text", `
+        return " ".join(x for x in [$Membre.Civilite, $Membre.Prenom, $Membre.NOM] if x) if $Membre else ""
+      `),
+      fml("Affaire_numero", "Numéro de l'affaire (lisible par le lien)", "Text", `
+        return $Seance.Dossier.Numero if $Seance else ""
+      `),
+      fml("Affaire_nom", "Nom de l'affaire (lisible par le lien)", "Text", `
+        return $Seance.Dossier.Nom_affaire if $Seance else ""
+      `),
     ],
   },
   {

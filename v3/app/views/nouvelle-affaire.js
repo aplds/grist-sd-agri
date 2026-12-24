@@ -30,6 +30,7 @@ export function renderNouvelleAffaire(cont, ctx) {
   // Suivi en ligne sans geste supplémentaire.
   const selVictime = h("select", { id: "na-victime" },
     h("option", { value: "" }, "— aucune —"),
+    h("option", { value: "__nouvelle" }, "Nouvelle personne"),
     ...store.table("Personnes").map((p) =>
       h("option", { value: String(p.id) }, (p.fields.Prenom || "") + " " + (p.fields.NOM || ""))));
   const selCivilite = h("select", { id: "na-civilite" },
@@ -126,6 +127,18 @@ export function renderNouvelleAffaire(cont, ctx) {
     }
   });
 
+  // Victime inconnue de l'annuaire : saisie d'une nouvelle personne (cas
+  // le plus fréquent à la saisine), enregistrée dans Personnes à la volée.
+  const selVCivilite = h("select", { id: "na-v-civilite" },
+    h("option", { value: "M." }, "M."), h("option", { value: "Mme" }, "Mme"));
+  const inpVPrenom = h("input", { type: "text", id: "na-v-prenom", autocomplete: "off" });
+  const inpVNOM = h("input", { type: "text", id: "na-v-nom", autocomplete: "off" });
+  const zoneVictime = h("div", { id: "na-victime-nouvelle", hidden: true, style: "display:grid;gap:0.4rem" },
+    h("div", { style: "display:grid;grid-template-columns:6rem 1fr 1fr;gap:0.4rem" },
+      champLibelle("Civilité", selVCivilite), champLibelle("Prénom", inpVPrenom), champLibelle("Nom", inpVNOM)));
+  selVictime.addEventListener("change", () => {
+    zoneVictime.hidden = selVictime.value !== "__nouvelle";
+  });
   const inpCorps = h("input", { type: "text", id: "na-corps", autocomplete: "off", placeholder: "ex. Professeur des universités" });
   const champCorps = champLibelle("Corps (enseignants-chercheurs)", inpCorps);
   champCorps.hidden = true;
@@ -222,7 +235,18 @@ export function renderNouvelleAffaire(cont, ctx) {
       // La victime désignée à la saisine est rattachée d'office (qualité
       // Victime). Donnée aberrante : la victime serait la personne poursuivie
       // — on ignore alors le rattachement, le mis en cause figure déjà.
-      const victimeId = selVictime.value ? Number(selVictime.value) : null;
+      let victimeId = selVictime.value && selVictime.value !== "__nouvelle" ? Number(selVictime.value) : null;
+      if (selVictime.value === "__nouvelle") {
+        if (!inpVPrenom.value.trim() || !inpVNOM.value.trim()) {
+          throw new Error("Prénom et nom de la victime sont requis pour une nouvelle personne.");
+        }
+        victimeId = await ctx.api.create("Personnes", {
+          Type: usagers ? "Usager" : "Personnel",
+          Civilite: selVCivilite.value,
+          Prenom: inpVPrenom.value.trim(),
+          NOM: inpVNOM.value.trim().toUpperCase(),
+        });
+      }
       if (victimeId && victimeId !== poursuiviId) {
         await ctx.api.create("Affaire_Personnes", {
           Affaire: id, Personne: victimeId, Qualite: "Victime",
@@ -265,6 +289,7 @@ export function renderNouvelleAffaire(cont, ctx) {
       champLibelle("Personne poursuivie", selPoursuivi),
       zonePersonne,
       champLibelle("Victime (facultatif)", selVictime),
+      zoneVictime,
       h("p", { class: "muted petit", style: "margin:0" },
         "Si elle est connue à la saisine, la victime figure d'office dans la carte « Suivi en ligne » de l'affaire."),
       champLibelle("Auteur des poursuites", selAuteur),
