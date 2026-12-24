@@ -84,7 +84,7 @@ const GUIDE = [
     id: "dossier", titre: "Le dossier d'affaire", icone: "dossier",
     blocs: [
       { t: "La fiche", p: [
-        "Deux colonnes : à gauche l'identité de l'affaire, la chronologie, la commission, la régularité, la jonction ; à droite les pièces, les documents, la messagerie et les décisions.",
+        "Deux colonnes : à gauche l'identité de l'affaire, la chronologie, la commission, la régularité, la jonction ; à droite les pièces, les documents et les décisions. La discussion du dossier vit dans la fenêtre flottante, en bas de l'écran.",
       ] },
       { t: "Les pièces", p: [
         "Chaque pièce se dépose avec sa nature et sa date. Mise de côté, elle rejoint la corbeille : récupérable tant que la corbeille n'est pas vidée. Le vidage, seul geste définitif, ne se fait jamais tout seul.",
@@ -93,7 +93,7 @@ const GUIDE = [
         "Générés depuis les trames, relus et corrigés sur place, exportés en Word, OpenDocument ou PDF, anonymisables pour les commissions d'appel.",
       ] },
       { t: "La messagerie", p: [
-        "Le panneau de messages relie le secrétariat et la présidence, le temps du dossier.",
+        "La fenêtre de discussion, en bas à droite, relie le secrétariat et la présidence le temps du dossier. Chaque message est horodaté ; les vôtres se modifient et se suppriment au survol. Hors d'un dossier, la fenêtre devient l'assistant IA.",
       ] },
     ],
   },

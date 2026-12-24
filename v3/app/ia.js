@@ -25,8 +25,8 @@ export const URL_DEFAUT = "https://albert.api.etalab.gouv.fr/v1";
 
 // Instructions systeme par defaut : le document peut fournir les siennes
 // (champ Instructions de la configuration), mais a defaut l'assistant doit
-// repondre court et structure - les reponses s'affichent dans un panneau
-// lateral, un pave de prose y est illisible.
+// repondre court et structure - les reponses s'affichent dans la fenetre
+// de conversation, un pave de prose y est illisible.
 export const INSTRUCTIONS_DEFAUT =
   "Tu es l'assistant du secrétariat d'une section disciplinaire. " +
   "Réponds de façon courte et structurée : 10 lignes et 150 mots maximum, " +
@@ -190,17 +190,31 @@ export function contexteAffaire(affaire, ctx) {
   return lignes.join(NL);
 }
 
+// Garde-fou fixe, présent dans tous les appels de l'outil.
+const GARDE_FOU =
+  "Tu assistes le secrétariat d'une section disciplinaire d'un établissement public d'enseignement supérieur agricole. " +
+    "Réponds en français, de façon factuelle et prudente, courte et structurée : " +
+    "quelques lignes, des puces si c'est plus clair, sans préambule. " +
+    "Ta réponse est une aide à la réflexion : elle ne remplace pas l'analyse juridique ni la décision de la section.";
+
 // Messages complets pour un appel sur une affaire : instructions du
 // document (configurables) puis garde-fou fixe puis contexte factuel.
 export function messagesIA(cfg, affaire, ctx, question) {
   const systeme = [
     cfg.instructions || INSTRUCTIONS_DEFAUT,
-    "Tu assistes le secrétariat d'une section disciplinaire d'un établissement public d'enseignement supérieur agricole. " +
-      "Réponds en français, de façon factuelle et prudente, courte et structurée : " +
-      "quelques lignes, des puces si c'est plus clair, sans préambule. " +
-      "Ta réponse est une aide à la réflexion : elle ne remplace pas l'analyse juridique ni la décision de la section.",
+    GARDE_FOU,
     "Contexte du dossier :" + NL + contexteAffaire(affaire, ctx),
   ].filter(Boolean).join(NL + NL);
+  return [
+    { role: "system", content: systeme },
+    { role: "user", content: question },
+  ];
+}
+
+// Messages pour un appel hors dossier (fenêtre réduite à l'assistant) :
+// instructions du document puis garde-fou, sans contexte d'affaire.
+export function messagesIAHorsDossier(cfg, question) {
+  const systeme = [cfg.instructions || INSTRUCTIONS_DEFAUT, GARDE_FOU].filter(Boolean).join(NL + NL);
   return [
     { role: "system", content: systeme },
     { role: "user", content: question },
