@@ -593,12 +593,13 @@ function poseTelechargement(blob, nom) {
   setTimeout(() => URL.revokeObjectURL(obj), 30000);
 }
 
-async function telechargeFichier(d) {
+async function telechargeFichier(d, g) {
   try {
     const extensionPdf = DEMO || String(d.Statut || "").indexOf("Pièce") !== 0;
     const nom = (d.Nom || "document") + (extensionPdf ? ".pdf" : "");
     const octets = await octetsFichier(d);
     poseTelechargement(new Blob([octets], { type: natureOctets(octets) || "application/octet-stream" }), nom);
+    deposeAccuse(g, d, "Téléchargement");
     toast("Téléchargement lancé : " + nom);
   } catch (e) {
     toast("Téléchargement impossible (" + String(e) + "). Contactez le secrétariat.");
@@ -615,6 +616,7 @@ async function telechargeZip(g) {
     const EXTENSIONS = { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg" };
     for (const d of avecFichier) {
       const octets = await octetsFichier(d);
+      deposeAccuse(g, d, "Téléchargement");
       const ext = EXTENSIONS[natureOctets(octets)] || "";
       entrees.push({ nom: (d.Nom || "document").replace(/[/]/g, "-") + (ext ? "." + ext : ""), bytes: octets });
     }
@@ -626,6 +628,63 @@ async function telechargeZip(g) {
   } catch (e) {
     toast("Archive impossible (" + String(e) + "). Contactez le secrétariat.");
   }
+}
+
+/* ---------- accusés de lecture : trace des gestes du lecteur ---------- */
+
+// Chaque geste qui donne accès au contenu — ouverture de l'aperçu,
+// téléchargement d'un document ou de l'archive — laisse une trace pour
+// le secrétariat : horodatée, puis versée au dossier en PDF non signé
+// (rubrique « Accusés de lecture »). La trace part par le share publié
+// sur la table Accuses (création seule, comme le bulletin du scrutin et
+// le dépôt de pièces) ; elle reste muette en cas d'échec — le geste du
+// lecteur, lui, aboutit toujours. Un garde-fou local évite la mitraille :
+// un même geste sur un même document ne se retrace qu'une fois par
+// heure et par jeton.
+function deposeAccuse(g, d, geste) {
+  if (DEMO) return; // la démo porte déjà une trace en attente dans la table
+  if (parametre("accuses_lecture") === "0" || !d || !d.Nom) return;
+  // L'accusé publié dans l'espace ne se retrace pas : ouvrir son propre
+  // accusé ne doit pas engendrer un accusé de l'accusé, sans fin.
+  if (/^Accusé de lecture/.test(String(d.Nom))) return;
+  const jeton = jetonDepot(g);
+  const cleShare = parametre("accuses_partage");
+  if (!jeton || !cleShare) return;
+  const cle = "ceres-accuse:" + jeton + ":" + geste + ":" + d.Nom;
+  try {
+    const vu = Number(localStorage.getItem(cle));
+    if (vu && Date.now() - vu < 3600e3) return;
+    localStorage.setItem(cle, String(Date.now()));
+  } catch (e) { /* stockage local refusé : la trace part sans garde-fou */ }
+  deposeParShare(cleShare, "Accuses", {
+    Jeton: jeton,
+    Numero: (g && g.hab && g.hab.Numero_affaire) || "",
+    Qualite: (g && g.hab && g.hab.Qualite) || "",
+    Nom_piece: String(d.Nom),
+    Geste: geste,
+    Date: new Date().toISOString(),
+  }, jeton).catch(() => {});
+}
+
+// Écriture par le share publié (création seule) : les endpoints du share
+// vivent à la racine du serveur (/api/s/...), sans session — Grist refuse
+// les requêtes crédentiaillées venant d'un domaine non appairé (page
+// publique hébergée hors instance) ; le share autorise par sa clé, le
+// jeton du lien accompagne la création au cas où le share serait publié
+// avec une colonne d'habilitation (linkKey).
+async function deposeParShare(cleShare, table, champs, jeton) {
+  const grist = globalThis.grist;
+  const tok = await grist.getAccessToken({ readOnly: true });
+  let hote = "";
+  try { hote = new URL(document.referrer).hostname; } catch { /* page ouverte hors iframe */ }
+  const origine = new URL(tok.baseUrl.replace("0.0.0.0", hote || location.hostname)).origin;
+  const rep = await fetch(origine + "/api/s/" + encodeURIComponent(cleShare) + "/tables/" + table + "/records?jeton_=" + encodeURIComponent(jeton || ""), {
+    method: "POST",
+    credentials: "omit",
+    headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+    body: JSON.stringify({ records: [{ fields: champs }] }),
+  });
+  if (!rep.ok) throw new Error("partage refusé (HTTP " + rep.status + ")");
 }
 
 /* ---------- dépôt de pièces par les personnes concernées ---------- */
@@ -917,13 +976,13 @@ function blocDossier(g) {
                 h("button", {
                   class: "btn btn-secondaire btn-petit", type: "button",
                   "aria-label": (d.Fichier ? "Aperçu du document " : "Détails du document ") + (d.Nom || ""),
-                  onclick: () => modaleApercu(d),
+                  onclick: () => modaleApercu(d, g),
                 }, icone(d.Fichier ? "doc" : "recherche"), d.Fichier ? "Aperçu" : "Détails"),
                 d.Fichier
                   ? h("button", {
                       class: "btn btn-petit", type: "button",
                       "aria-label": "Télécharger " + (d.Nom || "le document"),
-                      onclick: () => telechargeFichier(d),
+                      onclick: () => telechargeFichier(d, g),
                     }, icone("telecharger"), "Télécharger")
                   : null))))
         : h("p", { class: "vide", id: "aucun-doc", text: "Aucun document ne correspond à votre recherche." }))
@@ -934,7 +993,7 @@ function blocDossier(g) {
 // moteur du navigateur (PDF natif, image pour les pièces graphiques),
 // avec les métadonnées et le téléchargement. Sans fichier joint, la
 // modale reste informative (détails seuls).
-async function modaleApercu(d) {
+async function modaleApercu(d, g) {
   const liste = h("dl", { class: "def-liste" },
     h("dt", { text: "Objet" }), h("dd", { text: d.Objet || "—" }),
     h("dt", { text: "Catégorie" }), h("dd", { text: d.Categorie || "—" }),
@@ -947,6 +1006,7 @@ async function modaleApercu(d) {
         icone("info"), " Aucune copie n'est encore téléchargeable : le document vous est notifié par courrier dès qu'il est signé.")));
     return;
   }
+  deposeAccuse(g, d, "Ouverture");
   const cadre = h("div", { class: "apercu-cadre" },
     h("p", { class: "muted apercu-attente", text: "Chargement de l'aperçu…" }));
   modal("Aperçu — " + (d.Nom || "Document"), h("div", {},
@@ -955,7 +1015,7 @@ async function modaleApercu(d) {
     h("div", { class: "apercu-actions" },
       h("button", {
         class: "btn", type: "button",
-        onclick: () => telechargeFichier(d),
+        onclick: () => telechargeFichier(d, g),
       }, icone("telecharger"), "Télécharger"))), "apercu");
   try {
     const octets = await octetsFichier(d);

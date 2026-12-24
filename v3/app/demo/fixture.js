@@ -276,9 +276,21 @@ export function demo() {
       { id: 7, fields: { Question: 2, Choix: "Contre", Empreinte: "emp-demo-2", Horodatage: jourHeure(0, 10, 23), Doublon: false } },
       { id: 8, fields: { Question: 2, Choix: "Pour", Empreinte: "emp-demo-3", Horodatage: jourHeure(0, 10, 24), Doublon: false } },
     ],
+    // Courriels types du secrétariat (en pendant des trames) et trace
+    // d'accusé de lecture en attente de versement au dossier.
+    Courriels: [
+      { id: 1, fields: { Cle: "decision", Nom: "Notification d'une décision définitive", Objet: "Dossier {numero} : notification de la décision", Corps: "Bonjour,\n\nLa section disciplinaire a rendu sa décision dans le dossier n° {numero}.\n\nLe dossier en ligne, où la décision est disponible, est consultable à cette adresse, valable jusqu'au {expiration} :\n{lien}\n\nLa décision peut être déférée à la juridiction administrative dans les deux mois de sa notification (article R. 421-1 du code de justice administrative).\n\nBien cordialement,\n{signature}" } },
+      { id: 2, fields: { Cle: "piece", Nom: "Notification d'une pièce mise en ligne", Objet: "Dossier {numero} : un nouveau document est disponible", Corps: "Bonjour,\n\nUn nouveau document vient d'être ajouté au dossier disciplinaire n° {numero} : {document}.\n\nLe dossier en ligne est consultable à cette adresse, valable jusqu'au {expiration} :\n{lien}\n\nBien cordialement,\n{signature}" } },
+      { id: 3, fields: { Cle: "seance", Nom: "Convocation à la séance d'examen", Objet: "Dossier {numero} : convocation à la séance du {date}", Corps: "Bonjour,\n\nVous êtes convoqué(e) à la séance d'examen du dossier disciplinaire n° {numero}, qui se tiendra le {date}.\n\nLe dossier en ligne est consultable à cette adresse, valable jusqu'au {expiration} :\n{lien}\n\nBien cordialement,\n{signature}" } },
+      { id: 4, fields: { Cle: "generique", Nom: "Un nouveau document est disponible (générique)", Objet: "Dossier {numero} : un nouveau document est disponible", Corps: "Bonjour,\n\nUn nouveau document est disponible dans le dossier disciplinaire n° {numero} : {document}.\n\nLe dossier en ligne est consultable à cette adresse, valable jusqu'au {expiration} :\n{lien}\n\nBien cordialement,\n{signature}" } },
+    ],
+    Accuses: [
+      { id: 1, fields: { Jeton: "demo-jeton", Numero: "IAV-2026-001", Qualite: "Mis en cause", Nom_piece: "Avertissement.pdf", Geste: "Ouverture", Date: jourHeure(-1, 9, 14), Traite: false } },
+    ],
     Parametres: [
       { id: 1, fields: { Cle: "depot_partage", Valeur: "demo-partage" } },
       { id: 2, fields: { Cle: "votes_partage", Valeur: "demo-partage-vote" } },
+      { id: 3, fields: { Cle: "adresse_secretariat", Valeur: "section.disciplinaire@iav-valmont.fr" } },
     ],
     Pub_Habilitations: [],
     Pub_Evenements: [],
@@ -292,6 +304,8 @@ export function demo() {
       { id: 6, fields: { Cle: "mention", Valeur: "Consultation du dossier" } },
       { id: 7, fields: { Cle: "page_vote", Valeur: "7" } },
       { id: 8, fields: { Cle: "votes_partage", Valeur: "demo-partage-vote" } },
+      { id: 9, fields: { Cle: "accuses_lecture", Valeur: "1" } },
+      { id: 10, fields: { Cle: "accuses_partage", Valeur: "demo-partage-accuses" } },
     ],
     Decisions: [
       { id: 1, fields: { Affaire: 2, Nature: "Sanction", Sanction: 2, Sursis: false, Date_seance: jour(-5), Date_prononcement: jour(-5), Date_notification: jour(-3), Fin_delai_appel: mois(2), Effacement_prevu: mois(36), Signe_president: 1, Signe_secretaire: 1 } },

@@ -14,6 +14,7 @@ const TABLES = [
   "Depots",
   "Pub_Habilitations", "Pub_Evenements", "Pub_Documents", "Pub_Parametres",
   "Vote_Seances", "Vote_Membres", "Vote_Questions", "Vote_Liens", "Votes",
+  "Courriels", "Accuses",
 ];
 
 const COLONNES_DATE = new Set([
@@ -64,18 +65,20 @@ export class Store {
     for (const table of Object.keys(donnees)) {
       for (const rec of donnees[table]) {
         for (const [k, v] of Object.entries(rec.fields)) {
-          // Les messages portent un horodatage complet : leur Date échappe
-          // à la normalisation en date simple (traitée juste après).
-          if (table === "Messages" && k === "Date") continue;
+          // Les messages et les accusés de lecture portent un horodatage
+          // complet : leur Date échappe à la normalisation en date simple
+          // (traitée juste après).
+          if ((table === "Messages" || table === "Accuses") && k === "Date") continue;
           if (COLONNES_DATE.has(k) && typeof v === "number" && v > 0) {
             rec.fields[k] = isoDate(v);
           }
         }
       }
     }
-    // Les messages portent un horodatage complet : date et heure, à
-    // l'heure locale du lecteur (Grist stocke des instants absolus).
-    for (const rec of donnees.Messages || []) {
+    // Les messages et les accusés de lecture portent un horodatage
+    // complet : date et heure, à l'heure locale du lecteur (Grist stocke
+    // des instants absolus).
+    for (const rec of [...(donnees.Messages || []), ...(donnees.Accuses || [])]) {
       const v = rec.fields.Date;
       if (typeof v === "number" && v > 0) rec.fields.Date = isoLocale(new Date(v * 1000));
     }

@@ -178,6 +178,9 @@ export const AUDIENCES_PUB = ["Mis en cause", "Victime", "Administration", "Memb
 // ecartement). La communication copie la piece dans Pieces avec son
 // audience ; l ecartement laisse la ligne en quarantaine definitive.
 export const STATUTS_DEPOT = ["À examiner", "Communiquée", "Écartée"];
+// Accusés de lecture : le geste du lecteur de l'espace public (ouverture
+// de l'aperçu ou téléchargement), tracé puis versé au dossier en PDF.
+export const GESTES_ACCUSE = ["Ouverture", "Téléchargement"];
 // Module vote du délibéré : choix du bulletin (scrutin secret) et nature
 // des questions mises au vote (sanctions par sévérité décroissante,
 // questions annexes : révocation du sursis, confusion...).
@@ -1125,6 +1128,41 @@ export const TABLES = [
       col("Date", "Déposé le", { type: "Date" }),
       col("Statut", "Statut", { type: "Choice", widgetOptions: choice(STATUTS_DEPOT) }),
       col("Commentaire", "Note du secrétariat", { type: "Text" }),
+    ],
+  },
+
+  // 30. Courriels : les courriels types du secrétariat, en pendant des
+  // trames. Chaque document qui se notifie a son courriel : l'objet et
+  // le corps portent des variables ({numero}, {document}, {lien},
+  // {expiration}, {date}, {signature}) résolues au geste « Notifier »
+  // de la fiche. La clé « generique » sert de défaut quand aucun
+  // courriel ne correspond au document.
+  {
+    id: "Courriels",
+    columns: [
+      col("Cle", "Clé", { type: "Text" }),
+      col("Nom", "Nom", { type: "Text" }),
+      col("Objet", "Objet", { type: "Text" }),
+      col("Corps", "Corps", { type: "Text" }),
+    ],
+  },
+
+  // 31. Accuses : traces d'ouverture et de téléchargement des documents
+  // depuis l'espace public de suivi, écrites par le share publié sur la
+  // table (création seule, comme les dépôts et les bulletins de vote).
+  // L'horodatage du geste fait foi ; le widget transforme chaque trace
+  // en accusé de lecture PDF (non signé) versé au dossier de l'affaire,
+  // puis marque Traite.
+  {
+    id: "Accuses",
+    columns: [
+      col("Jeton", "Jeton du lecteur", { type: "Text" }),
+      col("Numero", "N° de dossier", { type: "Text" }),
+      col("Qualite", "Lu par (qualité)", { type: "Text" }),
+      col("Nom_piece", "Document ouvert ou téléchargé", { type: "Text" }),
+      col("Geste", "Geste", { type: "Choice", widgetOptions: choice(GESTES_ACCUSE) }),
+      col("Date", "Horodatage du geste", { type: "DateTime" }),
+      col("Traite", "Versé au dossier", { type: "Bool" }),
     ],
   },
 

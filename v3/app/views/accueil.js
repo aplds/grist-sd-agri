@@ -9,6 +9,7 @@ import { h, badgeEtat, fmtDate, joursRestes } from "../ui.js";
 import { roleActif, moiSecretaire } from "../roles.js";
 import { boutonExportListe } from "../exports.js";
 import { icone } from "../icons.js";
+import { raisonsAffaire } from "../notifs.js";
 
 const ETATS_EXAMEN = ["Examen", "Supplément d'instruction", "Renvoi d'examen", "Audience", "Délibéré"];
 const ETATS_NOTIFIER = ["Décision rendue", "Homologation"];
@@ -49,7 +50,7 @@ function mesAttribuees(store) {
   return lignes.length ? new Set(lignes.map((t) => t.fields.Affaire)) : null;
 }
 
-function actives(store, sections) {
+export function actives(store, sections) {
   const visibles = new Set(sections.map((s) => s.id));
   const attribuees = mesAttribuees(store);
   return store
@@ -114,10 +115,14 @@ export function renderAccueil(cont, ctx) {
   filtre = "toutes";
   selection = null;
 
+  // Le compte des affaires et de celles qui attendent un geste (pastilles,
+  // notifs.js) : rafraîchi à chaque dessin, au fil des rechargements.
+  const compte = h("span", { id: "accueil-compte" });
   cont.append(h("div", { class: "page-head" },
     h("div", {},
       h("h1", {}, "Affaires"),
-      h("p", { class: "muted" }, "La file du périmètre à gauche, l'aperçu de l'affaire choisie à droite."))));
+      h("p", { class: "muted" },
+        "La file du périmètre à gauche, l'aperçu de l'affaire choisie à droite. ", compte))));
 
   const champ = h("input", {
     type: "search", id: "affaires-recherche",
@@ -154,7 +159,13 @@ export function renderAccueil(cont, ctx) {
   const zone = h("div", { id: "zone-affaires" });
   cont.append(zone);
 
-  function dessine() { dessineFile(zone, ctx, dessine); }
+  function dessine() {
+    const toutes = actives(store, sections);
+    const attendues = toutes.filter((a) => raisonsAffaire(store, a).length).length;
+    compte.textContent = toutes.length + " affaire" + (toutes.length > 1 ? "s" : "") +
+      (attendues ? " · " + attendues + " attendent un geste" : "");
+    dessineFile(zone, ctx, dessine);
+  }
   dessine();
 }
 
@@ -233,7 +244,12 @@ function rangeeAffaire(a, courante, ctx, redessine) {
   const nom = ctx.store.nomPersonne(f.Poursuivi) || f.Numero || "sans numéro";
   const sous = [f.Numero || "sans numéro", nomSection(a, ctx.sectionsVisibles), f.Resume_faits]
     .filter(Boolean).join(" · ");
-  const badges = [badgeEtat(f.Etat), badgeJonctionPour(a, ctx)].filter(Boolean);
+  // Raisons de veille (pastilles, notifs.js) : compteur + libellé,
+  // après les badges d'état — le geste attendu se lit sur la ligne,
+  // pas seulement sur l'onglet.
+  const badges = [badgeEtat(f.Etat), badgeJonctionPour(a, ctx),
+    ...raisonsAffaire(ctx.store, a).map((r) => h("span", { class: "rangee-notif" },
+      h("span", { class: "notif" }, String(r.n)), r.libelle))].filter(Boolean);
   return h("button", {
     type: "button",
     class: "rangee-affaire" + (actif ? " selectionnee" : ""),

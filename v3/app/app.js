@@ -14,7 +14,9 @@ import {
 } from "./roles.js";
 import { logoCeres } from "./logo.js";
 import { passeEcheancier } from "./echeancier.js";
-import { renderAccueil } from "./views/accueil.js";
+import { compteAffaires } from "./notifs.js";
+import { traiteAccuses } from "./accuse.js";
+import { renderAccueil, actives as affairesDuPerimetre } from "./views/accueil.js";
 import { renderAffaire } from "./views/affaire.js";
 import { renderNouvelleAffaire } from "./views/nouvelle-affaire.js";
 import { renderSeances, renderSeance } from "./views/seance.js";
@@ -109,7 +111,10 @@ async function main() {
     return true;
   };
   if (DEMO) window.__SD_PASSE = passe; // poignée de recette, démo seule
-  passe().then((agie) => { if (agie) rend(); }).catch(() => {});
+  passe().then(async (agie) => {
+    if (await traiteAccuses(ctx) > 0) await store.charge();
+    if (agie) rend();
+  }).catch(() => {});
 
   if (!DEMO) {
     // Qui suis-je : l'adresse du compte Grist se lit du document (ping
@@ -120,7 +125,7 @@ async function main() {
       if (email) { rattacheIdentite(store, email); rend(); }
     }).catch(() => {});
     setInterval(async () => {
-      try { await store.charge(); await passe(); rend(); } catch (e) {
+      try { await store.charge(); await passe(); if (await traiteAccuses(ctx) > 0) await store.charge(); rend(); } catch (e) {
         // Le rechargement a échoué mais les données affichées sont
         // conservées (store.charge ne vide rien) : on le dit au pied
         // plutôt que d'avaler l'erreur en silence, le prochain cycle
@@ -151,15 +156,29 @@ function construisCoquille(racine) {
       b.querySelector(".bandeau-pop-check").replaceChildren(actif ? icone("check", 14) : "");
     }
   };
+  // Bandeau allégé (retenu le 24/12) : Archives, Corbeille et
+  // Paramètres quittent les onglets pour ce menu, qui garde son réglage
+  // d'apparence en tête — le menu existant s'étend, il n'est pas refait.
+  // La visibilité suit les rôles, comme les onglets d'avant (majOnglets).
+  const itemNavigation = (hash, libelle, cle) => h("button", {
+    class: "bandeau-pop-item", type: "button", role: "menuitem", "data-vue": cle,
+    onclick: () => { fermePop(); location.hash = hash; },
+  }, h("span", { class: "bandeau-pop-check", "aria-hidden": "true" }), libelle);
   const menuApparence = h("div", {
-    class: "bandeau-pop", id: "pop-apparence", role: "menu", "aria-label": "Apparence", hidden: "",
+    class: "bandeau-pop", id: "pop-compte", role: "menu",
+    "aria-label": "Réglages personnels et navigation", hidden: "",
   },
     h("p", { class: "bandeau-pop-titre" }, "Apparence"),
     ...["suivre", "clair", "sombre"].map((v) => h("button", {
       class: "bandeau-pop-item", type: "button", role: "menuitemradio", "data-valeur": v,
       "aria-checked": "false",
       onclick: () => { regleTheme(v === "suivre" ? "" : v); majPopApparence(); },
-    }, h("span", { class: "bandeau-pop-check" }), libelleApparence(v))));
+    }, h("span", { class: "bandeau-pop-check" }), libelleApparence(v))),
+    h("div", { class: "bandeau-pop-sep" }),
+    h("p", { class: "bandeau-pop-titre" }, "Navigation"),
+    itemNavigation("#/archives", "Archives", "archives"),
+    itemNavigation("#/corbeille", "Corbeille", "corbeille"),
+    itemNavigation("#/parametres", "Paramètres", "parametres"));
   majPopApparence();
 
   // Marque : l'outil porte toujours son identité propre (Cérès), sur
@@ -175,7 +194,7 @@ function construisCoquille(racine) {
   const identite = h("button", {
     class: "bandeau-identite", id: "bandeau-identite", type: "button",
     title: "Réglages personnels", "aria-haspopup": "menu", "aria-expanded": "false",
-    "aria-controls": "pop-apparence",
+    "aria-controls": "pop-compte",
   });
   const fermePop = () => {
     menuApparence.hidden = true;
@@ -206,16 +225,22 @@ function construisCoquille(racine) {
     onclick: () => ctx.navigue("#/nouvelle-affaire"),
   }, icone("plus"), "Nouvelle affaire");
 
+  // Onglets du bandeau (retenu le 24/12) : Affaires, Séances, Textes
+  // et Aide restent en direct — les vues du quotidien — ; Archives,
+  // Corbeille et Paramètres vivent dans le menu de l'identité. Les
+  // icônes restent : la pastille de l'onglet Affaires compte les
+  // affaires qui attendent un geste (notifs.js), elle retombe quand la
+  // fiche a été vue.
+  const ongletAffaires = onglet("#/accueil", "Affaires", "accueil", "accueil");
+  ongletAffaires.append(h("span", { class: "notif", id: "notif-affaires", title: "Affaires à voir", hidden: "" }));
+
   racine.append(
     h("header", { class: "bandeau" },
       marque,
       h("nav", { class: "onglets", role: "tablist", "aria-label": "Navigation principale" },
-        onglet("#/accueil", "Affaires", "accueil", "accueil"),
+        ongletAffaires,
         onglet("#/seances", "Séances", "seances", "seances"),
-        onglet("#/archives", "Archives", "archives", "archives"),
-        onglet("#/corbeille", "Corbeille", "corbeille", "corbeille"),
         onglet("#/textes", "Textes", "textes", "textes"),
-        onglet("#/parametres", "Paramètres", "parametres", "parametres"),
         onglet("#/aide", "Aide", "aide", "doc")),
       btnNouvelle,
       h("div", { class: "bandeau-outils" }, identite, menuApparence)),
@@ -321,29 +346,47 @@ function majIdentite() {
   const moi = store.parId("Membres", moiId());
   const nom = moi ? ((moi.fields.Civilite || "") + " " + (moi.fields.Prenom || "") + " " + (moi.fields.NOM || "")).trim() : "";
   const email = identiteGrist();
-  // replaceChildren ne filtre pas les nuls : sans profil declare, le
-  // bandeau afficherait le mot null avant le role.
-  const enfants = [];
-  if (nom) enfants.push(h("strong", {}, nom));
-  enfants.push(h("span", { class: "muted" }, (nom ? " · " : "") + role.libelle));
-  if (email) enfants.push(h("span", { class: "muted petit" }, " · " + email));
-  // Chevron : l'identité est aussi le bouton des réglages personnels.
-  enfants.push(h("span", { class: "bandeau-identite-chevron" }, icone("chevron", 12)));
+  // Deux lignes (retenu le 24/12) : le nom, puis le rôle — et l'adresse
+  // du compte — en dessous. La qualité se lit d'un coup d'œil, sans
+  // attendre l'infobulle.
+  const enfants = [
+    h("span", { class: "identite-texte" },
+      nom ? h("strong", {}, nom) : null,
+      h("span", { class: "identite-role" }, role.libelle + (email ? " · " + email : ""))),
+    // Chevron : l'identité est aussi le bouton des réglages personnels.
+    h("span", { class: "bandeau-identite-chevron" }, icone("chevron", 12)),
+  ];
   boite.replaceChildren(...enfants);
 }
 
 function majOnglets(cle) {
-  const corbeilleAutorisee = roleActif().ecriture;
+  const role = roleActif();
   for (const o of document.querySelectorAll(".onglet")) {
     const actif = o.dataset.vue === cle;
     o.classList.toggle("actif", actif);
     o.setAttribute("aria-selected", actif ? "true" : "false");
     o.tabIndex = actif ? 0 : -1;
-    if (o.dataset.vue === "corbeille") o.style.display = corbeilleAutorisee ? "" : "none";
-    if (o.dataset.vue === "parametres") o.style.display = roleActif().parametres ? "" : "none";
   }
   const btnNouvelle = document.getElementById("btn-nouvelle-affaire");
-  if (btnNouvelle) btnNouvelle.style.display = roleActif().ecriture ? "" : "none";
+  if (btnNouvelle) btnNouvelle.style.display = role.ecriture ? "" : "none";
+  // Menu de l'identité : mêmes règles de visibilité que les onglets
+  // d'avant — la Corbeille aux rôles qui écrivent, les Paramètres aux
+  // rôles qui règlent.
+  for (const b of document.querySelectorAll(".bandeau-pop-item[data-vue]")) {
+    if (b.dataset.vue === "corbeille") b.style.display = role.ecriture ? "" : "none";
+    if (b.dataset.vue === "parametres") b.style.display = role.parametres ? "" : "none";
+  }
+  // Pastille de l'onglet Affaires : le compte des affaires du périmètre
+  // qui attendent au moins un geste (messages non lus, dépôts en ligne,
+  // délais d'appel échus) — même file que la vue Accueil.
+  const pastille = document.getElementById("notif-affaires");
+  if (pastille) {
+    const n = compteAffaires(store, affairesDuPerimetre(store, ctx.sectionsVisibles));
+    pastille.textContent = n ? String(n) : "";
+    if (n) pastille.removeAttribute("hidden");
+    else pastille.setAttribute("hidden", "");
+    pastille.title = n === 1 ? "1 affaire attend un geste" : n + " affaires attendent un geste";
+  }
 }
 
 function panelInitialisation() {

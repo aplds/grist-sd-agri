@@ -15,6 +15,7 @@ import { controlesRegularite, controlesEnDefaut, LIBELLE_STATUT_CONTROLE, CLASSE
 import { ouvreAtelier } from "../atelier.js";
 import { carteDelibere } from "./vote.js";
 import { suitProcedureR811_40 } from "../procedure.js";
+import { marqueVuee } from "../notifs.js";
 
 // Onglet de rubrique de la fiche affaire : le choix survit aux
 // rechargements périodiques, comme celui de la fenêtre de conversation.
@@ -29,6 +30,10 @@ export function renderAffaire(cont, ctx) {
   }
   const f = affaire.fields;
   const role = roleActif();
+
+  // La fiche vient d'être ouverte : les messages plus anciens ne sont
+  // plus « nouveaux », la pastille de l'affaire retombe (notifs.js).
+  marqueVuee(affaire.id);
 
   cont.append(
     h("a", { class: "btn-retour", href: "#/accueil", "aria-label": "Revenir à la liste des affaires" },
@@ -890,6 +895,7 @@ function actionsDocument(d, affaire, ctx, role) {
     }, icone("telecharger")),
     boutonVersionSignee(d, ctx, role),
     selectStatutDocument(d, ctx, role),
+    boutonNotifier(d, affaire, ctx, role),
   ].filter(Boolean);
 }
 
@@ -906,6 +912,150 @@ function rangeeDocument(d, profondeur, affaire, ctx, role) {
     badgeStatutDocument(d.fields.Statut),
     h("span", { class: "muted petit" }, fmtDate(d.fields.Date)),
     h("span", { class: "piece-actions" }, ...actionsDocument(d, affaire, ctx, role)));
+}
+
+// ---- Notifier un document (courriel type) ----
+
+// Le geste « Notifier » prépare le courriel qui prévient une personne
+// concernée qu'un document est disponible dans son dossier de suivi en
+// ligne. mailto n'attache rien : le lien du message ouvre le dossier de
+// suivi (onglet Communication de l'espace public), pas la pièce seule ;
+// la pièce se colle depuis le presse-papiers dans la messagerie du
+// secrétaire. Les courriels types vivent dans Paramètres ; le générique
+// « Un nouveau document est disponible » s'applique quand aucun ne
+// correspond au document.
+function boutonNotifier(d, affaire, ctx, role) {
+  if (!role.ecriture || (d.fields.Statut !== "Signé" && d.fields.Statut !== "Envoyé")) return null;
+  return h("button", {
+    class: "btn btn-petit btn-secondaire btn-icone",
+    title: "Notifier par courriel",
+    "aria-label": "Notifier le document " + nomDoc(d, ctx.store),
+    onclick: () => modaleNotifier(d, affaire, ctx),
+  }, icone("mail"));
+}
+
+// Destinataires notifiables : les personnes liées à l'affaire qui ont
+// une adresse, avec l'état de leur suivi — le lien du courriel ne se
+// résout que pour un suivi actif.
+function gensNotifiables(affaire, ctx) {
+  const { store } = ctx;
+  return store.table("Affaire_Personnes")
+    .filter((l) => l.fields.Affaire === affaire.id)
+    .map((l) => {
+      const p = store.personne(l.fields.Personne);
+      if (!p || !String(p.fields.Email || "").trim()) return null;
+      const acces = store.table("Suivi_Acces")
+        .find((x) => x.fields.Affaire === affaire.id && x.fields.Personne === l.fields.Personne);
+      return {
+        nom: nomComplet(p.fields) + (l.fields.Qualite ? " (" + l.fields.Qualite.toLowerCase() + ")" : ""),
+        email: String(p.fields.Email).trim(),
+        acces: acces || null,
+      };
+    })
+    .filter(Boolean);
+}
+
+const STYLE_CHAMP_NOTIF = "width:100%;font:inherit;padding:6px 10px;border:1px solid var(--border-strong);border-radius:4px;background:var(--bg);color:var(--ink);box-sizing:border-box";
+
+function modaleNotifier(d, affaire, ctx) {
+  const { store } = ctx;
+  const numero = String(affaire.fields.Numero || "");
+  const nom = nomDoc(d, store);
+  const gens = gensNotifiables(affaire, ctx);
+  if (!gens.length) {
+    alerte(document.body, "Aucune personne liée à l'affaire n'a d'adresse de courriel : complétez la carte Contacts.");
+    return;
+  }
+  const courriels = store.table("Courriels").filter((c) => String(c.fields.Cle || "").trim());
+  // Courriel par défaut : décision définitive si le document suit la
+  // trame d'une décision définitive, générique sinon.
+  const decision = Boolean(d.fields.Trame) && Boolean(store.champ("Trames", d.fields.Trame, "Decision_definitive"));
+  const defaut = courriels.find((c) => c.fields.Cle === (decision ? "decision" : "generique")) || courriels[0];
+
+  const selGens = h("select", { style: STYLE_CHAMP_NOTIF });
+  for (const g of gens) selGens.append(h("option", { value: g.email }, g.nom));
+  const selCourriel = h("select", { style: STYLE_CHAMP_NOTIF });
+  for (const c of courriels) selCourriel.append(h("option", { value: String(c.fields.Cle) }, c.fields.Nom || c.fields.Cle));
+  selCourriel.value = defaut ? String(defaut.fields.Cle) : "";
+  const inpObjet = h("input", { type: "text", style: STYLE_CHAMP_NOTIF });
+  const zoneCorps = h("textarea", { rows: 12, spellcheck: false,
+    style: STYLE_CHAMP_NOTIF + ";font-family:inherit;white-space:pre-wrap" });
+  const zoneNote = h("p", { class: "muted petit" });
+
+  // Résolution des variables : le lien est celui du dossier de suivi de
+  // la personne choisie (jeton personnel), l'expiration celle de son
+  // accès, la signature l'adresse du secrétariat. Sans suivi actif, les
+  // marqueurs {lien} et {expiration} restent en clair : le message se
+  // règle à la main ou le suivi s'active d'abord.
+  const resout = () => {
+    const g = gens[selGens.selectedIndex] || gens[0];
+    const c = courriels.find((x) => String(x.fields.Cle) === selCourriel.value) || defaut || { fields: {} };
+    const acces = g.acces;
+    const lien = acces && etatSuivi(acces) === "actif" ? lienSuivi(ctx, acces.fields.Jeton) : null;
+    const expiration = acces && acces.fields.DateExpiration ? fmtDate(acces.fields.DateExpiration) : "au retrait de l'accès";
+    const pubCourriel = store.table("Pub_Parametres").find((x) => x.fields.Cle === "courriel");
+    const signature = String(store.parametre("adresse_secretariat", "") || "")
+      || (pubCourriel ? String(pubCourriel.fields.Valeur || "") : "");
+    const resous = (texte) => String(texte || "")
+      .split("{numero}").join(numero)
+      .split("{document}").join(nom)
+      .split("{lien}").join(lien || "{lien}")
+      .split("{expiration}").join(lien ? expiration : "{expiration}")
+      .split("{date}").join(fmtDate(d.fields.Date))
+      .split("{signature}").join(signature);
+    inpObjet.value = resous(c.fields.Objet);
+    zoneCorps.value = resous(c.fields.Corps);
+    zoneNote.replaceChildren(lien
+      ? "Le lien est personnel (suivi de la personne concernée) : ne le partagez pas."
+      : "Le suivi de cette personne n'est pas actif : les marqueurs {lien} et {expiration} restent en clair, à régler avant l'envoi (onglet Communication).");
+  };
+  selGens.addEventListener("change", resout);
+  selCourriel.addEventListener("change", resout);
+  resout();
+
+  const corps = h("div", {},
+    champLibelle("Destinataire", selGens),
+    champLibelle("Courriel type", selCourriel),
+    champLibelle("Objet", inpObjet),
+    champLibelle("Corps", zoneCorps),
+    zoneNote,
+    h("p", { class: "muted petit" },
+      "mailto n'attache pas de fichier : « Copier la pièce » met le fichier au presse-papiers (navigateurs récents), à coller dans votre messagerie. Le lien du message ouvre le dossier de suivi de la personne, pas la pièce seule."));
+  modal("Notifier — " + nom, corps, [
+    {
+      libelle: "Préparer le mail",
+      fait: async () => {
+        const g = gens[selGens.selectedIndex] || gens[0];
+        location.href = "mailto:" + g.email + "?subject=" + encodeURIComponent(inpObjet.value)
+          + "&body=" + encodeURIComponent(zoneCorps.value);
+      },
+      // La modale reste ouverte : la pièce peut encore se copier.
+      ferme: false,
+    },
+    {
+      libelle: "Copier la pièce",
+      secondaire: true,
+      ferme: false,
+      fait: async () => { await copiePiecePressePapiers(d, ctx); },
+    },
+  ]);
+}
+
+// Copie de la pièce au presse-papiers : le secrétaire colle le fichier
+// dans sa messagerie (Gmail, Outlook web). Le presse-papiers fichier
+// reste inégalement supporté par les navigateurs : l'échec se dit
+// honnêtement, le téléchargement manuel reste la voie de repli.
+async function copiePiecePressePapiers(d, ctx) {
+  const ids = ctx.store.idsFichier(d);
+  if (!ids.length) throw new Error("Ce document n'a pas de fichier joint : générez-le ou déposez la version signée.");
+  const rep = await fetch(ctx.api.urlFichier(ids[0]));
+  if (!rep.ok) throw new Error("Téléchargement impossible (HTTP " + rep.status + ").");
+  const blob = await rep.blob();
+  if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === "undefined") {
+    throw new Error("Ce navigateur ne copie pas un fichier au presse-papiers : téléchargez le document et joignez-le manuellement.");
+  }
+  await navigator.clipboard.write([new ClipboardItem({ [blob.type || "application/octet-stream"]: blob })]);
+  annonce("Pièce copiée : collez-la dans votre messagerie.");
 }
 
 // Version signée d'un document : le PDF signé se redépose sur la ligne du
