@@ -670,10 +670,12 @@ async function deposePiece(g, fichier, precision) {
   formulaire.append("upload", fichier);
   const repF = await fetch(origine + "/api/s/" + encodeURIComponent(cle) + "/attachments", {
     method: "POST",
-    // Sans session : Grist refuse les requêtes crédentiaillées venant d'un
-    // domaine non appairé (page publique hébergée hors instance) ; le share
-    // autorise par sa clé, l'habilitation porte sur le jeton d'URL.
-    credentials: "omit",
+    // Session requise : Grist lie l'attachement téléversé au cookie de
+    // session, et la création de la ligne doit porter le même cookie, sinon
+    // « Cannot access attachment » (403, constaté en production). L'origine
+    // du widget est appairée à l'instance par le jeton d'accès demandé
+    // juste avant : la requête crédentiaillée est acceptée.
+    credentials: "include",
     headers: { "X-Requested-With": "XMLHttpRequest" },
     body: formulaire,
   });
@@ -693,9 +695,10 @@ async function deposePiece(g, fichier, precision) {
   if (precision) champs.Commentaire = precision;
   const repL = await fetch(origine + "/api/s/" + encodeURIComponent(cle) + "/tables/Depots/records?jeton_=" + encodeURIComponent(jeton), {
     method: "POST",
-    // Sans session, même raison que l'envoi du fichier : le share autorise
-    // par sa clé, le jeton d'URL porte l'habilitation.
-    credentials: "omit",
+    // Session requise, même raison que l'envoi du fichier : le contrôle
+    // d'attachement de Grist exige que l'upload et la création de la ligne
+    // partagent le même cookie de session.
+    credentials: "include",
     headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
     body: JSON.stringify({ records: [{ fields: champs }] }),
   });

@@ -1659,6 +1659,21 @@ const CLES_LIGNE_EVT = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "D
 // fichiers publiés se vérifie à part (verifieFichiersPublies).
 const CLES_LIGNE_DOC = ["Cle_habilitation", "Jeton", "Email_compte", "Actif", "Nom", "Objet", "Categorie", "Statut", "Date"];
 
+// Alignement des représentations pour la comparaison de resynchronisation :
+// le store normalise les dates en ISO (« 2026-12-03 »), la relecture REST
+// les renvoie en secondes écoulées (1796256000). Sans cet alignement, la
+// signature d'une ligne datée ne converge jamais : la resync trouvait un
+// écart à chaque passage et republicait en boucle tant que la fiche restait
+// ouverte — nouvelles copies de fichiers à chaque tour, lignes publiques
+// remplacées en continu, et l'espace public voyait ses références devenir
+// caduques en quelques secondes (aperçus et téléchargements en 404).
+function valeurComparable(cle, v) {
+  if (cle === "Date" && typeof v === "number" && v > 0) {
+    return new Date(v * 1000).toISOString().slice(0, 10);
+  }
+  return v === undefined ? null : v;
+}
+
 function etatPublicSuivi(store, affaire, personne, { cle, jeton, mail, audience }) {
   // Événements : les étapes de la voie (le chemin), les actes (le parcouru),
   // les séances de l'affaire (l'audience, tenue ou à venir).
@@ -1754,7 +1769,7 @@ export async function resynchroniseSuivisActifs(affaire, ctx) {
     // l'autre ferait diverger la comparaison à chaque ouverture.
     const pareil = async (table, lignes, cles) => {
       const sig = (l) => JSON.stringify(Object.fromEntries(
-        cles.map((c) => [c, l[c] === undefined ? null : l[c]])));
+        cles.map((c) => [c, valeurComparable(c, l[c])])));
       const attendu = lignes.map(sig).sort().join("|");
       const existant = (await ctx.api.list(table))
         .filter((r) => r.fields.Cle_habilitation === cle)
@@ -1817,7 +1832,7 @@ export async function resynchroniseSuivisActifs(affaire, ctx) {
 // d'être téléchargeable, ou par la resynchronisation manuelle.
 async function verifieFichiersPublies(ctx, cle, docsVoulus) {
   const sigDoc = (d) => JSON.stringify(Object.fromEntries(
-    CLES_LIGNE_DOC.map((c) => [c, d[c] === undefined ? null : d[c]])));
+    CLES_LIGNE_DOC.map((c) => [c, valeurComparable(c, d[c])])));
   const sources = new Map();
   for (const d of docsVoulus) {
     const k = sigDoc(d);
