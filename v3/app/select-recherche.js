@@ -50,7 +50,9 @@ function ferme() {
 // elle-même le ferme (le select d'origine a bougé, le panneau fixe
 // ne le surplombe plus).
 function auScroll(ev) {
-  if (panneau && ev.target && panneau.contains(ev.target)) return;
+  // ev.target peut être window (événement synthétique ou défilement de la
+  // fenêtre elle-même) : contains() exige un Node.
+  if (panneau && ev.target instanceof Node && panneau.contains(ev.target)) return;
   ferme();
 }
 
