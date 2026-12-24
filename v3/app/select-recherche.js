@@ -42,7 +42,16 @@ function ferme() {
   document.removeEventListener("pointerdown", auClicDehors, true);
   document.removeEventListener("keydown", auClavierGlobal, true);
   window.removeEventListener("resize", ferme);
-  window.removeEventListener("scroll", ferme, true);
+  window.removeEventListener("scroll", auScroll, true);
+}
+
+// Un défilement DANS le panneau (la liste des valeurs, au trackpad comme
+// à la molette) ne ferme PAS le menu : seul un défilement de la page
+// elle-même le ferme (le select d'origine a bougé, le panneau fixe
+// ne le surplombe plus).
+function auScroll(ev) {
+  if (panneau && ev.target && panneau.contains(ev.target)) return;
+  ferme();
 }
 
 function auClicDehors(ev) {
@@ -137,7 +146,7 @@ function ouvre(select) {
   document.addEventListener("pointerdown", auClicDehors, true);
   document.addEventListener("keydown", auClavierGlobal, true);
   window.addEventListener("resize", ferme);
-  window.addEventListener("scroll", ferme, true);
+  window.addEventListener("scroll", auScroll, true);
   // La navigation au clavier dans la liste.
   liste.addEventListener("keydown", (ev) => {
     const items = [...liste.querySelectorAll(".select-recherche-item")];

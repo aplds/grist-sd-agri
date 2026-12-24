@@ -28,8 +28,39 @@ const modifiesSession = new Set();
 // quand une affaire est ouverte, « hors-dossier » sinon. Le fil vit hors
 // du DOM (le rechargement périodique recrée la vue) et se rejoue à chaque
 // affichage ; la réponse en cours y est inscrite dès la question, puis
-// comblée à l'arrivée.
-const filsIA = new Map();
+// comblée à l'arrivée. Les fils sont conservés dans le localStorage du
+// widget : les réponses restent lisibles pendant une journée, y compris
+// après rechargement de la page ; au-delà, le fil est oublié.
+const CLE_FILS_IA = "sd-fils-ia";
+const DUREE_FIL_MS = 24 * 3600 * 1000;
+
+function chargeFilsIA() {
+  const fils = new Map();
+  try {
+    const brut = JSON.parse(localStorage.getItem(CLE_FILS_IA) || "{}");
+    const maintenant = Date.now();
+    for (const [cle, etat] of Object.entries(brut || {})) {
+      if (!etat || !Array.isArray(etat.messages)) continue;
+      if (maintenant - (etat.t || 0) > DUREE_FIL_MS) continue;
+      fils.set(cle, { messages: etat.messages.slice(-50), t: etat.t });
+    }
+  } catch (e) { /* localStorage indisponible : fils volatils, comme avant */ }
+  return fils;
+}
+
+function sauveFilsIA() {
+  try {
+    const maintenant = Date.now();
+    const obj = {};
+    for (const [cle, etat] of filsIA) {
+      if (maintenant - (etat.t || 0) > DUREE_FIL_MS) continue;
+      obj[cle] = { messages: etat.messages.slice(-50), t: etat.t };
+    }
+    localStorage.setItem(CLE_FILS_IA, JSON.stringify(obj));
+  } catch (e) { /* quota ou indisponibilité : on perd la persistance, pas l'appli */ }
+}
+
+const filsIA = chargeFilsIA();
 
 // Configuration de l'assistant : lecture asynchrone, gardée un cycle de
 // rechargement (20 s) pour ne pas solliciter le document à chaque rendu.
@@ -368,8 +399,10 @@ function pageAssistant(ctx, affaire, cfg) {
       envoi.disabled = true;
       zone.value = "";
       zone.style.height = "";
-      etat.messages.push({ q: question });
+      etat.messages.push({ q: question, t: Date.now() });
       if (etat.messages.length > 50) etat.messages.splice(0, etat.messages.length - 50);
+      etat.t = Date.now();
+      sauveFilsIA();
       rejoue();
       const tour = etat.messages[etat.messages.length - 1];
       try {
@@ -381,6 +414,8 @@ function pageAssistant(ctx, affaire, cfg) {
         tour.erreur = String(e.message || e);
       } finally {
         envoi.disabled = false;
+        etat.t = Date.now();
+        sauveFilsIA();
         rejoue();
       }
     },

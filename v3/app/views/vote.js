@@ -253,6 +253,30 @@ function carteQuestions(scrutin, questions, ctx) {
     const selType = h("select", {},
       h("option", { value: "Sanction" }, "Sanction"),
       h("option", { value: "Question annexe" }, "Question annexe"));
+    // Préremplissage depuis le catalogue des sanctions de l'établissement
+    // (catégorie selon le public de la section de l'affaire) : le secrétaire
+    // choisit la sanction, le libellé se remplit, le type passe à « Sanction ».
+    const affaire = ctx.store.parId("Affaires", scrutin.fields.Dossier);
+    const section = affaire ? ctx.store.parId("Sections", affaire.fields.Section) : null;
+    const categorieSanction = section && (section.fields.Type || "Usagers") === "Enseignants-chercheurs"
+      ? "Sanction enseignants-chercheurs" : "Sanction usagers";
+    const sanctions = ctx.store.table("Catalogues")
+      .filter((c) => c.fields.Categorie === categorieSanction)
+      .sort((a, b) => ((a.fields.Ordre || 99) - (b.fields.Ordre || 99)) ||
+        String(a.fields.Libelle || "").localeCompare(String(b.fields.Libelle || "")));
+    const selSanction = h("select", { style: "max-width:22rem" },
+      h("option", { value: "" }, "Préremplir une sanction du catalogue…"),
+      ...sanctions.map((s) => h("option", { value: String(s.id) }, s.fields.Libelle || "sanction")));
+    selSanction.addEventListener("change", () => {
+      const s = sanctions.find((x) => String(x.id) === selSanction.value);
+      if (s && s.fields.Libelle) {
+        inpLibelle.value = s.fields.Libelle;
+        selType.value = "Sanction";
+      }
+      selSanction.value = "";
+    });
+    corps.append(h("div", { style: "display:flex;gap:var(--es-2);margin-top:var(--es-3);flex-wrap:wrap;align-items:center" },
+      selSanction));
     corps.append(h("div", { style: "display:flex;gap:var(--es-2);margin-top:var(--es-3);flex-wrap:wrap" },
       inpLibelle, selType,
       h("button", {
@@ -379,7 +403,7 @@ function carteLiens(scrutin, liens, ctx) {
             " ",
             l.fields.Actif === false
               ? h("span", { class: "badge badge-neutre" }, "lien révoqué")
-              : (l.fields.A_vote
+              : ((l.fields.A_vote_tout != null ? l.fields.A_vote_tout : l.fields.A_vote)
                   ? h("span", { class: "badge badge-vert" }, "a voté")
                   : h("span", { class: "badge badge-orange" }, "pas encore voté"))),
           h("span", { class: "liste-reglage-actions" },

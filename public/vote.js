@@ -115,6 +115,7 @@ function fixtureDemo(etat) {
     id: 1, Ouverte: true, Question_id: 2,
     Question_texte: "Exclusion de l'établissement pour deux ans",
     Sel: "sel-demo-scrutin", A_vote: false, Cloturee: false, Debouche: "", PV: null, Actif: true,
+    Membre_nom: "Mme Claire FONTAINE", Affaire_numero: "26RA-8", Affaire_nom: "Exclusion demandée pour plagiat",
   };
   if (etat === "attente") return { ...base, Ouverte: false, Question_id: null, Question_texte: "" };
   if (etat === "enregistre") return { ...base, A_vote: true };
@@ -312,6 +313,7 @@ function construisBandeau() {
       h("p", { class: "titre" }, "Cérès"),
       h("p", { class: "sous-titre" }, "Scrutin du délibéré")),
     h("div", { class: "badges" },
+      h("span", { class: "vote-identite", id: "vote-identite" }),
       h("span", { class: "badge badge-brand" }, "Membre de la formation")));
   if (DEMO) {
     const barre = document.getElementById("barre-demo");
@@ -328,6 +330,21 @@ function construisPied() {
     h("span", {}, courriel
       ? h("a", { href: "mailto:" + courriel }, contact)
       : contact));
+}
+
+// Identité en haut à droite du bandeau : nom du votant (reçu de la
+// ligne du lien) et affaire concernée (numéro et nom), pour que le
+// membre sache toujours dans quel dossier il vote.
+function poseIdentite(ligne) {
+  const zone = document.getElementById("vote-identite");
+  if (!zone) return;
+  zone.replaceChildren();
+  const nom = String(ligne.Membre_nom || "").trim();
+  const numero = String(ligne.Affaire_numero || "").trim();
+  const titre = String(ligne.Affaire_nom || "").trim();
+  if (nom) zone.append(h("span", { class: "vote-identite-nom" }, nom));
+  if (numero) zone.append(h("span", { class: "vote-identite-affaire" },
+    "Affaire n° " + numero + (titre ? " — " + titre : "")));
 }
 
 /* ---------- la page unique : un état à la fois ---------- */
@@ -426,6 +443,7 @@ function rendu() {
   // d'abord, sinon le plus récent (l'ACL ne laisse que ses propres
   // lignes, il n'y a jamais de ligne d'un autre membre ici).
   const ligne = lignes.find((l) => l.Ouverte) || lignes[0];
+  poseIdentite(ligne);
 
   if (ligne.Cloturee) {
     // Clôture : résultat et PV, rien d'autre (les décomptes

@@ -38,15 +38,40 @@ export function lignePv(texte, opts = {}) {
 
 // A4 portrait, marges 50 pt, haut de page 790, bas de page 60. Les lignes
 // passent à la page suivante quand la place manque ; les lignes trop
-// longues sont coupées proprement (le PV reste lisible, jamais déborde).
+// longues sont ramenées à la ligne (le PV reste lisible, jamais déborde).
 export function pvPdf(lignes) {
   const MARGE = 50;
   const HAUT = 790;
   const BAS = 60;
+  const LARGEUR = 595 - 2 * MARGE;
+  // Retour à la ligne : largeur moyenne d'un caractère Helvetica ≈ 0,52
+  // fois la taille ; les lignes suivantes d'un même paragraphe sont
+  // indentées de 12 pt.
+  const etendues = [];
+  for (const l of lignes) {
+    const taille = l.taille || 10;
+    const retrait = l.retrait || 0;
+    const maxCar = Math.max(20, Math.floor((LARGEUR - retrait - 12) / (taille * 0.52)));
+    const mots = String(l.texte || "").split(/\s+/).filter(Boolean);
+    const morceaux = [];
+    let courante = "";
+    for (const m of mots) {
+      if (!courante) { courante = m; continue; }
+      if ((courante + " " + m).length <= maxCar) courante += " " + m;
+      else { morceaux.push(courante); courante = m; }
+    }
+    if (courante) morceaux.push(courante);
+    if (!morceaux.length) morceaux.push("");
+    morceaux.forEach((txt, i) => etendues.push({
+      ...l, texte: txt,
+      ecart: i === 0 ? (l.ecart || 0) : 3,
+      retrait: retrait + (i === 0 ? 0 : 12),
+    }));
+  }
   const pages = [];
   let cour = [];
   let y = HAUT;
-  for (const l of lignes) {
+  for (const l of etendues) {
     const h = (l.ecart || 0) + (l.taille || 10) * 1.35;
     if (y - h < BAS && cour.length) {
       pages.push(cour);
@@ -58,11 +83,14 @@ export function pvPdf(lignes) {
   }
   if (cour.length) pages.push(cour);
 
+  // Positionnement ABSOLU de chaque ligne par Tm (matrice texte) : Td
+  // serait RELATIF à la ligne précédente et empilerait les ordonnées,
+  // envoyant tout le texte hors page sauf la première ligne.
   const fluxParPage = pages.map((pg) => {
     let flux = "BT";
     for (const l of pg) {
       flux += " /F" + (l.gras ? 2 : 1) + " " + (l.taille || 10) + " Tf " +
-        (MARGE + (l.retrait || 0)) + " " + l.y + " Td (" + chainePdf(l.texte) + ") Tj";
+        "1 0 0 1 " + (MARGE + (l.retrait || 0)) + " " + l.y + " Tm (" + chainePdf(l.texte) + ") Tj";
     }
     return flux + " ET";
   });
@@ -86,8 +114,11 @@ export function pvPdf(lignes) {
     const flux = fluxParPage[i];
     objets[numContenu] = "<< /Length " + flux.length + " >>\nstream\n" + flux + "\nendstream";
   }
-  objets[numFont1] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
-  objets[numFont2] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+  // WinAnsiEncoding indispensable : sans elle, les polices de base 14
+  // utilisent StandardEncoding et les accents octalés (ex. \310 = È)
+  // rendent faux (PROC¨S-VERBAL).
+  objets[numFont1] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+  objets[numFont2] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
 
   const max = numFont2;
   let pdf = "%PDF-1.4\n";
