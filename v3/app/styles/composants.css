@@ -55,6 +55,35 @@
 .badge-rouge { background: var(--error-bg); color: var(--error); }
 .badge-neutre { background: var(--bg-contrast); color: var(--ink-2); }
 
+/* ---- Pastille de compteur (notifications) : pilule pleine,
+   avertissement, texte inverse. Elle signale un geste qui attend,
+   pas un etat : les badges portent les etats. ---- */
+.notif {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--warning);
+  color: var(--texte-inv);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+.notif.neutre { background: var(--ink-muted); }
+.onglet .notif { margin-left: 2px; }
+/* Raison d'une pastille dans la file des affaires : compteur + libelle,
+   discret, apres les badges d'etat. */
+.rangee-notif {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-xs);
+  color: var(--ink-muted);
+}
+
 /* En-tete de fiche : les badges prennent la hauteur des boutons de la
    meme ligne (une seule hauteur par barre, regle DS v2). */
 .entete-ligne { display: flex; flex-wrap: wrap; gap: var(--es-2); align-items: center; }

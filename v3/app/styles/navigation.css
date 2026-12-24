@@ -61,6 +61,8 @@
 .bandeau-pop-item:hover { background: var(--bg-alt); color: var(--ink); }
 .bandeau-pop-item[aria-checked="true"] { color: var(--ink); font-weight: 600; }
 .bandeau-pop-check { display: inline-flex; width: 16px; }
+/* Séparateur des sections du menu de l'identité (apparence, navigation). */
+.bandeau-pop-sep { height: 1px; background: var(--border); margin: 6px 4px; }
 
 .bandeau-outils label { font-size: var(--t-xs); color: var(--ink-muted); }
 .bandeau-outils select {
@@ -173,6 +175,15 @@
 }
 .bandeau-identite:hover { background: var(--bg-alt); color: var(--ink); }
 .bandeau-identite strong { font-weight: 600; }
+/* Identité sur deux lignes (retenu le 24/12) : le nom, puis le rôle
+   en dessous, discret — la qualité se lit sans infobulle. */
+.bandeau-identite .identite-texte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.25;
+}
+.bandeau-identite .identite-role { color: var(--ink-muted); }
 .bandeau-identite-chevron { display: inline-flex; align-self: center; color: var(--ink-muted); }
 .bandeau-identite-chevron svg { transform: rotate(90deg); }
 

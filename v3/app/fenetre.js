@@ -14,6 +14,7 @@ import { h, alerte } from "./ui.js";
 import { roleActif, moiId, auteurDefautDemo } from "./roles.js";
 import { icone } from "./icons.js";
 import { litConfig, configUtilisable, appelIA, messagesIA, messagesIAHorsDossier, rendMarkdown } from "./ia.js";
+import { messagesNonLus, marqueVuee } from "./notifs.js";
 
 const CLE_FENETRE_OUVERTE = "sd-fenetre-ouverte";
 const CLE_FENETRE_ONGLET = "sd-fenetre-onglet";
@@ -101,19 +102,26 @@ function rendFenetre(racine, ctx, affaire, cfg, souvenir) {
   }
   const dessine = () => {
     const ouvert = localStorage.getItem(CLE_FENETRE_OUVERTE) !== "0";
+    // Fenêtre ouverte sur un dossier : la discussion se lit au fil de
+    // l'eau, ses messages ne sont plus « nouveaux » (notifs.js).
+    if (ouvert && affaire) marqueVuee(affaire.id);
     racine.replaceChildren(ouvert
       ? fenetreOuverte(ctx, affaire, cfg, souvenir, dessine)
-      : lanceur(!!affaire, dessine));
+      : lanceur(!!affaire, dessine,
+        // Pastille du lanceur : les messages reçus depuis la dernière
+        // visite de la fiche ou de la discussion (notifs.js).
+        affaire ? messagesNonLus(ctx.store, affaire.id) : 0));
   };
   dessine();
 }
 
-function lanceur(enDossier, bascule) {
+function lanceur(enDossier, bascule, nbNonLus = 0) {
   return h("button", {
     class: "chat-lanceur",
-    "aria-label": "Ouvrir la fenêtre de conversation",
+    "aria-label": "Ouvrir la fenêtre de conversation" + (nbNonLus ? " (" + nbNonLus + " non lu" + (nbNonLus > 1 ? "s" : "") + ")" : ""),
     onclick: () => { localStorage.setItem(CLE_FENETRE_OUVERTE, "1"); bascule(); },
-  }, icone("message"), h("span", {}, enDossier ? "Discussion" : "Assistant IA"));
+  }, icone("message"), h("span", {}, enDossier ? "Discussion" : "Assistant IA"),
+    nbNonLus ? h("span", { class: "notif", title: nbNonLus + " message" + (nbNonLus > 1 ? "s" : "") + " non lu" + (nbNonLus > 1 ? "s" : "") }, String(nbNonLus)) : null);
 }
 
 function fenetreOuverte(ctx, affaire, cfg, souvenir, bascule) {

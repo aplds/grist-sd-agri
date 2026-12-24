@@ -15,6 +15,7 @@ import { controlesRegularite, controlesEnDefaut, LIBELLE_STATUT_CONTROLE, CLASSE
 import { ouvreAtelier } from "../atelier.js";
 import { carteDelibere } from "./vote.js";
 import { suitProcedureR811_40 } from "../procedure.js";
+import { marqueVuee } from "../notifs.js";
 
 // Onglet de rubrique de la fiche affaire : le choix survit aux
 // rechargements périodiques, comme celui de la fenêtre de conversation.
@@ -29,6 +30,10 @@ export function renderAffaire(cont, ctx) {
   }
   const f = affaire.fields;
   const role = roleActif();
+
+  // La fiche vient d'être ouverte : les messages plus anciens ne sont
+  // plus « nouveaux », la pastille de l'affaire retombe (notifs.js).
+  marqueVuee(affaire.id);
 
   cont.append(
     h("a", { class: "btn-retour", href: "#/accueil", "aria-label": "Revenir à la liste des affaires" },
