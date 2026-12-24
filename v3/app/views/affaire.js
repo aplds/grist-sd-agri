@@ -16,6 +16,10 @@ import { ouvreAtelier } from "../atelier.js";
 import { carteDelibere } from "./vote.js";
 import { suitProcedureR811_40 } from "../procedure.js";
 
+// Onglet de rubrique de la fiche affaire : le choix survit aux
+// rechargements périodiques, comme celui de la fenêtre de conversation.
+const CLE_ONGLET_FICHE = "sd-fiche-onglet";
+
 export function renderAffaire(cont, ctx) {
   const { store } = ctx;
   const affaire = store.affaire(ctx.params.id);
@@ -50,9 +54,12 @@ export function renderAffaire(cont, ctx) {
     }
   }
 
-  const grille = h("div", { class: "grille-fiche" + (role.documents ? "" : " simple") });
-  const colonneGauche = h("div", {});
-  const colonneDroite = h("div", {});
+  // Onglets de la fiche (maquette validée) : la fiche se lit par rubrique,
+  // une seule à la fois, le choix gardé d'un rechargement à l'autre.
+  const panneauDeroule = h("div", { class: "fiche-panneau" });
+  const panneauJugement = h("div", { class: "fiche-panneau" });
+  let panneauDossier = null;
+  let nbDossier = 0;
 
   // Chronologie : carte à part entière (maquette fiche), frise verticale.
   const carteChrono = h("section", { class: "carte", id: "carte-chronologie" },
@@ -60,23 +67,13 @@ export function renderAffaire(cont, ctx) {
   const actes = store.actes(affaire.id);
   if (!actes.length) carteChrono.append(h("p", { class: "vide" }, "Aucun acte enregistré."));
   else carteChrono.append(h("ul", { class: "chrono" }, ...actes.map((a) => rangeeActe(a, ctx, affaire))));
-  colonneGauche.append(carteChrono);
+  panneauDeroule.append(carteChrono);
 
-  // Commission : composer la formation qui examinera l'affaire et la
-  // rattacher à une séance — depuis la fiche, sans détour par Séances.
-  colonneGauche.append(carteCommission(affaire, ctx));
-
-  // Régularité : les contrôles indicatifs de la procédure (composition,
-  // instruction et son échéance, convocation, décision, recours, visas).
-  colonneGauche.append(carteRegularite(affaire, ctx));
-
-  // Jonction : plusieurs affaires jugées par une même décision, l'affaire
-  // de tête portant la décision commune. Réversible à tout moment.
-  colonneGauche.append(carteJonction(affaire, ctx));
-
-  // Délibéré : le scrutin secret des sanctions (R. 811-38, par renvoi
-  // du R. 812-24-1 du code rural), intégré à la fiche de l'affaire.
-  colonneGauche.append(carteDelibere(affaire, ctx));
+  // Jugement : composer la formation qui examinera l'affaire et la
+  // rattacher à une séance, le délibéré (scrutin secret des sanctions,
+  // R. 811-38 par renvoi du R. 812-24-1 du code rural), les décisions,
+  // les recours, puis la jonction d'affaires.
+  panneauJugement.append(carteCommission(affaire, ctx), carteDelibere(affaire, ctx));
 
   if (role.documents === true) {
     const carteDecisions = h("section", { class: "carte", id: "carte-decisions" },
@@ -113,43 +110,85 @@ export function renderAffaire(cont, ctx) {
             "aria-label": "Ouvrir l'atelier pour cette décision",
             onclick: () => ouvreAtelier(affaire, ctx, d),
           }, icone("crayon"))) : null)))));
-    colonneGauche.append(carteDecisions);
-    colonneGauche.append(carteRecours(affaire, ctx));
+    panneauJugement.append(carteDecisions, carteRecours(affaire, ctx));
   }
 
+  // Jonction : plusieurs affaires jugées par une même décision, l'affaire
+  // de tête portant la décision commune. Réversible à tout moment.
+  panneauJugement.append(carteJonction(affaire, ctx));
 
-  // Suivi en ligne des personnes concernées (mis en cause, victimes) :
-  // habilitation privée et double écriture vers la zone publique (tables
-  // Pub_), accès par lien personnel sans compte (LinkKey). Réservé au
-  // secrétariat : toute validation ou tout retrait passe par le widget,
-  // jamais par une édition directe.
-  if (role.ecriture) colonneGauche.append(carteSuivi(affaire, ctx));
-
-  // Dépôts en ligne : les pièces déposées depuis l'espace public arrivent
-  // en quarantaine (table Depots). Réservé au secrétariat, qui décide seul
-  // de la communication au dossier.
-  if (role.ecriture) colonneGauche.append(carteDepots(affaire, ctx));
-
-  // Contacts : qui joindre sur cette affaire, et d'un clic. Les liens
-  // mailto ouvrent le logiciel de messagerie, le dossier rappelé en
-  // objet — comme la v1 le faisait depuis sa synthèse.
-  const carteContactsAffaire = carteContacts(affaire, ctx);
-  if (carteContactsAffaire) colonneGauche.append(carteContactsAffaire);
-
-  // Dossier de l'affaire : explorateur unique (pièces, documents générés),
-  // recherche, dossiers repliables et export .zip (sauvegarde hors Grist).
+  // Dossier : l'explorateur unique (pièces, documents générés), recherche,
+  // dossiers repliables et export .zip (sauvegarde hors Grist), puis les
+  // dépôts en ligne : les pièces déposées depuis l'espace public arrivent
+  // en quarantaine (table Depots), le secrétariat seul décide de la
+  // communication au dossier.
   if (role.documents) {
+    panneauDossier = h("div", { class: "fiche-panneau" });
     const pieces = role.documents === true ? store.pieces(affaire.id) : [];
     const docs = store.documents(affaire.id).filter((d) =>
       role.documents === "finalises" ? d.fields.Statut === "Signé" : true);
-    colonneDroite.append(dossierAffaire(affaire, ctx, role, pieces, docs));
+    nbDossier = pieces.length + docs.length;
+    panneauDossier.append(dossierAffaire(affaire, ctx, role, pieces, docs));
+    if (role.ecriture) panneauDossier.append(carteDepots(affaire, ctx));
   }
 
-  grille.append(colonneGauche);
-  if (role.documents) grille.append(colonneDroite);
+  // Régularité : les contrôles indicatifs de la procédure (composition,
+  // instruction et son échéance, convocation, décision, recours, visas).
+  const panneauRegularite = h("div", { class: "fiche-panneau" }, carteRegularite(affaire, ctx));
+  const defautsReg = controlesEnDefaut(controlesRegularite(store, affaire));
+
+  // Communication : le suivi en ligne des personnes concernées (mis en
+  // cause, victimes) : habilitation privée et double écriture vers la
+  // zone publique (tables Pub_), accès par lien personnel sans compte
+  // (LinkKey). Réservé au secrétariat : toute validation ou tout retrait
+  // passe par le widget, jamais par une édition directe. Puis les
+  // contacts : qui joindre sur cette affaire, et d'un clic (liens
+  // mailto, le dossier rappelé en objet).
+  const panneauCommunication = h("div", { class: "fiche-panneau" });
+  if (role.ecriture) panneauCommunication.append(carteSuivi(affaire, ctx));
+  const carteContactsAffaire = carteContacts(affaire, ctx);
+  if (carteContactsAffaire) panneauCommunication.append(carteContactsAffaire);
+
+  // Seules les rubriques qui ont du contenu paraissent ; Dossier porte
+  // le nombre de ses éléments, Régularité le nombre de points à revoir.
+  const rubriques = [
+    ["deroule", "Déroulé", panneauDeroule, null],
+    ["jugement", "Jugement", panneauJugement, null],
+  ];
+  if (panneauDossier) rubriques.push(["dossier", "Dossier", panneauDossier,
+    nbDossier ? h("span", { class: "badge badge-neutre" }, String(nbDossier)) : null]);
+  rubriques.push(["regularite", "Régularité", panneauRegularite,
+    defautsReg ? h("span", { class: "badge badge-orange" }, String(defautsReg)) : null]);
+  if (panneauCommunication.childElementCount) rubriques.push(
+    ["communication", "Communication", panneauCommunication, null]);
+
+  // La navigation d'onglets reprend le geste de la fenêtre de conversation
+  // (fenetre.js) : l'onglet actif souligné, le choix gardé en mémoire.
+  const panneaux = new Map(rubriques.map((r) => [r[0], r[2]]));
+  let actif = localStorage.getItem(CLE_ONGLET_FICHE);
+  if (!panneaux.has(actif)) actif = "deroule";
+  const boutons = new Map();
+  const affiche = (id) => {
+    localStorage.setItem(CLE_ONGLET_FICHE, id);
+    for (const [pid, p] of panneaux) p.hidden = pid !== id;
+    for (const [bid, b] of boutons) {
+      b.classList.toggle("actif", bid === id);
+      b.setAttribute("aria-selected", bid === id ? "true" : "false");
+    }
+  };
+  for (const [id, libelle, panneau, badge] of rubriques) {
+    panneau.hidden = id !== actif;
+    boutons.set(id, h("button", {
+      class: "fiche-onglet" + (id === actif ? " actif" : ""), role: "tab", type: "button",
+      "aria-selected": id === actif ? "true" : "false",
+      onclick: () => affiche(id),
+    }, libelle, badge));
+  }
+  cont.append(h("nav", { class: "fiche-onglets", role: "tablist", "aria-label": "Rubriques de la fiche" },
+    ...boutons.values()));
   // Les actions de la fiche vivent dans l'en-tête (maquette validée) :
   // visibles dès l'ouverture, plus de rangée de boutons en bas de page.
-  const principal = h("div", { class: "fiche-principal" }, grille);
+  const principal = h("div", { class: "fiche-principal" }, ...panneaux.values());
 
   // La conversation du dossier vit dans la fenêtre flottante, commune à
   // toutes les vues (fenetre.js, mise à jour par rend() de app.js) : la

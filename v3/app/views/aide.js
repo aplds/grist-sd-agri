@@ -84,7 +84,7 @@ const GUIDE = [
     id: "dossier", titre: "Le dossier d'affaire", icone: "dossier",
     blocs: [
       { t: "La fiche", p: [
-        "Deux colonnes : à gauche l'identité de l'affaire, la chronologie, la commission, la régularité, la jonction ; à droite les pièces, les documents et les décisions. La discussion du dossier vit dans la fenêtre flottante, en bas de l'écran.",
+        "Cinq rubriques en onglets : Déroulé (la chronologie des actes), Jugement (commission, délibéré, décisions, recours, jonction), Dossier (pièces et documents, dépôts en ligne), Régularité (les contrôles), Communication (suivi en ligne, contacts). La discussion du dossier vit dans la fenêtre flottante, en bas de l'écran.",
       ] },
       { t: "Les pièces", p: [
         "Chaque pièce se dépose avec sa nature et sa date. Mise de côté, elle rejoint la corbeille : récupérable tant que la corbeille n'est pas vidée. Le vidage, seul geste définitif, ne se fait jamais tout seul.",
