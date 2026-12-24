@@ -42,6 +42,28 @@ export const SEEDS = [
     { Cle: "duree_mandat_personnel", Valeur: "3" },
     { Cle: "duree_mandat_usager", Valeur: "2" },
     { Cle: "qui_suis_je", Valeur: "" },
+    // Courriels types : l'adresse du secrétariat qui signe (facultative,
+    // sans elle les courriels partent depuis la messagerie du secrétaire).
+    { Cle: "adresse_secretariat", Valeur: "" },
+  ], key: "Cle" },
+  // Courriels types du secrétariat : un par geste qui se notifie, plus le
+  // générique qui s'applique quand aucun courriel ne correspond au
+  // document. Les variables ({numero}, {document}, {lien}, {expiration},
+  // {date}, {signature}) se résolvent au geste « Notifier » de la fiche ;
+  // tout reste éditable dans Paramètres.
+  { table: "Courriels", rows: [
+    { Cle: "decision", Nom: "Notification d'une décision définitive",
+      Objet: "Dossier {numero} : notification de la décision",
+      Corps: "Bonjour,\n\nLa section disciplinaire a rendu sa décision dans le dossier n° {numero}.\n\nLe dossier en ligne, où la décision est disponible, est consultable à cette adresse, valable jusqu'au {expiration} :\n{lien}\n\nLa décision peut être déférée à la juridiction administrative dans les deux mois de sa notification (article R. 421-1 du code de justice administrative).\n\nBien cordialement,\n{signature}" },
+    { Cle: "piece", Nom: "Notification d'une pièce mise en ligne",
+      Objet: "Dossier {numero} : un nouveau document est disponible",
+      Corps: "Bonjour,\n\nUn nouveau document vient d'être ajouté au dossier disciplinaire n° {numero} : {document}.\n\nLe dossier en ligne est consultable à cette adresse, valable jusqu'au {expiration} :\n{lien}\n\nBien cordialement,\n{signature}" },
+    { Cle: "seance", Nom: "Convocation à la séance d'examen",
+      Objet: "Dossier {numero} : convocation à la séance du {date}",
+      Corps: "Bonjour,\n\nVous êtes convoqué(e) à la séance d'examen du dossier disciplinaire n° {numero}, qui se tiendra le {date}.\n\nLe dossier en ligne est consultable à cette adresse, valable jusqu'au {expiration} :\n{lien}\n\nBien cordialement,\n{signature}" },
+    { Cle: "generique", Nom: "Un nouveau document est disponible (générique)",
+      Objet: "Dossier {numero} : un nouveau document est disponible",
+      Corps: "Bonjour,\n\nUn nouveau document est disponible dans le dossier disciplinaire n° {numero} : {document}.\n\nLe dossier en ligne est consultable à cette adresse, valable jusqu'au {expiration} :\n{lien}\n\nBien cordialement,\n{signature}" },
   ], key: "Cle" },
   // Suivi des personnes concernées : paramètres publics de la vue de
   // suivi. Le secrétariat les adapte (contact, courriel, numéro de la page
@@ -57,6 +79,11 @@ export const SEEDS = [
     // Module vote : numéro de la page Grist qui porte le widget du scrutin
     // (public/vote.html), pour composer les liens de vote des membres.
     { Cle: "page_vote", Valeur: "" },
+    // Accusés de lecture : la trace (ouverture, téléchargement) part par
+    // le share publié sur la table Accuses — « 0 » éteint la trace,
+    // l'absence de clé la laisse silencieuse sans erreur.
+    { Cle: "accuses_lecture", Valeur: "1" },
+    { Cle: "accuses_partage", Valeur: "" },
   ], key: "Cle" },
 ];
 
