@@ -44,6 +44,7 @@ const SOUS_PAGES = [
   { id: "decisions", label: "Suivi des décisions", groupe: "Bibliothèque" },
   { id: "trames", label: "Trames", groupe: "Bibliothèque" },
   { id: "mise-en-page", label: "Mise en page", groupe: "Bibliothèque" },
+  { id: "courriels", label: "Courriels types", groupe: "Bibliothèque" },
   { id: "etablissement", label: "Établissement", groupe: "Outil" },
   { id: "assistant", label: "Assistant IA", groupe: "Outil" },
   { id: "depots", label: "Dépôts en ligne", groupe: "Outil" },
@@ -78,6 +79,7 @@ const PAGES = {
   decisions: pageDecisions,
   trames: pageTrames,
   "mise-en-page": pageMiseEnPage,
+  courriels: pageCourriels,
   etablissement: pageEtablissement,
   assistant: pageAssistant,
   depots: pageDepots,
@@ -1717,6 +1719,101 @@ function pageVote(ctx) {
       zoneEtat),
     h("p", { class: "muted petit" },
       "Publication du share : dans le document, créer la vue formulaire sur la table Votes et la publier (partage de document, section formulaire), comme pour les dépôts en ligne ; coller ensuite la clé ci-dessus. Le widget du scrutin (public/vote.html) se pose sur une page dédiée du document en accès complet, comme l'espace de suivi."));
+}
+
+// ---- Bibliothèque : courriels types ----
+
+// Les courriels types du secrétariat, en pendant des trames : le geste
+// « Notifier » d'une pièce signée prépare le message, les variables se
+// résolvent ({numero}, {document}, {lien}, {expiration}, {date},
+// {signature}) et le courriel générique « Un nouveau document est
+// disponible » sert de défaut quand aucun courriel ne correspond au
+// document. La signature est l'adresse du secrétariat ; les accusés de
+// lecture se règlent ici aussi : la trace des consultations part par le
+// share publié sur la table Accuses, le widget la verse au dossier.
+function pageCourriels(ctx, idCourriel) {
+  const { store } = ctx;
+  if (idCourriel) {
+    const c = store.parId("Courriels", idCourriel);
+    if (c) return editeurCourriel(ctx, c);
+  }
+  const paramPub = (cle) => {
+    const l = store.table("Pub_Parametres").find((x) => x.fields.Cle === cle);
+    return l ? String(l.fields.Valeur || "") : "";
+  };
+  const courriels = store.table("Courriels").filter((c) => String(c.fields.Cle || "").trim());
+  const liste = listeReglage(courriels.map((c) => ({
+    principal: c.fields.Nom || c.fields.Cle,
+    secondaire: "Objet : " + (c.fields.Objet || ""),
+    actions: [h("a", {
+      class: "btn btn-secondaire btn-petit",
+      href: "#/parametres/courriels/" + c.id,
+      "aria-label": "Modifier le courriel " + (c.fields.Nom || c.fields.Cle || ""),
+    }, icone("crayon"), "Modifier")],
+  })));
+  const inpAdresse = h("input", {
+    type: "email",
+    value: store.parametre("adresse_secretariat", "") || "",
+    placeholder: "secretaire@iav-valmont.fr",
+    style: STYLE_CHAMP_IA + ";max-width:26rem",
+  });
+  const inpCleAccuses = h("input", {
+    type: "text",
+    value: paramPub("accuses_partage"),
+    placeholder: "Clé du share publié sur la table Accuses",
+    style: STYLE_CHAMP_IA + ";max-width:26rem",
+  });
+  const caseAccuses = h("input", { type: "checkbox" });
+  caseAccuses.checked = paramPub("accuses_lecture") !== "0";
+  return h("div", {},
+    panneau("Courriels types",
+      "Chaque geste qui se notifie a son courriel : notification d'une décision définitive, notification d'une pièce mise en ligne, convocation à la séance d'examen. Le courriel générique « Un nouveau document est disponible » s'applique quand aucun courriel ne correspond au document. Le lien du message ouvre le dossier de suivi en ligne de la personne concernée, pas la pièce seule.",
+      liste),
+    panneau("Signature des courriels",
+      "La signature des courriels types ({signature}) : sans adresse du secrétariat, les courriels partent signés du nom du secrétaire qui les prépare.",
+      champLibelle("Adresse du secrétariat", inpAdresse),
+      h("button", { class: "btn btn-petit", style: "margin-top:0.6rem", onclick: async () => {
+        await ecritParametre(ctx, "adresse_secretariat", inpAdresse.value.trim());
+        await ctx.recharge();
+        annonce("Adresse du secrétariat enregistrée.");
+      } }, icone("check"), "Enregistrer")),
+    panneau("Accusés de lecture",
+      "Chaque consultation d'un document depuis l'espace de suivi (ouverture de l'aperçu, téléchargement) laisse une trace horodatée, versée au dossier en PDF non signé, rubrique « Accusés de lecture ». Publiez le share en création seule sur la table Accuses (menu de partage de la table, comme pour les dépôts en ligne) et collez sa clé ici.",
+      h("label", { class: "petit", style: "display:flex;gap:0.4rem;align-items:center;margin-bottom:0.4rem" },
+        caseAccuses, "Tracer les ouvertures et les téléchargements"),
+      champLibelle("Clé du share (table Accuses)", inpCleAccuses),
+      h("button", { class: "btn btn-petit", style: "margin-top:0.6rem", onclick: async () => {
+        await ecritParametrePublic(ctx, "accuses_lecture", caseAccuses.checked ? "1" : "0");
+        await ecritParametrePublic(ctx, "accuses_partage", inpCleAccuses.value.trim());
+        await ctx.recharge();
+        annonce("Accusés de lecture enregistrés.");
+      } }, icone("check"), "Enregistrer")));
+}
+
+// L'éditeur d'un courriel type : objet et corps, variables en clair. La
+// modification ne touche ni les trames ni les affaires : le courriel se
+// résout au moment du geste « Notifier ».
+function editeurCourriel(ctx, c) {
+  const inpObjet = h("input", {
+    type: "text",
+    value: c.fields.Objet || "",
+    style: STYLE_CHAMP_IA,
+  });
+  const zoneCorps = h("textarea", { rows: 14, spellcheck: false,
+    style: STYLE_CHAMP_IA + ";font-family:inherit;white-space:pre-wrap" });
+  zoneCorps.value = c.fields.Corps || "";
+  return panneau(c.fields.Nom || "Courriel type",
+    "Variables : {numero} (dossier), {document} (nom du document), {lien} (dossier de suivi en ligne de la personne), {expiration} (fin de validité du lien), {date} (date du document), {signature} (adresse du secrétariat). Le message reste ajustable au moment de l'envoi.",
+    champLibelle("Objet", inpObjet),
+    champLibelle("Corps", zoneCorps),
+    h("div", { style: "display:flex;gap:0.5rem;margin-top:0.8rem;flex-wrap:wrap" },
+      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => { location.hash = "#/parametres/courriels"; } }, "Retour à la liste"),
+      h("button", { class: "btn btn-petit", onclick: async () => {
+        await ctx.api.update("Courriels", c.id, { Objet: inpObjet.value, Corps: zoneCorps.value });
+        await ctx.recharge();
+        annonce("Courriel type enregistré.");
+        location.hash = "#/parametres/courriels";
+      } }, icone("check"), "Enregistrer")));
 }
 
 function pageDepots(ctx) {
