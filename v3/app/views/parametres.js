@@ -1648,15 +1648,19 @@ function pageDonnees(ctx) {
   return h("div", {}, panneauExport, panneauMaj);
 }
 
-// ---- Outil : dépôts en ligne (share publié sur la table Depots) ----
+// ---- Outil : dépôts en ligne (formulaire publié sur la table Depots) ----
 
-// La clé du share (formulaire publié sur la table Depots) active le
-// dépôt depuis l'espace public : collée ici, elle est enregistrée dans
-// les réglages du document (Parametres.depot_partage) et lue par la
-// vue publique. Le share ne donne que la création de lignes Depots,
-// jamais la moindre lecture : chaque dépôt reste en quarantaine
-// jusqu'à l'examen du secrétariat (carte « Dépôts en ligne » de la
-// fiche affaire), qui décide seul de la communication au dossier.
+// Le dépôt depuis l'espace public passe par le formulaire publié sur
+// la table Depots : son adresse complète, collée ici, est enregistrée
+// dans les réglages (Parametres.depot_formulaire, avec la clé du share
+// dans depot_partage) et lue par la vue publique, qui l'ouvre dans un
+// onglet neuf. Seul ce formulaire porte la pièce jointe : servi par
+// l'instance, il présente la session que Grist exige pour lier
+// l'attachement, ce qu'une page hébergée hors instance ne peut pas
+// faire. Le share ne donne que la création de lignes Depots, jamais
+// la moindre lecture : chaque dépôt reste en quarantaine jusqu'à
+// l'examen du secrétariat (carte « Dépôts en ligne » de la fiche
+// affaire), qui décide seul de la communication au dossier.
 // ---- Outil : vote du délibéré (share sur la table Votes + page du scrutin) ----
 
 // Deux réglages activent le scrutin en ligne : la clé du share publié sur
@@ -1718,15 +1722,22 @@ function pageVote(ctx) {
 function pageDepots(ctx) {
   const { store } = ctx;
   const actuelle = store.parametre("depot_partage", "") || "";
+  // Adresse complète du formulaire publié : c'est elle que la page
+  // publique ouvre dans un onglet neuf pour porter la pièce jointe.
+  // Elle vit à côté de la clé (depot_partage), qui reste la référence
+  // du share dans les réglages et les appels d'API.
+  const formActuelle = store.parametre("depot_formulaire", "") || "";
   const inpCle = h("input", {
-    type: "text", value: actuelle,
+    type: "text", value: formActuelle || actuelle,
     placeholder: "Clé du share, ou adresse du formulaire publié",
     style: "width:100%",
   });
   const zoneEtat = h("p", { class: "muted petit", role: "status" },
-    actuelle
-      ? "Dépôt en ligne actif : la carte « Déposer une pièce » paraît dans l'espace des personnes concernées (mis en cause, victime, administration)."
-      : "Dépôt en ligne non activé : les personnes concernées ne voient pas la carte de dépôt.");
+    formActuelle
+      ? "Dépôt en ligne actif : le bouton « Envoyer une pièce » de l'espace public ouvre le formulaire dans un onglet neuf ; c'est lui seul qui porte la pièce jointe."
+      : actuelle
+        ? "Clé enregistrée, mais sans adresse de formulaire la page publique n'offre pas l'envoi de pièce : la clé seule ne peut pas porter une pièce jointe depuis une page hébergée hors instance. Collez l'adresse complète du formulaire publié."
+        : "Dépôt en ligne non activé : les personnes concernées ne voient pas la carte de dépôt.");
   const bouton = h("button", {
     class: "btn btn-petit",
     onclick: async () => {
@@ -1738,11 +1749,19 @@ function pageDepots(ctx) {
         zoneEtat.textContent = "Clé incompréhensible : collez l'adresse du formulaire publié ou la clé du share telle quelle.";
         return;
       }
+      // L'adresse complète du formulaire est gardée telle quelle quand
+      // elle est collée : seule une adresse (pas une clé nue) est ouvrable
+      // par le bouton de l'espace public.
+      const lien = /^https?:\/\//.test(brut) && /\/forms\//.test(brut) ? brut : "";
       await ecritParametre(ctx, "depot_partage", cle);
       await ecritParametrePublic(ctx, "depot_partage", cle);
+      await ecritParametre(ctx, "depot_formulaire", lien);
+      await ecritParametrePublic(ctx, "depot_formulaire", lien);
       await ctx.recharge();
-      zoneEtat.textContent = "Dépôt en ligne actif : la carte « Déposer une pièce » paraît dans l'espace des personnes concernées (mis en cause, victime, administration).";
-      annonce("Dépôt en ligne activé.");
+      zoneEtat.textContent = lien
+        ? "Dépôt en ligne actif : le bouton « Envoyer une pièce » de l'espace public ouvre le formulaire dans un onglet neuf ; c'est lui seul qui porte la pièce jointe."
+        : "Clé enregistrée, mais sans adresse de formulaire la page publique n'offre pas l'envoi de pièce : collez l'adresse complète du formulaire publié (menu de partage du formulaire).";
+      annonce(lien ? "Dépôt en ligne activé (formulaire)." : "Clé du dépôt enregistrée.");
     },
   }, icone("check"), actuelle ? "Mettre à jour la clé" : "Activer le dépôt en ligne");
   const boutonOff = h("button", {
@@ -1750,6 +1769,8 @@ function pageDepots(ctx) {
     onclick: async () => {
       await ecritParametre(ctx, "depot_partage", "");
       await ecritParametrePublic(ctx, "depot_partage", "");
+      await ecritParametre(ctx, "depot_formulaire", "");
+      await ecritParametrePublic(ctx, "depot_formulaire", "");
       await ctx.recharge();
       zoneEtat.textContent = "Dépôt en ligne désactivé : les personnes concernées ne voient plus la carte de dépôt.";
       annonce("Dépôt en ligne désactivé.");
@@ -1773,7 +1794,7 @@ function pageDepots(ctx) {
           .map((x) => (x.fields.Nom || "sans nom") + " (" + (x.fields.Numero || "sans numéro") + ")").join(" "))
     : null;
   return panneau("Dépôts en ligne",
-    "Les personnes concernées (mis en cause, victime, administration) peuvent déposer des pièces depuis leur espace de suivi. Le dépôt passe par un formulaire Grist publié sur la table Depots : créez-le dans le document (vue « Depot de pieces », section formulaire, partage publié), puis collez ici l'adresse obtenue. Chaque dépôt arrive en quarantaine : la fiche affaire le montre aux secrétaires, qui décident seuls de sa communication au dossier.",
+    "Les personnes concernées (mis en cause, victime, administration) déposent leurs pièces depuis leur espace de suivi : le bouton « Envoyer une pièce » ouvre le formulaire Grist publié sur la table Depots dans un onglet neuf, car seul le formulaire, servi par l'instance, porte la pièce jointe. Collez ici l'adresse complète du formulaire publié (menu de partage du formulaire) ; la clé seule ne suffit plus. Chaque dépôt arrive en quarantaine : la fiche affaire le montre aux secrétaires, qui décident seuls de sa communication au dossier.",
     h("div", { style: "display:grid;gap:0.5rem;max-width:36rem" },
       h("label", { class: "petit", for: null }, "Clé du share ou adresse du formulaire publié"),
       inpCle,

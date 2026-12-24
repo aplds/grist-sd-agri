@@ -646,81 +646,46 @@ function jetonDepot(g) {
   return d ? String(d.Jeton) : "";
 }
 
-// Dépose une pièce : le fichier part au share publié sur la table
-// Depots (création seule). Le jeton du lien personnel va dans l'URL
-// (jeton_) comme dans le lien de suivi : le dépôt est rattaché au
-// dossier et à la qualité du déposant, et le secrétariat l'examine en
+// Lien du formulaire de dépôt : le secrétariat publie le formulaire
+// Grist de la table Depots et colle son adresse dans les réglages
+// (paramètre depot_formulaire) ; le bouton « Envoyer une pièce »
+// l'ouvre dans un onglet neuf. Seul ce formulaire porte la pièce
+// jointe : servi par l'instance, il présente la session que Grist
+// exige pour lier l'attachement téléversé, ce qu'une page hébergée
+// hors instance ne peut pas faire (403 « Cannot access attachment »
+// constaté sur l'instance en décembre 2026). Le jeton du lien
+// personnel, le numéro d'affaire et la qualité partent en paramètres
+// d'URL : préremplis par le formulaire quand ses champs acceptent les
+// valeurs d'URL (case à cocher de chaque champ), sinon à saisir ; ils
+// rattachent le dépôt au dossier, et le secrétariat l'examine en
 // quarantaine avant toute communication.
-//
-// Limite structurelle constatée sur l'instance (décembre 2026) : Grist
-// lie l'attachement téléversé au cookie de session grist_core, or
-// l'instance répond « Access-Control-Allow-Origin: * » aux origines non
-// appariées et refuse toute requête crédentiaillée (« 403 Credentials
-// not supported »). Depuis une page hébergée hors instance, l'envoi du
-// fichier passe mais la création de la ligne échoue (« 403 Cannot
-// access attachment ») : tant que la page publique n'est pas servie
-// par l'instance elle-même, le dépôt en ligne avec pièce jointe ne
-// peut pas aboutir.
-async function deposePiece(g, fichier, precision) {
-  const cle = parametre("depot_partage");
+function lienFormulaireDepot(g) {
+  const base = parametre("depot_formulaire");
+  if (!base) return "";
+  let u = null;
+  try { u = new URL(base); } catch { return base; }
   const jeton = jetonDepot(g);
-  if (!cle) throw new Error("le dépôt en ligne n'est pas activé");
-  if (!jeton) throw new Error("déposant non identifié");
-  const grist = globalThis.grist;
-  const tok = await grist.getAccessToken({ readOnly: true });
-  let hote = "";
-  try { hote = new URL(document.referrer).hostname; } catch { /* page ouverte hors iframe */ }
-  const base = tok.baseUrl.replace("0.0.0.0", hote || location.hostname);
-  // Les endpoints du share vivent a la racine du serveur (/api/s/...),
-  // pas sous le chemin du document (baseUrl pointe sous /o/docs/api/...).
-  const origine = new URL(base).origin;
-  const formulaire = new FormData();
-  formulaire.append("upload", fichier);
-  const repF = await fetch(origine + "/api/s/" + encodeURIComponent(cle) + "/attachments", {
-    method: "POST",
-    // Sans session : Grist refuse les requêtes crédentiaillées venant d'un
-    // domaine non appairé (page publique hébergée hors instance) ; le share
-    // autorise par sa clé, l'habilitation porte sur le jeton d'URL.
-    credentials: "omit",
-    headers: { "X-Requested-With": "XMLHttpRequest" },
-    body: formulaire,
-  });
-  if (!repF.ok) throw new Error("envoi du fichier refusé (HTTP " + repF.status + ")");
-  const renv = await repF.json();
-  const attId = Array.isArray(renv) ? renv[0] : null;
-  if (!attId) throw new Error("fichier non enregistré");
-  const champs = {
-    Fichier: ["L", attId],
-    Nom: fichier.name || "piece",
-    Jeton: jeton,
-    Numero: g.hab.Numero_affaire || "",
-    Qualite: g.hab.Qualite || "",
-    Date: AUJOURDHUI,
-    Statut: "À examiner",
-  };
-  if (precision) champs.Commentaire = precision;
-  const repL = await fetch(origine + "/api/s/" + encodeURIComponent(cle) + "/tables/Depots/records?jeton_=" + encodeURIComponent(jeton), {
-    method: "POST",
-    // Sans session, même raison que l'envoi du fichier : le share autorise
-    // par sa clé, le jeton d'URL porte l'habilitation.
-    credentials: "omit",
-    headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
-    body: JSON.stringify({ records: [{ fields: champs }] }),
-  });
-  if (!repL.ok) throw new Error("enregistrement refusé (HTTP " + repL.status + ")");
+  if (jeton) u.searchParams.set("Jeton", jeton);
+  if (g.hab && g.hab.Numero_affaire) u.searchParams.set("Numero", String(g.hab.Numero_affaire));
+  if (g.hab && g.hab.Qualite) u.searchParams.set("Qualite", String(g.hab.Qualite));
+  return u.toString();
 }
 
 // Sous-menu d'envoi d'une pièce : ouvert par le bouton « Envoyer une
-// pièce » de l'en-tête, visible seulement pour les qualités qui déposent
-// et quand le secrétariat a activé le dépôt en ligne (clé depot_partage
-// dans les réglages). La mécanique est celle de deposePiece (share Grist
-// sur la table Depots, création seule, quarantaine au secrétariat). En
-// démonstration, l'envoi est simulé : aucun appel réel, le toast
-// l'explique.
+// pièce » de l'en-tête, visible seulement pour les qualités qui
+// déposent. Le dépôt réel passe par le formulaire publié : l'objet
+// renvoyé porte alors son lien et le bouton l'ouvre dans un onglet
+// neuf, sans sous-menu (c'est le formulaire, servi par l'instance, qui
+// porte la pièce jointe). Sans adresse de formulaire (paramètre
+// depot_formulaire dans les réglages), la page publique n'offre pas
+// l'envoi. En démonstration, l'envoi reste simulé : aucun appel réel,
+// le toast l'explique.
 function sousMenuDepot(g) {
   const qualite = (g.hab && g.hab.Qualite) || "";
   if (QUALITES_DEPOT.indexOf(qualite) === -1) return null;
-  if (!DEMO && !parametre("depot_partage")) return null;
+  const lien = DEMO ? "" : lienFormulaireDepot(g);
+  if (lien) return { url: lien };
+  if (!DEMO) return null;
   const inpFichier = h("input", { type: "file", id: "depot-fichier" });
   const inpPrecision = h("textarea", {
     rows: "2", id: "depot-precision",
@@ -739,9 +704,6 @@ function sousMenuDepot(g) {
       if (DEMO) {
         await new Promise((r) => setTimeout(r, 600));
         toast("Envoi de démonstration : " + f.name + " (aucun envoi réel en mode démo).");
-      } else {
-        await deposePiece(g, f, inpPrecision.value.trim());
-        toast("Pièce transmise au secrétariat : " + f.name);
       }
       inpFichier.value = "";
       inpPrecision.value = "";
@@ -818,8 +780,9 @@ function rendContenu() {
 // En-tête de l'affaire : numéro d'affaire, nom de l'affaire (qualité de
 // la personne ayant engagé les poursuites c/ nom de la personne
 // poursuivie), section compétente et motif des poursuites (libellé du
-// catalogue, résumé des faits, publiés avec l'en-tête). Le bouton « Envoyer une pièce »
-// ouvre le sous-menu d'envoi (dépôt par share, quarantaine au
+// catalogue, résumé des faits, publiés avec l'en-tête). Le bouton
+// « Envoyer une pièce » ouvre le formulaire de dépôt dans un onglet
+// neuf (c'est lui qui porte la pièce jointe, en quarantaine au
 // secrétariat) : visible seulement pour les qualités qui déposent et
 // quand le dépôt en ligne est activé. La carte porte aussi le bloc des
 // évènements (à venir et tenus), à droite de l'identité : partage
@@ -827,7 +790,14 @@ function rendContenu() {
 function enTeteAffaire(g, evenements) {
   const panneau = sousMenuDepot(g);
   let btn = null;
-  if (panneau) {
+  if (panneau && panneau.url) {
+    // Le formulaire, servi par l'instance, porte seul la pièce jointe :
+    // le bouton est un lien ouvert dans un onglet neuf, pas un sous-menu.
+    btn = h("a", {
+      class: "btn", href: panneau.url, target: "_blank", rel: "noopener",
+      style: "text-decoration:none",
+    }, icone("telecharger"), "Envoyer une pièce");
+  } else if (panneau) {
     btn = h("button", {
       class: "btn", type: "button", id: "btn-envoi-piece",
       "aria-expanded": "false", "aria-controls": "sous-menu-envoi",
@@ -877,7 +847,7 @@ function enTeteAffaire(g, evenements) {
           ? h("p", { class: "etape-courante" },
               "Étape actuelle : ", h("strong", { text: g.hab.Etape }))
           : null),
-      panneau ? h("div", { class: "entete-actions" }, btn, panneau) : null),
+      btn ? h("div", { class: "entete-actions" }, btn, panneau && !panneau.url ? panneau : null) : null),
     evenements);
 }
 
