@@ -644,6 +644,9 @@ async function telechargeZip(g) {
 function deposeAccuse(g, d, geste) {
   if (DEMO) return; // la démo porte déjà une trace en attente dans la table
   if (parametre("accuses_lecture") === "0" || !d || !d.Nom) return;
+  // L'accusé publié dans l'espace ne se retrace pas : ouvrir son propre
+  // accusé ne doit pas engendrer un accusé de l'accusé, sans fin.
+  if (/^Accusé de lecture/.test(String(d.Nom))) return;
   const jeton = jetonDepot(g);
   const cleShare = parametre("accuses_partage");
   if (!jeton || !cleShare) return;

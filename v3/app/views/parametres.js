@@ -1778,7 +1778,7 @@ function pageCourriels(ctx, idCourriel) {
         annonce("Adresse du secrétariat enregistrée.");
       } }, icone("check"), "Enregistrer")),
     panneau("Accusés de lecture",
-      "Chaque consultation d'un document depuis l'espace de suivi (ouverture de l'aperçu, téléchargement) laisse une trace horodatée, versée au dossier en PDF non signé, rubrique « Accusés de lecture ». Publiez le share en création seule sur la table Accuses (menu de partage de la table, comme pour les dépôts en ligne) et collez sa clé ici.",
+      "Chaque consultation d'un document depuis l'espace de suivi (ouverture de l'aperçu, téléchargement) laisse une trace horodatée, versée au dossier en PDF non signé (rubrique « Accusés de lecture ») et publiée dans l'espace de suivi de la personne concernée, qui conserve ainsi sa propre trace. Publiez le share en création seule sur la table Accuses (menu de partage de la table, comme pour les dépôts en ligne) et collez sa clé ici.",
       h("label", { class: "petit", style: "display:flex;gap:0.4rem;align-items:center;margin-bottom:0.4rem" },
         caseAccuses, "Tracer les ouvertures et les téléchargements"),
       champLibelle("Clé du share (table Accuses)", inpCleAccuses),

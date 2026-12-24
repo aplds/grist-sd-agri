@@ -1,12 +1,17 @@
 // Accusés de lecture : la trace du geste du lecteur de l'espace public
 // (ouverture de l'aperçu, téléchargement), écrite par le share publié
 // sur la table Accuses, devient ici un accusé de lecture PDF — non
-// signé, horodaté — versé au dossier de l'affaire (rubrique « Accusés
-// de lecture »). L'accusé ne se publie jamais au suivi : il regarde le
-// dossier côté secrétariat, pas l'espace des personnes concernées.
+// signé, horodaté. Deux exemplaires d'une même trace : versé au dossier
+// de l'affaire (rubrique « Accusés de lecture ») et publié dans l'espace
+// de suivi de la personne concernée, qui conserve ainsi sa propre trace.
+// La publication suit l'audience de la pièce : l'audience du lecteur
+// (sa qualité), donc son accusé ne paraît jamais dans l'espace d'une
+// autre qualité ; une trace de qualité inconnue reste au dossier seul.
 
 import { aujourdhui } from "./ui.js";
 import { roleActif } from "./roles.js";
+import { resynchroniseSuivisActifs } from "./views/affaire.js";
+import { AUDIENCES_PUB } from "../schema.js";
 
 // Texte PDF : échappement des parenthèses, accents en octal WinAnsi —
 // les polices Type1 standard n'acceptent pas l'UTF-8, et la chaîne reste
@@ -46,7 +51,7 @@ export function pdfAccuse({ numero, piece, qualite, geste, horodatage }) {
     y -= taille + 14;
   }
   flux += "/F1 9 Tf 50 " + (y - 10) + " Td (" + chainePdf(
-    "Document consulté depuis l'espace de suivi en ligne. Trace automatique, non signée, versée au dossier de l'affaire."
+    "Document consulté depuis l'espace de suivi en ligne. Trace automatique, non signée, versée au dossier de l'affaire et remise à la personne concernée dans son espace de suivi."
   ) + ") Tj\nET";
   const objets = {
     1: "<< /Type /Catalog /Pages 2 0 R >>",
@@ -80,6 +85,7 @@ export async function traiteAccuses(ctx) {
   const { store, api } = ctx;
   const enAttente = store.table("Accuses").filter((a) => !a.fields.Traite);
   let verses = 0;
+  const affairesTouchees = new Set();
   for (const a of enAttente) {
     const affaire = store.table("Affaires")
       .find((x) => String(x.fields.Numero || "") === String(a.fields.Numero || ""));
@@ -95,22 +101,33 @@ export async function traiteAccuses(ctx) {
       });
       const nom = "accuse-lecture-" + piece.replace(/[^\w.-]+/g, "-") + ".pdf";
       const idFichier = await api.envoieFichier(new File([octets], nom, { type: "application/pdf" }));
+      const qualite = String(a.fields.Qualite || "");
+      const audience = AUDIENCES_PUB.includes(qualite) ? qualite : "";
       await api.create("Pieces", {
         Affaire: affaire.id,
         Designation: "Accusé de lecture — " + piece,
         Dossier: "Accusés de lecture",
         Date_piece: aujourdhui(),
         Fichier: ["L", idFichier],
-        // Audience vide : l'accusé ne paraît jamais dans l'espace de
-        // suivi des personnes concernées.
-        Audience: ["L"],
+        // Audience du lecteur : l'accusé paraît dans SON espace de
+        // suivi (et seulement le sien ; une qualité inconnue reste au
+        // dossier seul, audience vide).
+        Audience: audience ? ["L", audience] : ["L"],
       });
       await api.update("Accuses", a.id, { Traite: true });
       verses++;
+      affairesTouchees.add(affaire.id);
     } catch (e) {
       // Silencieux : retenté au prochain cycle, la trace reste visible
       // dans la table pour le secrétariat.
     }
+  }
+  // Republication immédiate : la personne voit son accusé sans attendre
+  // la prochaine ouverture de fiche par le secrétariat. La resync est
+  // idempotente (elle ne republie qu'à l'écart), donc sans risque ici.
+  for (const id of affairesTouchees) {
+    const affaire = store.affaire(id);
+    if (affaire) await resynchroniseSuivisActifs(affaire, ctx).catch(() => {});
   }
   return verses;
 }
