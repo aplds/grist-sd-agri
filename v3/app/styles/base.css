@@ -23,7 +23,7 @@ h3 { font-size: var(--t-lg); }
 p { margin: 0 0 .75em; }
 
 a { color: var(--brand); }
-code, kbd, pre { font-family: var(--font-mono); font-size: max(var(--t-xs), .875em); }
+code, kbd, pre { font-size: max(var(--t-xs), .875em); }
 ::selection { background: var(--brand-soft); }
 
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -38,7 +38,7 @@ code, kbd, pre { font-family: var(--font-mono); font-size: max(var(--t-xs), .875
 .muted { color: var(--ink-muted); }
 .petit { font-size: var(--t-sm); }
 .droite { text-align: right; }
-.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.mono { font-variant-numeric: tabular-nums; }
 
 /* Classe utilitaire accessibilité : contenu réservé aux lecteurs d'écran
    (région aria-live des annonces d'état). */
