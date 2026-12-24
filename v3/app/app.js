@@ -26,6 +26,7 @@ import { renderParametres } from "./views/parametres.js";
 import { renderAide } from "./views/aide.js";
 import { renderDocument } from "./views/document.js";
 import { brancheSelectsRecherche } from "./select-recherche.js";
+import { majFenetre } from "./fenetre.js";
 
 const DEMO = new URLSearchParams(location.search).has("demo");
 const POLL_MS = 20000;
@@ -220,7 +221,8 @@ function construisCoquille(racine) {
       h("div", { class: "bandeau-outils" }, identite, menuApparence)),
     h("main", { id: "contenu", class: "contenu" }),
     h("footer", { class: "pied", id: "pied" },
-      h("button", { class: "pied-lien", id: "btn-apropos", onclick: ouvrirApropos }, "Cérès v3")));
+      h("button", { class: "pied-lien", id: "btn-apropos", onclick: ouvrirApropos }, "Cérès v3")),
+    h("div", { class: "chat-dock", id: "chat-dock" }));
 }
 
 // Modale « À propos » : les livrables visibles du cahier des charges v3.
@@ -270,6 +272,8 @@ function rend() {
   if (!store.initialise) {
     cont.replaceChildren(panelInitialisation());
     majOnglets("");
+    const dock = document.getElementById("chat-dock");
+    if (dock) dock.replaceChildren();
     return;
   }
   const hash = location.hash || "#/accueil";
@@ -303,6 +307,7 @@ function rend() {
   annonce("Vue « " + libelleVue + " » affichée.");
   const pied = document.getElementById("pied");
   if (pied) pied.title = "Données du " + (store.chargeLe || new Date()).toLocaleTimeString("fr-FR");
+  majFenetre(ctx);
 }
 
 // Identité du bandeau : nom du profil reconnu (« qui suis-je », lu du
