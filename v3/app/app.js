@@ -15,6 +15,7 @@ import {
 import { logoCeres } from "./logo.js";
 import { passeEcheancier } from "./echeancier.js";
 import { compteAffaires } from "./notifs.js";
+import { traiteAccuses } from "./accuse.js";
 import { renderAccueil, actives as affairesDuPerimetre } from "./views/accueil.js";
 import { renderAffaire } from "./views/affaire.js";
 import { renderNouvelleAffaire } from "./views/nouvelle-affaire.js";
@@ -110,7 +111,10 @@ async function main() {
     return true;
   };
   if (DEMO) window.__SD_PASSE = passe; // poignée de recette, démo seule
-  passe().then((agie) => { if (agie) rend(); }).catch(() => {});
+  passe().then(async (agie) => {
+    if (await traiteAccuses(ctx) > 0) await store.charge();
+    if (agie) rend();
+  }).catch(() => {});
 
   if (!DEMO) {
     // Qui suis-je : l'adresse du compte Grist se lit du document (ping
@@ -121,7 +125,7 @@ async function main() {
       if (email) { rattacheIdentite(store, email); rend(); }
     }).catch(() => {});
     setInterval(async () => {
-      try { await store.charge(); await passe(); rend(); } catch (e) {
+      try { await store.charge(); await passe(); if (await traiteAccuses(ctx) > 0) await store.charge(); rend(); } catch (e) {
         // Le rechargement a échoué mais les données affichées sont
         // conservées (store.charge ne vide rien) : on le dit au pied
         // plutôt que d'avaler l'erreur en silence, le prochain cycle
