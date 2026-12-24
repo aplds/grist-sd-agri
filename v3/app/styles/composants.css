@@ -210,9 +210,8 @@
   background-position: right 11px center;
   cursor: pointer;
 }
-/* Lien de suivi dans la modale : même langage, monospace pour l'URL. */
+/* Lien de suivi dans la modale. */
 #champ-lien-suivi {
-  font-family: var(--font-mono);
   font-size: var(--t-sm);
   min-height: var(--h-standard);
   padding: 7px 12px;
