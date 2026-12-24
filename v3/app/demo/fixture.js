@@ -246,6 +246,9 @@ export function demo() {
     // est courante (3 bulletins sur 5).
     Vote_Seances: [
       { id: 1, fields: { Dossier: 3, Date_Seance: jour(0), Ouvert: true, Sel_Seance: "sel-demo-scrutin", Presents: 5, Question_Courante: 2, Sanction_retenue: "", Resultat: "", PV_Genere: false } },
+      // Second délibéré (appel) en préparation : permet de régler les
+      // sanctions avant ouverture (formulaire avec préréglage du catalogue).
+      { id: 2, fields: { Dossier: 3, Date_Seance: jour(30), Ouvert: false, Sel_Seance: "sel-demo-appel", Presents: 0, Question_Courante: null, Sanction_retenue: "", Resultat: "", PV_Genere: false } },
     ],
     Vote_Membres: [
       { id: 1, fields: { Seance: 1, Membre: 1, Role: "Président", Present: true } },
