@@ -794,8 +794,8 @@ function enTeteAffaire(g, evenements) {
     // Le formulaire, servi par l'instance, porte seul la pièce jointe :
     // le bouton est un lien ouvert dans un onglet neuf, pas un sous-menu.
     btn = h("a", {
-      class: "btn", href: panneau.url, target: "_blank", rel: "noopener",
-      style: "text-decoration:none",
+      class: "btn", id: "btn-envoi-piece", href: panneau.url, target: "_blank",
+      rel: "noopener", style: "text-decoration:none",
     }, icone("telecharger"), "Envoyer une pièce");
   } else if (panneau) {
     btn = h("button", {
