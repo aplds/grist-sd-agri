@@ -417,6 +417,10 @@ export const TABLES = [
       col("Auteur_poursuites", "Auteur des poursuites", { type: "Choice", widgetOptions: choice(AUTEURS_POURSUITES) }),
       ref("Categorie_faits", "Catégorie de faits", "Catalogues", "Libelle"),
       col("Resume_faits", "Résumé des faits", { type: "Text" }),
+      // Carte 175 : sens de la décision montré dans l'espace public de
+      // suivi. Vide = calculé automatiquement depuis la décision
+      // définitive ; saisi = prime sur le calcul (main du secrétaire).
+      col("Sens_decision", "Sens de la décision (vue publique)", { type: "Text" }),
       col("Date_enregistrement", "Date d'enregistrement", { type: "Date" }),
       fml("Annee", "Année", "Int", `
         return $Date_enregistrement.year if $Date_enregistrement else None
@@ -1222,6 +1226,9 @@ export const TABLES = [
       // « Motif » et résumé des faits, copiés à la publication.
       col("Motif_affaire", "Motif des poursuites", { type: "Text" }),
       col("Resume_affaire", "Motif (description)", { type: "Text" }),
+      // Carte 175 : sens de la décision, copié à la publication (calculé
+      // depuis la décision définitive ou saisi à la main sur la fiche).
+      col("Sens_decision", "Sens de la décision", { type: "Text" }),
     ],
   },
   {

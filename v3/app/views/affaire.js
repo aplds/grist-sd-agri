@@ -115,6 +115,34 @@ export function renderAffaire(cont, ctx) {
             "aria-label": "Ouvrir l'atelier pour cette décision",
             onclick: () => ouvreAtelier(affaire, ctx, d),
           }, icone("crayon"))) : null)))));
+    // Carte 175 : sens de la décision affiché dans l'espace public de
+    // suivi — calculé depuis la décision définitive, surchargeable à la
+    // main par le secrétariat (colonne Sens_decision de l'affaire).
+    const sensAuto = sensDecisionAuto(store, affaire);
+    const sensCourant = sensDecision(store, affaire);
+    if (role.ecriture && !teteJonction) {
+      const inpSens = h("input", {
+        type: "text", id: "champ-sens-decision",
+        value: String(affaire.fields.Sens_decision || ""),
+        placeholder: sensAuto || "Ex. Sanction : blâme",
+        style: STYLE_CHAMP_NOTIF,
+      });
+      carteDecisions.append(h("div", { style: "margin-top:0.6rem" },
+        champLibelle("Sens de la décision (espace de suivi public)", inpSens),
+        h("p", { class: "muted petit" }, sensAuto
+          ? "Calculé automatiquement : « " + sensAuto + " ». Laissez le champ vide pour garder le calcul, saisissez un texte pour le remplacer."
+          : "Aucune décision rendue : saisissez le sens à la main, ou laissez vide tant que la décision n'est pas rendue."),
+        h("button", {
+          class: "btn btn-petit", id: "btn-sens-decision",
+          onclick: async () => {
+            await ctx.api.update("Affaires", affaire.id, { Sens_decision: inpSens.value.trim() });
+            await ctx.recharge();
+          },
+        }, "Enregistrer le sens")));
+    } else if (sensCourant) {
+      carteDecisions.append(h("p", { class: "muted petit", style: "margin-top:0.6rem" },
+        "Sens de la décision (espace public) : ", h("strong", {}, sensCourant)));
+    }
     panneauJugement.append(carteDecisions, carteRecours(affaire, ctx));
   }
 
@@ -1754,6 +1782,8 @@ async function actionsPubliques(store, affaire, personne, { cle, jeton, mail, qu
     Motif_affaire: (affaire.fields.Categorie_faits
       ? store.champ("Catalogues", affaire.fields.Categorie_faits, "Libelle") : "") || "",
     Resume_affaire: affaire.fields.Resume_faits || "",
+    // Carte 175 : sens de la décision de l'en-tête public (main ou calcul).
+    Sens_decision: sensDecision(store, affaire),
     // Carte 142 : l'expiration accompagne la ligne publique (valeur figée).
     DateExpiration: expiration || null,
   };
@@ -1935,7 +1965,8 @@ export async function resynchroniseSuivisActifs(affaire, ctx) {
     const habOk = hab && hab.fields.Actif === true &&
       String(hab.fields.Etape || "") === String(affaire.fields.Etat || "") &&
       String(hab.fields.Motif_affaire || "") === String(motifVoulu) &&
-      String(hab.fields.Resume_affaire || "") === String(affaire.fields.Resume_faits || "");
+      String(hab.fields.Resume_affaire || "") === String(affaire.fields.Resume_faits || "") &&
+      String(hab.fields.Sens_decision || "") === String(sensDecision(store, affaire));
     if (await pareil("Pub_Evenements", voulu.evts, CLES_LIGNE_EVT) &&
         await pareil("Pub_Documents", voulu.docs, CLES_LIGNE_DOC) && habOk) {
       // Lignes identiques : reste la validité des fichiers publiés, gérée
@@ -2239,6 +2270,35 @@ function badgeStatutDecision(d, store) {
   return fin && fin <= aujourdhui()
     ? h("span", { class: "badge badge-vert" }, "Définitive")
     : h("span", { class: "badge badge-orange" }, "Non définitive");
+}
+
+// Carte 175 : sens de la décision montré dans l'espace public de suivi.
+// Calculé depuis la dernière décision qui juge le fond (sanction ou issue
+// de procédure) ; une affaire jointe lit la décision de son affaire de
+// tête, comme la carte Décisions.
+export function sensDecisionAuto(store, affaire) {
+  const jonction = jonctionDeAffaire(store, affaire);
+  const tete = jonction ? affairesDeJonctionV3(store, jonction)[0] : null;
+  const source = tete && Number(tete.id) !== Number(affaire.id) ? tete : affaire;
+  const decs = store.decisions(source.id);
+  if (!decs.length) return "";
+  const deFond = decs.filter((d) => d.fields.Nature === "Sanction" || d.fields.Nature === "Issue de procédure");
+  const retenue = deFond.length ? deFond : decs;
+  const d = retenue[retenue.length - 1];
+  if (d.fields.Nature === "Sanction") {
+    const sanction = d.fields.Sanction ? store.libelleCatalogue(d.fields.Sanction) : (d.fields.Autre_issue || "");
+    return ("Sanction" + (sanction ? " : " + sanction : ""))
+      + (d.fields.Duree_sanction ? " (" + d.fields.Duree_sanction + ")" : "")
+      + (d.fields.Sursis ? ", avec sursis" : "");
+  }
+  if (d.fields.Nature === "Issue de procédure") return d.fields.Autre_issue || "Issue de procédure";
+  return libelleDecision(store, d);
+}
+
+// Le sens publié : la main du secrétaire (colonne Sens_decision de
+// l'affaire) prime sur le calcul automatique.
+export function sensDecision(store, affaire) {
+  return String(affaire.fields.Sens_decision || "").trim() || sensDecisionAuto(store, affaire);
 }
 
 function libelleDecision(store, d) {

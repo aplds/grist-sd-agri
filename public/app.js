@@ -140,7 +140,7 @@ function jour(n) {
 // démonstration (Jean PLOUFFE, IAV Valmont). Aucune donnée réelle.
 const FIXTURE = {
   habilitations: [
-    { Cle_habilitation: "S2-P1", Email_compte: "jean.plouffe@iav-valmont.fr", Qualite: "Mis en cause", Actif: true, Numero_affaire: "IAV-2026-002", Prenom: "Jean", NOM: "PLOUFFE", Etape: "Notifiée", Nom_affaire: "Directrice générale c/ PLOUFFE", Section: "Section disciplinaire des usagers", Email_section: "usagers.discipline@iav-valmont.fr", Motif_affaire: "Plagiat", Resume_affaire: "Fraude à l'examen de biologie." },
+    { Cle_habilitation: "S2-P1", Email_compte: "jean.plouffe@iav-valmont.fr", Qualite: "Mis en cause", Actif: true, Numero_affaire: "IAV-2026-002", Prenom: "Jean", NOM: "PLOUFFE", Etape: "Notifiée", Nom_affaire: "Directrice générale c/ PLOUFFE", Section: "Section disciplinaire des usagers", Email_section: "usagers.discipline@iav-valmont.fr", Motif_affaire: "Plagiat", Resume_affaire: "Fraude à l'examen de biologie.", Sens_decision: "Sanction : Avertissement" },
   ],
   evenements: [
     { Cle_habilitation: "S2-P1", Type: "etape", Ordre: 1, Titre: "Pré-saisine", Date: null, Etape: "Pré-saisine", Detail: "" },
@@ -905,6 +905,11 @@ function enTeteAffaire(g, evenements) {
         g.hab.Etape
           ? h("p", { class: "etape-courante" },
               "Étape actuelle : ", h("strong", { text: g.hab.Etape }))
+          : null,
+        // Carte 175 : sens de la décision, publié avec l'en-tête.
+        g.hab.Sens_decision
+          ? h("p", { class: "etape-courante" },
+              "Sens de la décision : ", h("strong", { text: g.hab.Sens_decision }))
           : null),
       btn ? h("div", { class: "entete-actions" }, btn, panneau && !panneau.url ? panneau : null) : null),
     evenements);
