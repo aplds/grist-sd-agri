@@ -230,6 +230,15 @@ body {
 .liste-docs .nom-doc { font-weight: 600; }
 .liste-docs .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; align-items: center; }
 
+/* Petits écrans : le descriptif d'un document est compressible et ses
+   actions passent sur une ligne dédiée, pour éviter tout débordement
+   horizontal (les boutons, incompressibles, dépassaient sous 420 px). */
+@media (max-width: 480px) {
+  .liste-docs li { flex-wrap: wrap; }
+  .liste-docs .corps { min-width: 0; }
+  .liste-docs .actions-doc { flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; }
+}
+
 /* ---- séances ---- */
 .bloc-evenements { border-left: 1px solid var(--border); padding-left: 24px; }
 .bloc-evenements h3 { margin-top: 16px; }
