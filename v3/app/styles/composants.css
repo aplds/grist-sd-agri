@@ -474,8 +474,8 @@
 .chat-lanceur:active { transform: scale(0.98); }
 .chat-lanceur .icone { width: 1.1em; height: 1.1em; }
 .chat-fenetre {
-  width: min(420px, calc(100vw - 32px));
-  height: min(580px, calc(100vh - 32px));
+  width: min(420px, calc(100% - 32px));
+  height: min(580px, calc(100% - 32px));
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-carte);
@@ -538,8 +538,11 @@
 .chat-envoyer:hover { background: var(--brand-hover); }
 .chat-envoyer:disabled { opacity: 0.5; cursor: default; }
 @media (max-width: 560px) {
+  /* Largeurs en % et non en vw : pour un élément en position: fixed,
+     les % référencent le viewport hors barre de défilement, alors que
+     100vw l'inclusion — la fenêtre débordait à gauche sur petit écran. */
   .chat-dock { right: 8px; bottom: 8px; }
-  .chat-fenetre { width: calc(100vw - 16px); height: calc(100vh - 16px); }
+  .chat-fenetre { width: calc(100% - 16px); height: calc(100% - 16px); }
 }
 
 /* ---- Barre de filtres (affaires) : chips d'état + recherche ---- */

@@ -1768,7 +1768,14 @@ function pageCourriels(ctx, idCourriel) {
   return h("div", {},
     panneau("Courriels types",
       "Chaque geste qui se notifie a son courriel : notification d'une décision définitive, notification d'une pièce mise en ligne, convocation à la séance d'examen. Le courriel générique « Un nouveau document est disponible » s'applique quand aucun courriel ne correspond au document. Le lien du message ouvre le dossier de suivi en ligne de la personne concernée, pas la pièce seule.",
-      liste),
+      liste,
+      // Carte 169 : la bibliothèque s'enrichit à la main, en pendant
+      // des trames de documents.
+      h("div", { style: "margin-top:0.6rem" },
+        h("button", {
+          class: "btn btn-petit", id: "btn-nouveau-courriel",
+          onclick: () => formeCourriel(ctx),
+        }, icone("plus"), "Nouveau courriel type"))),
     panneau("Signature des courriels",
       "La signature des courriels types ({signature}) : sans adresse du secrétariat, les courriels partent signés du nom du secrétaire qui les prépare.",
       champLibelle("Adresse du secrétariat", inpAdresse),
@@ -1790,10 +1797,59 @@ function pageCourriels(ctx, idCourriel) {
       } }, icone("check"), "Enregistrer")));
 }
 
-// L'éditeur d'un courriel type : objet et corps, variables en clair. La
-// modification ne touche ni les trames ni les affaires : le courriel se
-// résout au moment du geste « Notifier ».
+// Carte 169 : créer un courriel type à la main, en pendant des trames
+// de documents. La clé identifie le courriel dans le geste « Notifier » ;
+// elle se propose depuis le nom (minuscules, sans accents, tirets) tant
+// que le rédacteur n'y a pas touché. Une erreur de validation se lève :
+// la modale la montre et reste ouverte.
+function formeCourriel(ctx) {
+  const { store } = ctx;
+  const inpNom = h("input", { type: "text", style: STYLE_CHAMP_IA, placeholder: "Ex. Convocation à l'audition" });
+  const inpCle = h("input", { type: "text", style: STYLE_CHAMP_IA, placeholder: "Ex. convocation-audition" });
+  const inpObjet = h("input", { type: "text", style: STYLE_CHAMP_IA });
+  const zoneCorps = h("textarea", { rows: 10, spellcheck: false,
+    style: STYLE_CHAMP_IA + ";font-family:inherit;white-space:pre-wrap" });
+  let cleTouchee = false;
+  inpCle.addEventListener("input", () => { cleTouchee = true; });
+  inpNom.addEventListener("input", () => {
+    if (cleTouchee) return;
+    inpCle.value = String(inpNom.value || "")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  });
+  modal("Nouveau courriel type",
+    h("div", {},
+      champLibelle("Nom", inpNom),
+      champLibelle("Clé (identifie le courriel dans « Notifier »)", inpCle),
+      champLibelle("Objet", inpObjet),
+      champLibelle("Corps", zoneCorps),
+      h("p", { class: "muted petit" },
+        "Variables utilisables : {numero}, {document}, {lien}, {expiration}, {date}, {signature}.")),
+    [
+      { libelle: "Créer le courriel", fait: async () => {
+        const nom = String(inpNom.value || "").trim();
+        const cle = String(inpCle.value || "").trim();
+        if (!nom || !cle) throw new Error("Le nom et la clé sont obligatoires.");
+        if (store.table("Courriels").some((c) => String(c.fields.Cle || "") === cle)) {
+          throw new Error("Cette clé existe déjà : choisissez-en une autre.");
+        }
+        const id = await ctx.api.create("Courriels", {
+          Cle: cle, Nom: nom, Objet: inpObjet.value, Corps: zoneCorps.value,
+        });
+        await ctx.recharge();
+        annonce("Courriel type créé.");
+        location.hash = "#/parametres/courriels/" + id;
+      } },
+      { libelle: "Annuler", secondaire: true, fait: () => {} },
+    ]);
+}
+
+// L'éditeur d'un courriel type : nom, clé, objet et corps, variables en
+// clair. La modification ne touche ni les trames ni les affaires : le
+// courriel se résout au moment du geste « Notifier ».
 function editeurCourriel(ctx, c) {
+  const inpNom = h("input", { type: "text", value: c.fields.Nom || "", style: STYLE_CHAMP_IA });
+  const inpCle = h("input", { type: "text", value: c.fields.Cle || "", style: STYLE_CHAMP_IA });
   const inpObjet = h("input", {
     type: "text",
     value: c.fields.Objet || "",
@@ -1804,16 +1860,42 @@ function editeurCourriel(ctx, c) {
   zoneCorps.value = c.fields.Corps || "";
   return panneau(c.fields.Nom || "Courriel type",
     "Variables : {numero} (dossier), {document} (nom du document), {lien} (dossier de suivi en ligne de la personne), {expiration} (fin de validité du lien), {date} (date du document), {signature} (adresse du secrétariat). Le message reste ajustable au moment de l'envoi.",
+    champLibelle("Nom", inpNom),
+    champLibelle("Clé", inpCle),
     champLibelle("Objet", inpObjet),
     champLibelle("Corps", zoneCorps),
     h("div", { style: "display:flex;gap:0.5rem;margin-top:0.8rem;flex-wrap:wrap" },
       h("button", { class: "btn btn-secondaire btn-petit", onclick: () => { location.hash = "#/parametres/courriels"; } }, "Retour à la liste"),
       h("button", { class: "btn btn-petit", onclick: async () => {
-        await ctx.api.update("Courriels", c.id, { Objet: inpObjet.value, Corps: zoneCorps.value });
+        const cle = String(inpCle.value || "").trim();
+        if (!cle) { alerte(document.body, "La clé est obligatoire."); return; }
+        const doublon = ctx.store.table("Courriels")
+          .find((x) => String(x.fields.Cle || "") === cle && Number(x.id) !== Number(c.id));
+        if (doublon) { alerte(document.body, "Cette clé est déjà portée par un autre courriel."); return; }
+        await ctx.api.update("Courriels", c.id, {
+          Nom: inpNom.value, Cle: cle, Objet: inpObjet.value, Corps: zoneCorps.value,
+        });
         await ctx.recharge();
         annonce("Courriel type enregistré.");
         location.hash = "#/parametres/courriels";
-      } }, icone("check"), "Enregistrer")));
+      } }, icone("check"), "Enregistrer"),
+      // Carte 169 : retrait d'un courriel type devenu inutile.
+      h("button", { class: "btn btn-secondaire btn-petit", onclick: () => {
+        modal("Supprimer ce courriel type ?",
+          h("p", {}, "« " + (c.fields.Nom || c.fields.Cle) + " » sera retiré de la bibliothèque. Les messages déjà préparés n'y changent rien."),
+          [
+            { libelle: "Supprimer", fait: async () => {
+              // BulkRemoveRecord (liste) : supporté par le /apply réel
+              // comme par l'interpréteur démo, contrairement au
+              // RemoveRecord scalaire.
+              await ctx.api.applique([["BulkRemoveRecord", "Courriels", [c.id]]]);
+              await ctx.recharge();
+              annonce("Courriel type supprimé.");
+              location.hash = "#/parametres/courriels";
+            } },
+            { libelle: "Annuler", secondaire: true, fait: () => {} },
+          ]);
+      } }, "Supprimer")));
 }
 
 function pageDepots(ctx) {

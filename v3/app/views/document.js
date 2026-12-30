@@ -84,14 +84,15 @@ export function renderDocument(cont, ctx) {
     t.fields.Active !== false && t.fields.Template_contenu &&
     (!t.fields.Public || t.fields.Public === "Les deux" || t.fields.Public === publicA) &&
     (!t.fields.Voie || t.fields.Voie === "Toutes" || t.fields.Voie === f.Voie_procedure));
-  if (!docExistant && !trames.length) {
-    cont.append(h("p", { class: "vide" }, "Aucune trame active ne correspond à la voie et au public de cette affaire."));
-    return;
-  }
+  // Carte 169 : même sans trame correspondante, l'éditeur s'ouvre sur une
+  // page blanche (option « sans trame » du sélecteur).
 
   // ---- Réglages (gauche) ----
-  const trameInitiale = docExistant && docExistant.fields.Trame ? docExistant.fields.Trame
-    : (trames[0] && trames[0].id) || null;
+  // Carte 169 : un document enregistré sans trame (page blanche) se
+  // rouvre sur la page blanche, pas sur la première trame de la liste.
+  const trameInitiale = docExistant
+    ? (docExistant.fields.Trame || null)
+    : ((trames[0] && trames[0].id) || null);
   // Les trames sont regroupées par format (courrier, décision...) : une
   // liste courte et lisible, pas un catalogue à défiler.
   const groupesTrames = [];
@@ -101,7 +102,11 @@ export function renderDocument(cont, ctx) {
     if (!g) { g = { nom: nomFormat, trames: [] }; groupesTrames.push(g); }
     g.trames.push(t);
   }
+  // Carte 169 : la page blanche rédige un courriel (ou tout document)
+  // from scratch, sans trame ; les données de l'affaire restent
+  // insertables depuis la palette.
   const sel = h("select", { "aria-label": "Trame du document" },
+    h("option", { value: "", selected: !trameInitiale }, "— Page blanche (sans trame) —"),
     ...groupesTrames.map((g) => h("optgroup", { label: g.nom },
       ...g.trames.map((t) => h("option", { value: String(t.id), selected: t.id === trameInitiale }, t.fields.Nom)))));
   const actes = store.actes(affaire.id);
@@ -173,7 +178,11 @@ export function renderDocument(cont, ctx) {
   };
 
   const rendPage = () => {
-    const r = rendDocument(store, affaire.id, Number(sel.value), libres, null, { vp: caseVP.checked });
+    const idTrame = Number(sel.value);
+    // Carte 169 : page blanche — la feuille ne porte que l'en-tête de
+    // l'établissement, le texte s'écrit librement.
+    if (!idTrame) { appliquePage(""); return; }
+    const r = rendDocument(store, affaire.id, idTrame, libres, null, { vp: caseVP.checked });
     if (r) appliquePage(corpsDe(r.html));
   };
 
@@ -201,7 +210,9 @@ export function renderDocument(cont, ctx) {
       zoneLibres.append(champLibelle(spec.label, inp));
     }
     if (!zoneLibres.childNodes.length)
-      zoneLibres.append(h("p", { class: "muted petit", style: "margin:0" }, "Cette trame n'attend aucun champ libre."));
+      zoneLibres.append(h("p", { class: "muted petit", style: "margin:0" }, trame
+        ? "Cette trame n'attend aucun champ libre."
+        : "Page blanche : écrivez librement dans la page ; les données de l'affaire s'insèrent depuis la palette."));
   };
 
   // ---- Palette : les données de l'affaire, à déposer au curseur ----
@@ -265,7 +276,7 @@ export function renderDocument(cont, ctx) {
       h("p", {}, "Le document a été retouché à la main. Changer de trame l'effacera et repartira du nouveau modèle."),
       [
         { libelle: "Changer de trame", fait: applique },
-        { libelle: "Garder le document en cours", secondaire: true, fait: () => { sel.value = String(trameChoisie); } },
+        { libelle: "Garder le document en cours", secondaire: true, fait: () => { sel.value = trameChoisie ? String(trameChoisie) : ""; } },
       ]);
   });
 
@@ -273,7 +284,7 @@ export function renderDocument(cont, ctx) {
   if (docExistant && docExistant.fields.Contenu) {
     appliquePage(corpsDe(docExistant.fields.Contenu));
   } else {
-    sel.value = String(trameInitiale);
+    sel.value = trameInitiale ? String(trameInitiale) : "";
     majChampsLibres();
     rendPage();
   }
@@ -333,7 +344,7 @@ export function renderDocument(cont, ctx) {
         annonce("Modifications enregistrées.");
       } else {
         const id = await ctx.api.create("Documents", {
-          Affaire: affaire.id, Trame: trameId(),
+          Affaire: affaire.id, Trame: trameId() || null,
           Acte: selActe.value ? Number(selActe.value) : null,
           Statut: "Brouillon", Date: aujourdhui(), Contenu: contenu,
           VP: !!caseVP.checked,
